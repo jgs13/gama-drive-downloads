@@ -345,5 +345,4 @@ $("csvButton").onclick=()=>{
 };
 window.addEventListener("online",()=>$("connectionStatus").textContent="Conectado");
 window.addEventListener("offline",()=>$("connectionStatus").textContent="Sem internet");
-if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 render();

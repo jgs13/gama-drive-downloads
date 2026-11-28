@@ -76,6 +76,13 @@
   </main>
   <footer>Feito para organizar entregas em Anápolis-GO.</footer>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(error => console.error("Falha ao registrar service worker:", error));
+      });
+    }
+  </script>
   <script src="./app.js"></script>
 </body>
 </html>
