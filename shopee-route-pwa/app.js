@@ -38,50 +38,108 @@ async function initializeGooglePlaces(){
   const key=googleKey();if(!key)return;
   try{
     await loadGooglePlaces(key);
-    const {PlaceAutocompleteElement}=await google.maps.importLibrary("places");
+    const places=await google.maps.importLibrary("places");
     const mount=$("googlePlaceMount");if(!mount)return;
     mount.replaceChildren();
-    googleAutocomplete=new PlaceAutocompleteElement({includedRegionCodes:["br"]});
-    googleAutocomplete.placeholder="Ex.: Praça Bom Jesus, 111, Anápolis";
-    googleAutocomplete.style.width="100%";
-    googleAutocomplete.addEventListener("gmp-select",async event=>{
-      try{
-        setGoogleStatus("Carregando detalhes do endereço...");
-        const place=event.placePrediction.toPlace();
-        await place.fetchFields({fields:["formattedAddress","addressComponents","location","displayName"]});
-        const data=googleAddressData(place.addressComponents||[]);
-        const state=normalize(data.state),country=normalize(data.country);
-        const city=normalize(data.city);
-        if(!city.includes("anapolis")||!state.includes("goias")||!country.includes("brasil")){
-          selectedGoogleCandidate=null;
-          setGoogleStatus("O resultado selecionado não pertence a Anápolis-GO. Escolha outro endereço.",true);
-          return;
-        }
-        const street=[data.street,data.number].filter(Boolean).join(", ");
-        const formatted=place.formattedAddress||[street,data.neighborhood,data.city,data.state,data.postal].filter(Boolean).join(", ");
-        // A seleção do Google preenche os dois campos usados no cadastro.
-        $("address").value=formatted;
-        $("neighborhood").value=data.neighborhood||"";
-        $("address").dispatchEvent(new Event("change",{bubbles:true}));
-        $("neighborhood").dispatchEvent(new Event("change",{bubbles:true}));
-        selectedGoogleCandidate={
-          _google:true,
-          display_name:formatted,
-          address:{road:data.street,house_number:data.number,suburb:data.neighborhood,city:data.city,state:data.state,country:data.country},
-          _postal:data.postal||"",
-          _lat:place.location?.lat?.()??"",
-          _lng:place.location?.lng?.()??"",
-          _neighborhood:data.neighborhood||"",
-          _city:"Anápolis",
-          _houseNumberVerified:!!data.number,
-          _requestedHouseNumber:data.number||""
-        };
-        setGoogleStatus("Endereço do Google selecionado. Confira os campos e toque em Verificar endereço.");
-      }catch(error){selectedGoogleCandidate=null;setGoogleStatus(error.message||"Falha ao obter detalhes do endereço.",true);}
+    const input=document.createElement("input");
+    input.type="search";
+    input.id="googleAddressSearch";
+    input.placeholder="Digite rua, número ou local em Anápolis";
+    input.autocomplete="off";
+    input.setAttribute("aria-label","Buscar endereço no Google Maps");
+    const results=document.createElement("div");
+    results.id="googleAddressResults";
+    results.className="google-address-results";
+    mount.append(input,results);
+    let requestId=0;
+    let debounce=null;
+    let sessionToken=new places.AutocompleteSessionToken();
+    const hideResults=()=>{results.replaceChildren();results.classList.remove("visible");};
+    const showGoogleError=error=>{
+      hideResults();
+      const message=error?.message||String(error||"Erro desconhecido");
+      setGoogleStatus("Falha na busca do Google Maps: "+message,true);
+    };
+    input.addEventListener("input",()=>{
+      selectedGoogleCandidate=null;
+      const value=input.value.trim();
+      const thisRequest=++requestId;
+      clearTimeout(debounce);
+      if(value.length<3){hideResults();return;}
+      debounce=setTimeout(async()=>{
+        try{
+          setGoogleStatus("Buscando endereços no Google Maps...");
+          const response=await places.AutocompleteSuggestion.fetchAutocompleteSuggestions({
+            input:value,
+            includedRegionCodes:["br"],
+            locationBias:{center:{lat:-16.3281,lng:-48.9530},radius:25000},
+            sessionToken
+          });
+          if(thisRequest!==requestId)return;
+          hideResults();
+          const suggestions=response.suggestions||[];
+          if(!suggestions.length){
+            setGoogleStatus("O Google Maps não encontrou sugestões para esse texto.",true);
+            return;
+          }
+          suggestions.forEach(suggestion=>{
+            const prediction=suggestion.placePrediction;
+            if(!prediction)return;
+            const option=document.createElement("button");
+            option.type="button";
+            option.className="google-address-option";
+            option.textContent=prediction.text?.toString()||"Endereço sugerido pelo Google";
+            option.addEventListener("click",async()=>{
+              try{
+                input.value=prediction.text?.toString()||value;
+                hideResults();
+                setGoogleStatus("Carregando endereço do Google Maps...");
+                const place=prediction.toPlace();
+                await place.fetchFields({fields:["formattedAddress","addressComponents","location","displayName"]});
+                const data=googleAddressData(place.addressComponents||[]);
+                const state=normalize(data.state),country=normalize(data.country),city=normalize(data.city);
+                if(!city.includes("anapolis")||!state.includes("goias")||!country.includes("brasil")){
+                  selectedGoogleCandidate=null;
+                  setGoogleStatus("O resultado não pertence a Anápolis-GO. Escolha um endereço dentro do município.",true);
+                  return;
+                }
+                const formatted=place.formattedAddress||prediction.text?.toString()||value;
+                $("address").value=formatted;
+                $("neighborhood").value=data.neighborhood||"";
+                $("address").dispatchEvent(new Event("change",{bubbles:true}));
+                $("neighborhood").dispatchEvent(new Event("change",{bubbles:true}));
+                selectedGoogleCandidate={
+                  _google:true,display_name:formatted,
+                  _postal:data.postal||"",
+                  _lat:place.location?.lat?.()??"",
+                  _lng:place.location?.lng?.()??"",
+                  _neighborhood:data.neighborhood||"",
+                  _houseNumberVerified:!!data.number,
+                  _requestedHouseNumber:data.number||""
+                };
+                sessionToken=new places.AutocompleteSessionToken();
+                setGoogleStatus("Endereço selecionado pelo Google Maps. Agora toque em Verificar endereço.");
+              }catch(error){showGoogleError(error);}
+            });
+            results.appendChild(option);
+          });
+          results.classList.add("visible");
+          setGoogleStatus("Selecione uma das sugestões do Google Maps.");
+        }catch(error){if(thisRequest===requestId)showGoogleError(error);}
+      },300);
     });
-    mount.appendChild(googleAutocomplete);
-    setGoogleStatus("Google Maps conectado neste aparelho.");
-  }catch(error){setGoogleStatus(error.message||"Falha ao iniciar Google Maps.",true);}
+    input.addEventListener("keydown",event=>{
+      if(event.key==="Escape")hideResults();
+      if(event.key==="Enter"&&results.classList.contains("visible")){
+        const first=results.querySelector("button");
+        if(first){event.preventDefault();first.click();}
+      }
+    });
+    document.addEventListener("click",event=>{
+      if(!mount.contains(event.target))hideResults();
+    });
+    setGoogleStatus("Google Maps carregado. Digite pelo menos 3 letras para buscar.");
+  }catch(error){setGoogleStatus("Falha ao iniciar Google Maps: "+(error.message||error),true);}
 }
 $("saveGoogleKey")?.addEventListener("click",()=>{
   const value=$("googleMapsKey").value.trim();
@@ -178,30 +236,13 @@ function splitStreetAndNumber(value){
   if(!match)return {street:input,number:""};
   return {street:input.slice(0,match.index).replace(/[ ,]+$/,"").trim(),number:match[1]};
 }
-async function lookupAddress(address, neighborhood){
-  const parsed=splitStreetAndNumber(address);
-  const common={format:"jsonv2",addressdetails:"1",limit:"10",countrycodes:"br",viewbox:"-49.20,-16.15,-48.65,-16.55",bounded:"1"};
-  const searches=[];
-  if(parsed.number&&parsed.street){
-    searches.push(new URLSearchParams({...common,street:`${parsed.number} ${parsed.street}`,city:"Anápolis",state:"Goiás",country:"Brasil"}));
-    searches.push(new URLSearchParams({...common,q:[parsed.number,parsed.street,neighborhood,"Anápolis","Goiás","Brasil"].filter(Boolean).join(", ")}));
+async function lookupAddress(){
+  if(!selectedGoogleCandidate){
+    throw new Error("Busque o endereço no campo do Google Maps e selecione uma sugestão antes de verificar.");
   }
-  searches.push(new URLSearchParams({...common,q:[address,neighborhood,"Anápolis","Goiás","Brasil"].filter(Boolean).join(", ")}));
-  for(const params of searches){
-    const response=await fetch(`https://nominatim.openstreetmap.org/search?${params}`,{headers:{"Accept-Language":"pt-BR"}});
-    if(!response.ok)throw new Error("O serviço de endereços não respondeu. Tente novamente.");
-    const results=await response.json();
-    const local=results.filter(r=>isAnapolis(r.address||{}));
-    if(local.length){
-      if(parsed.number){
-        const exact=local.find(r=>String(r.address?.house_number||"").toLowerCase()===parsed.number.toLowerCase());
-        if(exact)return {...exact,_requestedHouseNumber:parsed.number,_houseNumberVerified:true};
-      }
-      return {...local[0],_requestedHouseNumber:parsed.number,_houseNumberVerified:!parsed.number};
-    }
-  }
-  return null;
+  return selectedGoogleCandidate;
 }
+
 $("importButton").onclick=async()=>{
   const file=$("shopeeFile").files[0];
   if(!file){showImportStatus("bad","Selecione a planilha","Escolha o arquivo .xlsx exportado pela Shopee.");return;}
@@ -236,7 +277,7 @@ $("stopForm").addEventListener("submit",async e=>{
   if(stops.some(s=>String(s.stop)===stop)){showValidation("bad","Número já cadastrado","Já existe um registro com esse número de parada. Escolha outro número.");return;}
   $("validateButton").disabled=true;$("validateButton").textContent="Verificando...";$("validationBox").classList.add("hidden");
   try{
-    const candidate=selectedGoogleCandidate||await lookupAddress(address,neighborhood);
+    const candidate=await lookupAddress(address,neighborhood);
     if(!candidate){showValidation("bad","Endereço não confirmado em Anápolis","Não encontrei um resultado que confirme simultaneamente Anápolis, Goiás e Brasil. Não vou cadastrar um endereço de outro município. Confira o logradouro e o bairro e tente novamente.");return;}
     pendingCandidate={stop,address,neighborhood,candidate};
     selectedGoogleCandidate=null;
