@@ -60,10 +60,6 @@ function initializeGeoapifyAutocomplete(){
   const mount=$("googlePlaceMount");
   if(!mount)return;
   mount.replaceChildren();
-  if(!key){
-    setGeoapifyStatus("Cadastre sua chave gratuita da Geoapify para ativar as sugestões de endereço.");
-    return;
-  }
   const input=document.createElement("input");
   input.type="search";
   input.id="geoapifyAddressSearch";
@@ -74,6 +70,12 @@ function initializeGeoapifyAutocomplete(){
   results.id="geoapifyAddressResults";
   results.className="google-address-results";
   mount.append(input,results);
+  if(!key){
+    input.disabled=true;
+    input.placeholder="Salve primeiro sua chave Geoapify acima";
+    setGeoapifyStatus("A chave ainda não está salva neste aparelho. Abra esta configuração, cole a chave e toque em Salvar.");
+    return;
+  }
   input.addEventListener("input",()=>{
     selectedAddressCandidate=null;
     const query=input.value.trim();
