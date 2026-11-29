@@ -158,21 +158,30 @@ function canJoinAddress(a,b){
 function groupStops(source=stops){
   const groups=[];
   source.forEach((item,index)=>{
-    // "-" ou vazio significa pacote sem parada Shopee: cada pacote fica isolado.
-    if(!stopNumber(item)){
-      groups.push({...item,stopNumbers:[],items:[item],_sourceIndexes:[index]});
-      return;
-    }
+    // Pacotes com e sem número Shopee participam da mesma regra de endereço.
+    // O pacote novo precisa corresponder a TODOS os membros do grupo.
+    const candidates=groups.filter(group=>
+      group.items.length>0&&group.items.every(existing=>canJoinAddress(existing,item))
+    );
     let target=null;
-    for(const group of groups){
-      if(!group.items.length)continue;
-      // Não usar agrupamento por encadeamento: o novo pacote deve satisfazer
-      // a regra diretamente com TODOS os pacotes que já estão no grupo.
-      const matchesEveryPackage=group.items.every(existing=>{
-        if(!stopNumber(existing))return false;
-        return canJoinAddress(existing,item);
-      });
-      if(matchesEveryPackage){target=group;break;}
+    if(candidates.length){
+      const itemCoordinates=coordinates(item);
+      if(itemCoordinates){
+        let nearest=null;
+        for(const group of candidates){
+          const distances=group.items
+            .map(existing=>coordinates(existing))
+            .filter(Boolean)
+            .map(existingCoordinates=>distanceMeters(itemCoordinates,existingCoordinates));
+          if(!distances.length)continue;
+          const distance=Math.min(...distances);
+          if(nearest===null||distance<nearest.distance)nearest={group,distance};
+        }
+        // Sem coordenadas comparáveis, mantém o primeiro grupo elegível.
+        target=nearest?nearest.group:candidates[0];
+      }else{
+        target=candidates[0];
+      }
     }
     if(!target){
       target={...item,stopNumbers:[],items:[],_sourceIndexes:[]};
@@ -183,9 +192,15 @@ function groupStops(source=stops){
     const number=stopNumber(item);
     if(number&&!target.stopNumbers.includes(number))target.stopNumbers.push(number);
   });
+  // Grupos com parada Shopee numerada vêm primeiro; grupos sem número ficam no final.
   return groups.sort((a,b)=>{
     const an=Number(a.stopNumbers[0]),bn=Number(b.stopNumbers[0]);
-    return (Number.isFinite(an)?an:999999)-(Number.isFinite(bn)?bn:999999);
+    const aHasNumber=a.stopNumbers.length>0&&Number.isFinite(an);
+    const bHasNumber=b.stopNumbers.length>0&&Number.isFinite(bn);
+    if(aHasNumber&&bHasNumber)return an-bn;
+    if(aHasNumber)return -1;
+    if(bHasNumber)return 1;
+    return 0;
   });
 }
 function exportGroupedRows(groups){
