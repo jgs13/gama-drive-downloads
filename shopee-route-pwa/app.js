@@ -4,7 +4,6 @@ let stops = JSON.parse(localStorage.getItem("shopeeRouteStops") || "[]");
 let pendingCandidate = null;
 let selectedAddressCandidate = null;
 const GEOAPIFY_KEY_STORAGE="shopeeRouteGeoapifyKey";
-let selectedAddressCandidate=null;
 let autocompleteRequestId=0;
 let autocompleteTimer=null;
 let autocompleteController=null;
