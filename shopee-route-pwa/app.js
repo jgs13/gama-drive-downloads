@@ -118,19 +118,19 @@ $("neighborhood")?.addEventListener("input",()=>{selectedAddressCandidate=null;}
 
 function save(){ localStorage.setItem("shopeeRouteStops", JSON.stringify(stops)); render(); }
 function normalizeAddress(value){
-  return String(value||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase()
-    .replace(/[.,;#()\\[\\]{}:;\\/\\\\_-]/g," ").replace(/\\s+/g," ").trim();
+  return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
+    .replace(/[.,;#()\[\]{}:;\/\\_-]/g," ").replace(/\s+/g," ").trim();
 }
 function addressParts(value){
   const normalized=normalizeAddress(value);
-  const streetMatch=normalized.match(/^(rua|r|avenida|av|travessa|tv|alameda|rodovia|estrada|praca|largo)\\s+(.+)$/);
+  const streetMatch=normalized.match(/^(rua|r|avenida|av|travessa|tv|alameda|rodovia|estrada|praca|largo)\s+(.+)$/);
   if(!streetMatch)return {street:"",number:"",realNumber:false};
   let rest=streetMatch[2];
-  const marker=rest.search(/\\b(qd|quadra|lt|lote|bloco|bl|apto|apartamento|casa|condominio|residencial|referencia|ref)\\b/);
+  const marker=rest.search(/\b(qd|quadra|lt|lote|bloco|bl|apto|apartamento|casa|condominio|residencial|referencia|ref)\b/);
   if(marker>=0)rest=rest.slice(0,marker).trim();
-  const numberMatch=rest.match(/(?:^|\\s)(s\\s*n|sn|0+|\\d+[a-z]?)$/i);
+  const numberMatch=rest.match(/(?:^|\s)(s\s*n|sn|0+|\d+[a-z]?)$/i);
   if(!numberMatch)return {street:rest,number:"",realNumber:false};
-  const number=numberMatch[1].replace(/\\s+/g,"");
+  const number=numberMatch[1].replace(/\s+/g,"");
   const street=rest.slice(0,numberMatch.index).trim();
   const realNumber=!!street && !/^(s?n|0+)$/i.test(number);
   return {street,number,realNumber};
