@@ -119,20 +119,18 @@ $("neighborhood")?.addEventListener("input",()=>{selectedAddressCandidate=null;}
 function save(){ localStorage.setItem("shopeeRouteStops", JSON.stringify(stops)); render(); }
 function normalizeAddress(value){
   return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
-    .replace(/[.,;#()\[\]{}:;\/\\_-]/g," ").replace(/\s+/g," ").trim();
+    .replace(/[^\p{L}\p{N}\s]/gu," ").replace(/\s+/g," ").trim();
 }
 function addressParts(value){
-  const normalized=normalizeAddress(value);
-  const streetMatch=normalized.match(/^(rua|r|avenida|av|travessa|tv|alameda|rodovia|estrada|praca|largo)\s+(.+)$/);
-  if(!streetMatch)return {street:"",number:"",realNumber:false};
-  const rest=streetMatch[2];
-  // O primeiro número após o nome da via é o número predial.
-  // Tudo depois dele é complemento e não participa da comparação.
-  const numberMatch=rest.match(/(?:^|\s)(s\s*n|sn|0+|\d+[a-z]?)(?=\s|$)/i);
-  if(!numberMatch)return {street:rest,number:"",realNumber:false};
-  const number=numberMatch[1].replace(/\s+/g,"");
-  const street=rest.slice(0,numberMatch.index).trim();
-  const realNumber=!!street && !/^(s?n|0+)$/i.test(number);
+  const commaParts=String(value||"").split(",");
+  let street=normalizeAddress(commaParts[0]||"");
+  // Quadra, lote, bloco, apartamento, casa e condomínio são complementos,
+  // mesmo quando aparecem antes da vírgula na planilha.
+  street=street.replace(/\b(?:quadra|qd|q|lote|lt|bloco|bl|apartamento|apto|apt|ap|casa|condominio|residencial|res|referencia|ref)\b.*$/,"").trim();
+  const numberField=normalizeAddress(commaParts[1]||"");
+  const match=numberField.match(/^(s\s*n|sn|0+|\d+[a-z]?)(?=\s|$)/i);
+  const number=match?match[1].replace(/\s+/g,""):"";
+  const realNumber=!!street&&!!number&&!/^(?:sn|0+)$/i.test(number);
   return {street,number,realNumber};
 }
 function coordinates(item){
@@ -141,7 +139,7 @@ function coordinates(item){
   return Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180&&(lat!==0||lng!==0)?{lat,lng}:null;
 }
 function distanceMeters(a,b){
-  const rad=value=>value*Math.PI/180, dLat=rad(b.lat-a.lat),dLng=rad(b.lng-a.lng);
+  const rad=value=>value*Math.PI/180,dLat=rad(b.lat-a.lat),dLng=rad(b.lng-a.lng);
   const h=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLng/2)**2;
   return 6371000*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
 }
@@ -160,28 +158,28 @@ function canJoinAddress(a,b){
 function groupStops(source=stops){
   const groups=[];
   source.forEach((item,index)=>{
-    // Pacotes sem número de parada ("-") permanecem como paradas próprias.
+    // "-" ou vazio significa pacote sem parada Shopee: cada pacote fica isolado.
     if(!stopNumber(item)){
       groups.push({...item,stopNumbers:[],items:[item],_sourceIndexes:[index]});
       return;
     }
     let target=null;
     for(const group of groups){
-      if(group.items.some(existing=>stopNumber(existing)&&canJoinAddress(existing,item))){
-        // Evita agrupamento por encadeamento: o novo pacote precisa estar a menos de 15 m
-        // de todos os membros quando a união depende de rua+número.
-        const exact=group.items.some(existing=>normalizeAddress(existing.address)===normalizeAddress(item.address));
-        const pairwise=exact||group.items.every(existing=>{
-          const a=addressParts(existing.address),b=addressParts(item.address);
-          if(!a.realNumber||!b.realNumber||a.street!==b.street||a.number!==b.number)return false;
-          const ca=coordinates(existing),cb=coordinates(item);
-          return !!ca&&!!cb&&distanceMeters(ca,cb)<15;
-        });
-        if(pairwise){target=group;break;}
-      }
+      if(!group.items.length)continue;
+      // Não usar agrupamento por encadeamento: o novo pacote deve satisfazer
+      // a regra diretamente com TODOS os pacotes que já estão no grupo.
+      const matchesEveryPackage=group.items.every(existing=>{
+        if(!stopNumber(existing))return false;
+        return canJoinAddress(existing,item);
+      });
+      if(matchesEveryPackage){target=group;break;}
     }
-    if(!target){target={...item,stopNumbers:[],items:[],_sourceIndexes:[]};groups.push(target);}
-    target.items.push(item);target._sourceIndexes.push(index);
+    if(!target){
+      target={...item,stopNumbers:[],items:[],_sourceIndexes:[]};
+      groups.push(target);
+    }
+    target.items.push(item);
+    target._sourceIndexes.push(index);
     const number=stopNumber(item);
     if(number&&!target.stopNumbers.includes(number))target.stopNumbers.push(number);
   });
