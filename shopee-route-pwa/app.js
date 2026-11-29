@@ -56,95 +56,49 @@ async function fetchGeoapifySuggestions(query,key,signal){
   return items;
 }
 function initializeGeoapifyAutocomplete(){
-  const key=geoapifyKey();
-  const mount=$("googlePlaceMount");
-  if(!mount)return;
-  mount.replaceChildren();
-  const input=document.createElement("input");
-  input.type="search";
-  input.id="geoapifyAddressSearch";
-  input.placeholder="Digite rua, número ou local em Anápolis";
-  input.autocomplete="off";
-  input.setAttribute("aria-label","Buscar endereço com sugestões automáticas");
-  const results=document.createElement("div");
-  results.id="geoapifyAddressResults";
-  results.className="google-address-results";
-  mount.append(input,results);
-  if(!key){
-    input.disabled=true;
-    input.placeholder="Salve primeiro sua chave Geoapify acima";
-    setGeoapifyStatus("A chave ainda não está salva neste aparelho. Abra esta configuração, cole a chave e toque em Salvar.");
-    return;
-  }
-  input.addEventListener("input",()=>{
-    selectedAddressCandidate=null;
-    const query=input.value.trim();
-    const requestId=++autocompleteRequestId;
-    clearTimeout(autocompleteTimer);
-    if(autocompleteController)autocompleteController.abort();
-    hideAddressSuggestions(results);
-    if(query.length<3){
-      setGeoapifyStatus("Digite pelo menos 3 caracteres para pesquisar.");
-      return;
-    }
-    autocompleteTimer=setTimeout(async()=>{
-      autocompleteController=new AbortController();
-      try{
-        setGeoapifyStatus("Buscando endereços...");
-        const suggestions=await fetchGeoapifySuggestions(query,key,autocompleteController.signal);
-        if(requestId!==autocompleteRequestId)return;
-        if(!suggestions.length){
-          setGeoapifyStatus("Nenhuma sugestão encontrada. Tente informar rua, número e bairro.",true);
-          return;
-        }
-        suggestions.forEach(properties=>{
-          const option=document.createElement("button");
-          option.type="button";
-          option.className="google-address-option";
-          option.textContent=properties.formatted||[properties.address_line1,properties.address_line2].filter(Boolean).join(", ")||"Endereço sugerido";
-          option.addEventListener("click",()=>{
-            const data=geoapifyAddressData(properties);
-            if(!isAnapolisGeoapify(properties)){
-              selectedAddressCandidate=null;
-              setGeoapifyStatus("Esse resultado não foi identificado como Anápolis-GO. Escolha um endereço dentro do município.",true);
-              return;
-            }
-            const formatted=properties.formatted||option.textContent;
-            $("address").value=formatted;
-            $("neighborhood").value=data.neighborhood||"";
-            $("address").dispatchEvent(new Event("change",{bubbles:true}));
-            $("neighborhood").dispatchEvent(new Event("change",{bubbles:true}));
-            selectedAddressCandidate={
-              _geoapify:true,display_name:formatted,_postal:data.postal,
-              _lat:properties.lat??"",_lng:properties.lon??"",
-              _neighborhood:data.neighborhood,_houseNumberVerified:!!data.number,
-              _requestedHouseNumber:data.number
-            };
-            input.value=formatted;
-            hideAddressSuggestions(results);
-            setGeoapifyStatus("Endereço localizado e coordenadas preenchidas. Agora toque em Verificar endereço.");
-          });
-          results.appendChild(option);
-        });
-        results.classList.add("visible");
-        setGeoapifyStatus("Selecione uma das sugestões encontradas.");
-      }catch(error){
-        if(error.name==="AbortError")return;
-        if(requestId===autocompleteRequestId)setGeoapifyStatus("Falha na pesquisa: "+(error.message||error),true);
-      }
-    },350);
-  });
-  input.addEventListener("keydown",event=>{
-    if(event.key==="Escape")hideAddressSuggestions(results);
-    if(event.key==="Enter"&&results.classList.contains("visible")){
-      const first=results.querySelector("button");
-      if(first){event.preventDefault();first.click();}
-    }
-  });
-  document.addEventListener("click",event=>{
-    if(!mount.contains(event.target))hideAddressSuggestions(results);
-  });
-  setGeoapifyStatus("Geoapify pronta. Digite pelo menos 3 letras para buscar.");
+ const key=geoapifyKey(),input=$("geoapifyAddressSearch"),results=$("geoapifyAddressResults");
+ if(!input||!results)return;
+ input.disabled=!key;
+ input.placeholder=key?"Digite rua, número, bairro ou CEP em Anápolis":"Salve primeiro sua chave Geoapify acima";
+ results.replaceChildren();
+ if(!key){setGeoapifyStatus("A chave ainda não está salva neste aparelho. Cole a chave acima e toque em Salvar.");return;}
+ if(input.dataset.geoapifyBound==="true"){setGeoapifyStatus("Geoapify pronta. Digite pelo menos 3 caracteres para buscar.");return;}
+ input.dataset.geoapifyBound="true";
+ input.addEventListener("input",()=>{
+  selectedAddressCandidate=null;const query=input.value.trim(),requestId=++autocompleteRequestId;
+  clearTimeout(autocompleteTimer);if(autocompleteController)autocompleteController.abort();hideAddressSuggestions(results);
+  if(query.length<3){setGeoapifyStatus("Digite pelo menos 3 caracteres para pesquisar.");return;}
+  autocompleteTimer=setTimeout(async()=>{
+   autocompleteController=new AbortController();
+   try{
+    setGeoapifyStatus("Buscando endereços...");
+    const suggestions=await fetchGeoapifySuggestions(query,key,autocompleteController.signal);
+    if(requestId!==autocompleteRequestId)return;
+    if(!suggestions.length){setGeoapifyStatus("Nenhuma sugestão encontrada. Tente informar rua, número, bairro ou CEP.",true);return;}
+    suggestions.forEach(properties=>{
+     const option=document.createElement("button");option.type="button";option.className="google-address-option";
+     option.textContent=properties.formatted||[properties.address_line1,properties.address_line2].filter(Boolean).join(", ")||"Endereço sugerido";
+     option.addEventListener("click",()=>{
+      const data=geoapifyAddressData(properties);
+      if(!isAnapolisGeoapify(properties)){selectedAddressCandidate=null;setGeoapifyStatus("Esse resultado não foi identificado como Anápolis-GO. Escolha um endereço dentro do município.",true);return;}
+      const formatted=properties.formatted||option.textContent;
+      $("address").value=formatted;$("neighborhood").value=data.neighborhood||"";
+      $("address").dispatchEvent(new Event("change",{bubbles:true}));$("neighborhood").dispatchEvent(new Event("change",{bubbles:true}));
+      selectedAddressCandidate={_geoapify:true,display_name:formatted,_postal:data.postal,_lat:properties.lat??"",_lng:properties.lon??"",_neighborhood:data.neighborhood,_houseNumberVerified:!!data.number,_requestedHouseNumber:data.number};
+      input.value=formatted;hideAddressSuggestions(results);setGeoapifyStatus("Endereço localizado e coordenadas preenchidas. Agora toque em Verificar endereço.");
+     });
+     results.appendChild(option);
+    });
+    results.classList.add("visible");setGeoapifyStatus("Selecione uma das sugestões encontradas.");
+   }catch(error){if(error.name!=="AbortError"&&requestId===autocompleteRequestId)setGeoapifyStatus("Falha na pesquisa: "+(error.message||error),true);}
+  },350);
+ });
+ input.addEventListener("keydown",event=>{
+  if(event.key==="Escape")hideAddressSuggestions(results);
+  if(event.key==="Enter"&&results.classList.contains("visible")){const first=results.querySelector("button");if(first){event.preventDefault();first.click();}}
+ });
+ document.addEventListener("click",event=>{if(!input.parentElement.contains(event.target))hideAddressSuggestions(results);});
+ setGeoapifyStatus("Geoapify pronta. Digite pelo menos 3 caracteres para buscar.");
 }
 $("saveGeoapifyKey")?.addEventListener("click",()=>{
   const value=$("geoapifyApiKey").value.trim();
