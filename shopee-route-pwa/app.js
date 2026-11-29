@@ -125,10 +125,10 @@ function addressParts(value){
   const normalized=normalizeAddress(value);
   const streetMatch=normalized.match(/^(rua|r|avenida|av|travessa|tv|alameda|rodovia|estrada|praca|largo)\s+(.+)$/);
   if(!streetMatch)return {street:"",number:"",realNumber:false};
-  let rest=streetMatch[2];
-  const marker=rest.search(/\b(qd|quadra|lt|lote|bloco|bl|apto|apartamento|casa|condominio|residencial|referencia|ref)\b/);
-  if(marker>=0)rest=rest.slice(0,marker).trim();
-  const numberMatch=rest.match(/(?:^|\s)(s\s*n|sn|0+|\d+[a-z]?)$/i);
+  const rest=streetMatch[2];
+  // O primeiro número após o nome da via é o número predial.
+  // Tudo depois dele é complemento e não participa da comparação.
+  const numberMatch=rest.match(/(?:^|\s)(s\s*n|sn|0+|\d+[a-z]?)(?=\s|$)/i);
   if(!numberMatch)return {street:rest,number:"",realNumber:false};
   const number=numberMatch[1].replace(/\s+/g,"");
   const street=rest.slice(0,numberMatch.index).trim();
