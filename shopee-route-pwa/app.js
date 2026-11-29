@@ -118,18 +118,74 @@ $("neighborhood")?.addEventListener("input",()=>{selectedAddressCandidate=null;}
 
 function save(){ localStorage.setItem("shopeeRouteStops", JSON.stringify(stops)); render(); }
 function normalizeAddress(value){
-  return (value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
-    .replace(/[.,;#]/g," ").replace(/\s+/g," ").trim();
+  return String(value||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase()
+    .replace(/[.,;#()\\[\\]{}:;\\/\\\\_-]/g," ").replace(/\\s+/g," ").trim();
 }
-function groupStops(){
-  const map=new Map();
-  stops.forEach(s=>{
-    const key=normalizeAddress(s.address);
-    if(!key)return;
-    if(!map.has(key))map.set(key,{...s,stopNumbers:[],items:[]});
-    const g=map.get(key);if(s.stop!==undefined&&s.stop!==null&&String(s.stop).trim())g.stopNumbers.push(String(s.stop));g.items.push(s);
+function addressParts(value){
+  const normalized=normalizeAddress(value);
+  const streetMatch=normalized.match(/^(rua|r|avenida|av|travessa|tv|alameda|rodovia|estrada|praca|largo)\\s+(.+)$/);
+  if(!streetMatch)return {street:"",number:"",realNumber:false};
+  let rest=streetMatch[2];
+  const marker=rest.search(/\\b(qd|quadra|lt|lote|bloco|bl|apto|apartamento|casa|condominio|residencial|referencia|ref)\\b/);
+  if(marker>=0)rest=rest.slice(0,marker).trim();
+  const numberMatch=rest.match(/(?:^|\\s)(s\\s*n|sn|0+|\\d+[a-z]?)$/i);
+  if(!numberMatch)return {street:rest,number:"",realNumber:false};
+  const number=numberMatch[1].replace(/\\s+/g,"");
+  const street=rest.slice(0,numberMatch.index).trim();
+  const realNumber=!!street && !/^(s?n|0+)$/i.test(number);
+  return {street,number,realNumber};
+}
+function coordinates(item){
+  const values=Array.isArray(item.values)?item.values:[];
+  const lat=Number(values[8]??item._lat),lng=Number(values[9]??item._lng);
+  return Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180&&(lat!==0||lng!==0)?{lat,lng}:null;
+}
+function distanceMeters(a,b){
+  const rad=value=>value*Math.PI/180, dLat=rad(b.lat-a.lat),dLng=rad(b.lng-a.lng);
+  const h=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLng/2)**2;
+  return 6371000*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
+}
+function stopNumber(item){
+  const value=String(item.stop??"").trim();
+  return value&&value!=="-"?value:"";
+}
+function canJoinAddress(a,b){
+  const na=normalizeAddress(a.address),nb=normalizeAddress(b.address);
+  if(na&&na===nb)return true;
+  const pa=addressParts(a.address),pb=addressParts(b.address);
+  if(!pa.realNumber||!pb.realNumber||pa.street!==pb.street||pa.number!==pb.number)return false;
+  const ca=coordinates(a),cb=coordinates(b);
+  return !!ca&&!!cb&&distanceMeters(ca,cb)<15;
+}
+function groupStops(source=stops){
+  const groups=[];
+  source.forEach((item,index)=>{
+    // Pacotes sem número de parada ("-") permanecem como paradas próprias.
+    if(!stopNumber(item)){
+      groups.push({...item,stopNumbers:[],items:[item],_sourceIndexes:[index]});
+      return;
+    }
+    let target=null;
+    for(const group of groups){
+      if(group.items.some(existing=>stopNumber(existing)&&canJoinAddress(existing,item))){
+        // Evita agrupamento por encadeamento: o novo pacote precisa estar a menos de 15 m
+        // de todos os membros quando a união depende de rua+número.
+        const exact=group.items.some(existing=>normalizeAddress(existing.address)===normalizeAddress(item.address));
+        const pairwise=exact||group.items.every(existing=>{
+          const a=addressParts(existing.address),b=addressParts(item.address);
+          if(!a.realNumber||!b.realNumber||a.street!==b.street||a.number!==b.number)return false;
+          const ca=coordinates(existing),cb=coordinates(item);
+          return !!ca&&!!cb&&distanceMeters(ca,cb)<15;
+        });
+        if(pairwise){target=group;break;}
+      }
+    }
+    if(!target){target={...item,stopNumbers:[],items:[],_sourceIndexes:[]};groups.push(target);}
+    target.items.push(item);target._sourceIndexes.push(index);
+    const number=stopNumber(item);
+    if(number&&!target.stopNumbers.includes(number))target.stopNumbers.push(number);
   });
-  return [...map.values()].sort((a,b)=>{
+  return groups.sort((a,b)=>{
     const an=Number(a.stopNumbers[0]),bn=Number(b.stopNumbers[0]);
     return (Number.isFinite(an)?an:999999)-(Number.isFinite(bn)?bn:999999);
   });
@@ -148,7 +204,7 @@ function exportGroupedRows(groups){
     const values=HEADERS.map((_,column)=>firstValue(column));
     values[0]=combined(0);
     values[1]=combined(1);
-    const originalStops=group.stopNumbers.join(" / ");
+    const originalStops=[...new Set(group.stopNumbers)].join(" / ");
     values[2]=`${originalStops||"Parada não informada"} (${group.items.length} ${group.items.length===1?"pacote":"pacotes"})`;
     values[3]=combined(3);
     values[4]=group.address||firstValue(4);
@@ -167,11 +223,11 @@ function render(){
     const info=document.createElement("div"); info.className="stop-info";
     const title=document.createElement("strong"); title.textContent=g.address;
     const desc=document.createElement("p"); desc.textContent=[g.neighborhood,g.city||"Anápolis-GO"].filter(Boolean).join(" • ");
-    const sub=document.createElement("p");sub.className="subline";sub.textContent=`Pacotes: ${g.items.length} • Parada(s) Shopee: ${g.stopNumbers.length?g.stopNumbers.join(", "):"não informada(s)"}`;
+    const sub=document.createElement("p");sub.className="subline";sub.textContent=`Pacotes: ${g.items.length} • Parada(s) Shopee: ${g.stopNumbers.length?[...new Set(g.stopNumbers)].join(" / "):"não informada(s)"}`;
     info.append(title,desc,sub);
     if(g.items.length>1){const tag=document.createElement("span");tag.className="group-tag";tag.textContent=`${g.items.length} pacotes agrupados nesta parada`;info.append(tag);}
     const del=document.createElement("button"); del.className="remove"; del.type="button"; del.textContent="Remover grupo"; del.setAttribute("aria-label",`Remover grupo ${g.address}`);
-    del.onclick=()=>{const key=normalizeAddress(g.address);stops=stops.filter(s=>normalizeAddress(s.address)!==key);save();};
+    del.onclick=()=>{const members=new Set(g.items);stops=stops.filter(s=>!members.has(s));save();};
     el.append(num,info,del); $("stopsList").append(el);
   });
 }
@@ -224,10 +280,10 @@ $("importButton").onclick=async()=>{
       imported.push({stop:String(values[2]??"").trim(),address,neighborhood:String(values[5]??"").trim(),city:String(values[6]??"Anápolis").trim()||"Anápolis",values});
     }
     if(!imported.length)throw new Error("Não encontrei nenhuma linha com Destination Address preenchido.");
-    const unique= new Set(imported.map(p=>normalizeAddress(p.address))).size;
+    const unique=groupStops(imported).length;
     if(!confirm(`A planilha contém ${imported.length} pacotes e ${unique} endereços únicos. Isso substituirá a rota atual. Continuar?`))return;
     stops=imported;save();
-    showImportStatus("good","Planilha importada",`${imported.length} pacotes carregados e agrupados em ${unique} paradas únicas. Os endereços repetidos foram reunidos, mesmo quando os números de parada Shopee aparecem em linhas diferentes.`);
+    showImportStatus("good","Planilha importada",`${imported.length} pacotes carregados e agrupados em ${unique} paradas. Cada linha da planilha foi preservada como um pacote.`);
   }catch(err){showImportStatus("bad","Falha ao importar planilha",err.message||"Não foi possível ler o arquivo.");}
   finally{btn.disabled=false;btn.textContent="Importar e agrupar pacotes";}
 };
