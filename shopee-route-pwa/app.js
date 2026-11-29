@@ -126,7 +126,7 @@ function addressParts(value){
   let street=normalizeAddress(commaParts[0]||"");
   // Quadra, lote, bloco, apartamento, casa e condomínio são complementos,
   // mesmo quando aparecem antes da vírgula na planilha.
-  street=street.replace(/\b(?:quadra|qd|q|lote|lt|bloco|bl|apartamento|apto|apt|ap|casa|condominio|residencial|res|referencia|ref)\b.*$/,"").trim();
+  street=street.replace(/\b(?:quadra|qd|q|lote|lt|bloco|bl|apartamento|apto|apt|ap|casa|condominio|residencial|res|referencia|ref|sala|andar|torre|edificio|ed|conjunto|conj|loja|galpao|sobrado|predio|box|fundos)\b.*$/,"").trim();
   const numberField=normalizeAddress(commaParts[1]||"");
   const match=numberField.match(/^(s\s*n|sn|0+|\d+[a-z]?)(?=\s|$)/i);
   const number=match?match[1].replace(/\s+/g,""):"";
