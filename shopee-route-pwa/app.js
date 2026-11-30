@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 let stops = JSON.parse(localStorage.getItem("shopeeRouteStops") || "[]");
 let pendingCandidate = null;
 let selectedAddressCandidate = null;
+let editingItems = null;
 const GEOAPIFY_KEY_STORAGE="shopeeRouteGeoapifyKey";
 let autocompleteRequestId=0;
 let autocompleteTimer=null;
@@ -235,9 +236,12 @@ function render(){
     const sub=document.createElement("p");sub.className="subline";sub.textContent=`Pacotes: ${g.items.length} • Parada(s) Shopee: ${g.stopNumbers.length?[...new Set(g.stopNumbers)].join(" / "):"não informada(s)"}`;
     info.append(title,desc,sub);
     if(g.items.length>1){const tag=document.createElement("span");tag.className="group-tag";tag.textContent=`${g.items.length} pacotes agrupados nesta parada`;info.append(tag);}
+    const actions=document.createElement("div");actions.className="stop-actions";
+    const edit=document.createElement("button");edit.className="edit";edit.type="button";edit.textContent="Editar";edit.setAttribute("aria-label",`Editar endereço ${g.address}`);
+    edit.onclick=()=>startEditingGroup(g);
     const del=document.createElement("button"); del.className="remove"; del.type="button"; del.textContent="Remover grupo"; del.setAttribute("aria-label",`Remover grupo ${g.address}`);
-    del.onclick=()=>{const members=new Set(g.items);stops=stops.filter(s=>!members.has(s));save();};
-    el.append(num,info,del); $("stopsList").append(el);
+    del.onclick=()=>{const members=new Set(g.items);stops=stops.filter(s=>!members.has(s));if(editingItems&&editingItems.some(item=>members.has(item)))cancelEditing();save();};
+    actions.append(edit,del);el.append(num,info,actions); $("stopsList").append(el);
   });
 }
 function showValidation(kind,title,message,extra=""){
@@ -289,20 +293,58 @@ $("importButton").onclick=async()=>{
   }catch(err){showImportStatus("bad","Falha ao importar planilha",err.message||"Não foi possível ler o arquivo.");}
   finally{btn.disabled=false;btn.textContent="Importar e agrupar pacotes";}
 };
+function startEditingGroup(group){
+  editingItems=[...group.items];
+  const first=group.items[0];
+  $("stopNumber").value=first.stop||"";
+  $("stopNumber").disabled=true;
+  $("address").value=group.address||first.address||"";
+  $("neighborhood").value=group.neighborhood||first.neighborhood||"";
+  $("observation").value=[...new Set(group.items.map(item=>String(item.observation||"").trim()).filter(Boolean))].join(" / ");
+  selectedAddressCandidate=null;
+  $("formTitle").textContent=group.items.length>1?"Editar endereço (todos os pacotes agrupados)":"Editar endereço";
+  $("validateButton").textContent="Salvar alterações";
+  $("cancelEditButton").classList.remove("hidden");
+  $("validationBox").classList.add("hidden");
+  $("stopForm").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function cancelEditing(){
+  editingItems=null;
+  $("stopForm").reset();
+  $("stopNumber").disabled=false;
+  $("formTitle").textContent="Adicionar pacote manualmente";
+  $("validateButton").textContent="Salvar pacote";
+  $("cancelEditButton").classList.add("hidden");
+  selectedAddressCandidate=null;
+}
+$("cancelEditButton").addEventListener("click",cancelEditing);
 $("stopForm").addEventListener("submit",e=>{
   e.preventDefault();
   const stop=$("stopNumber").value.trim(), address=$("address").value.trim(), neighborhood=$("neighborhood").value.trim(), observation=$("observation").value.trim();
   if(!stop||!address)return;
-  if(stops.some(s=>String(s.stop)===stop)){showValidation("bad","Número já cadastrado","Já existe um registro com esse número de parada. Escolha outro número.");return;}
   const candidate=selectedAddressCandidate&&normalizeAddress(selectedAddressCandidate.display_name)===normalizeAddress(address)?selectedAddressCandidate:null;
   const finalNeighborhood=candidate?candidate._neighborhood||neighborhood:neighborhood;
-  const city=candidate?candidate._city||"": "";
-  const values=["","",stop,"",address,finalNeighborhood,city,candidate?candidate._postal||"":"",candidate?candidate._lat??"":"",candidate?candidate._lng??"":""];
-  stops.push({stop,address,neighborhood:finalNeighborhood,city,observation,values,...(candidate?{_lat:candidate._lat,_lng:candidate._lng}:{})});
-  selectedAddressCandidate=null;
-  $("validationBox").classList.add("hidden");
-  $("stopForm").reset();save();$("stopNumber").focus();
-  setGeoapifyStatus("Pacote salvo na rota.");
+  const city=candidate?candidate._city||(editingItems?.[0]?.city||""):(editingItems?.[0]?.city||"");
+  if(editingItems){
+    const addressChanged=editingItems.some(item=>normalizeAddress(item.address)!==normalizeAddress(address));
+    editingItems.forEach(item=>{
+      item.address=address;item.neighborhood=finalNeighborhood;item.observation=observation;item.city=city;
+      if(!Array.isArray(item.values))item.values=[];
+      while(item.values.length<10)item.values.push("");
+      item.values[4]=address;item.values[5]=finalNeighborhood;item.values[6]=city;
+      if(candidate){item.values[7]=candidate._postal||"";item.values[8]=candidate._lat??"";item.values[9]=candidate._lng??"";item._lat=candidate._lat;item._lng=candidate._lng;}
+      else if(addressChanged){item.values[8]="";item.values[9]="";delete item._lat;delete item._lng;}
+    });
+    cancelEditing();save();setGeoapifyStatus("Endereço atualizado nos pacotes selecionados.");
+  }else{
+    if(stops.some(s=>String(s.stop)===stop)){showValidation("bad","Número já cadastrado","Já existe um registro com esse número de parada. Escolha outro número.");return;}
+    const values=["","",stop,"",address,finalNeighborhood,city,candidate?candidate._postal||"":"",candidate?candidate._lat??"":"",candidate?candidate._lng??"":""];
+    stops.push({stop,address,neighborhood:finalNeighborhood,city,observation,values,...(candidate?{_lat:candidate._lat,_lng:candidate._lng}:{})});
+    selectedAddressCandidate=null;
+    $("validationBox").classList.add("hidden");
+    $("stopForm").reset();save();$("stopNumber").focus();
+    setGeoapifyStatus("Pacote salvo na rota.");
+  }
 });
 $("clearButton").onclick=()=>{if(!stops.length)return;if(confirm("Apagar todos os pacotes desta rota?")){stops=[];save();}};
 function spokenStopNumber(transcript){
