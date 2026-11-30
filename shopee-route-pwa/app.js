@@ -139,6 +139,8 @@ function stopNumber(item){
   return value&&value!=="-"?value:"";
 }
 function canJoinAddress(a,b){
+  // Quadra/lote e outras observações distinguem imóveis no mesmo logradouro.
+  if(normalizeAddress(a.observation)!==normalizeAddress(b.observation))return false;
   const na=normalizeAddress(a.address),nb=normalizeAddress(b.address);
   if(na&&na===nb)return true;
   const pa=addressParts(a.address),pb=addressParts(b.address);
@@ -211,7 +213,7 @@ function exportGroupedRows(groups){
     const originalStops=[...new Set(group.stopNumbers)].join(" / ");
     values[2]=`${originalStops||"Parada não informada"} (${group.items.length} ${group.items.length===1?"pacote":"pacotes"})`;
     values[3]=combined(3);
-    values[4]=group.address||firstValue(4);
+    values[4]=[group.address||firstValue(4),...new Set(group.items.map(item=>String(item.observation||"").trim()).filter(Boolean))].filter(Boolean).join(" - ");
     return values;
   });
 }
@@ -227,6 +229,8 @@ function render(){
     const info=document.createElement("div"); info.className="stop-info";
     const title=document.createElement("strong"); title.textContent=g.address;
     const desc=document.createElement("p"); desc.textContent=[g.neighborhood,g.city||"Anápolis-GO"].filter(Boolean).join(" • ");
+    const observation=[...new Set(g.items.map(item=>String(item.observation||"").trim()).filter(Boolean))].join(" / ");
+    if(observation){const note=document.createElement("p");note.className="subline";note.textContent="Observação: "+observation;info.append(title,desc,note);}
     const sub=document.createElement("p");sub.className="subline";sub.textContent=`Pacotes: ${g.items.length} • Parada(s) Shopee: ${g.stopNumbers.length?[...new Set(g.stopNumbers)].join(" / "):"não informada(s)"}`;
     info.append(title,desc,sub);
     if(g.items.length>1){const tag=document.createElement("span");tag.className="group-tag";tag.textContent=`${g.items.length} pacotes agrupados nesta parada`;info.append(tag);}
@@ -286,14 +290,14 @@ $("importButton").onclick=async()=>{
 };
 $("stopForm").addEventListener("submit",e=>{
   e.preventDefault();
-  const stop=$("stopNumber").value.trim(), address=$("address").value.trim(), neighborhood=$("neighborhood").value.trim();
+  const stop=$("stopNumber").value.trim(), address=$("address").value.trim(), neighborhood=$("neighborhood").value.trim(), observation=$("observation").value.trim();
   if(!stop||!address)return;
   if(stops.some(s=>String(s.stop)===stop)){showValidation("bad","Número já cadastrado","Já existe um registro com esse número de parada. Escolha outro número.");return;}
   const candidate=selectedAddressCandidate&&normalizeAddress(selectedAddressCandidate.display_name)===normalizeAddress(address)?selectedAddressCandidate:null;
   const finalNeighborhood=candidate?candidate._neighborhood||neighborhood:neighborhood;
   const city=candidate?candidate._city||"": "";
   const values=["","",stop,"",address,finalNeighborhood,city,candidate?candidate._postal||"":"",candidate?candidate._lat??"":"",candidate?candidate._lng??"":""];
-  stops.push({stop,address,neighborhood:finalNeighborhood,city,values,...(candidate?{_lat:candidate._lat,_lng:candidate._lng}:{})});
+  stops.push({stop,address,neighborhood:finalNeighborhood,city,observation,values,...(candidate?{_lat:candidate._lat,_lng:candidate._lng}:{})});
   selectedAddressCandidate=null;
   $("validationBox").classList.add("hidden");
   $("stopForm").reset();save();$("stopNumber").focus();
