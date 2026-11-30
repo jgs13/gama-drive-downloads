@@ -56,9 +56,9 @@ async function fetchGeoapifySuggestions(query,key,signal){
   return items;
 }
 function initializeGeoapifyAutocomplete(){
- const key=geoapifyKey(),input=$("geoapifyAddressSearch"),results=$("geoapifyAddressResults");
+ const key=geoapifyKey(),input=$("geoapifyAddressSearch"),results=$("geoapifyAddressResults"),voiceButton=$("voiceGeoapifySearch");
  if(!input||!results)return;
- input.disabled=!key;
+ input.disabled=!key;if(voiceButton)voiceButton.disabled=!key;
  input.placeholder=key?"Digite rua, número, bairro ou CEP em Anápolis":"Salve primeiro sua chave Geoapify acima";
  results.replaceChildren();
  if(!key){setGeoapifyStatus("A chave ainda não está salva neste aparelho. Cole a chave acima e toque em Salvar.");return;}
@@ -389,6 +389,7 @@ function startVoice(targetId,buttonId,fieldName){
   try{recognition.start();}catch(error){button.textContent="🎙";button.disabled=false;button.setAttribute("aria-pressed","false");showValidation("bad","Não foi possível iniciar o microfone","Toque novamente em alguns segundos.");}
 }
 $("voiceAddress").onclick=()=>startVoice("address","voiceAddress","endereço");
+$("voiceGeoapifySearch").onclick=()=>startVoice("geoapifyAddressSearch","voiceGeoapifySearch","endereço para pesquisa");
 $("voiceStopNumber").onclick=()=>startVoice("stopNumber","voiceStopNumber","número da parada");
 $("voiceNeighborhood").onclick=()=>startVoice("neighborhood","voiceNeighborhood","bairro");
 $("exportButton").onclick=async()=>{
