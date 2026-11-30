@@ -29,14 +29,6 @@ function hideAddressSuggestions(results){
   results.replaceChildren();
   results.classList.remove("visible");
 }
-function isAnapolisGeoapify(p){
-  const data=geoapifyAddressData(p);
-  const city=normalize(data.city);
-  const state=normalize(data.state);
-  const country=normalize(data.country);
-  return city.includes("anapolis") && (state.includes("goias")||String(p.state_code||"").toUpperCase()==="GO") &&
-    (country.includes("brasil")||String(p.country_code||"").toLowerCase()==="br");
-}
 async function fetchGeoapifySuggestions(query,key,signal){
   if(autocompleteCache.has(query))return autocompleteCache.get(query);
   const params=new URLSearchParams({
@@ -265,13 +257,6 @@ function splitStreetAndNumber(value){
   if(!match)return {street:input,number:""};
   return {street:input.slice(0,match.index).replace(/[ ,]+$/,"").trim(),number:match[1]};
 }
-async function lookupAddress(){
-  if(!selectedAddressCandidate){
-    throw new Error("Busque o endereço nas sugestões da Geoapify e selecione uma opção antes de verificar.");
-  }
-  return selectedAddressCandidate;
-}
-
 $("importButton").onclick=async()=>{
   const file=$("shopeeFile").files[0];
   if(!file){showImportStatus("bad","Selecione a planilha","Escolha o arquivo .xlsx exportado pela Shopee.");return;}
@@ -307,7 +292,7 @@ $("stopForm").addEventListener("submit",e=>{
   const candidate=selectedAddressCandidate&&normalizeAddress(selectedAddressCandidate.display_name)===normalizeAddress(address)?selectedAddressCandidate:null;
   const finalNeighborhood=candidate?candidate._neighborhood||neighborhood:neighborhood;
   const city=candidate?candidate._city||"": "";
-  const values=["","",stop,"",address,finalNeighborhood,city,candidate?candidate._postal||"":"",candidate?candidate._lat??"":"",candidate?candidate._lng??":""];
+  const values=["","",stop,"",address,finalNeighborhood,city,candidate?candidate._postal||"":"",candidate?candidate._lat??"":"",candidate?candidate._lng??"":""];
   stops.push({stop,address,neighborhood:finalNeighborhood,city,values,...(candidate?{_lat:candidate._lat,_lng:candidate._lng}:{})});
   selectedAddressCandidate=null;
   $("validationBox").classList.add("hidden");
