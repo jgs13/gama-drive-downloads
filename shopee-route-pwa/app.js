@@ -80,12 +80,11 @@ function initializeGeoapifyAutocomplete(){
      option.textContent=properties.formatted||[properties.address_line1,properties.address_line2].filter(Boolean).join(", ")||"Endereço sugerido";
      option.addEventListener("click",()=>{
       const data=geoapifyAddressData(properties);
-      if(!isAnapolisGeoapify(properties)){selectedAddressCandidate=null;setGeoapifyStatus("Esse resultado não foi identificado como Anápolis-GO. Escolha um endereço dentro do município.",true);return;}
       const formatted=properties.formatted||option.textContent;
       $("address").value=formatted;$("neighborhood").value=data.neighborhood||"";
       $("address").dispatchEvent(new Event("change",{bubbles:true}));$("neighborhood").dispatchEvent(new Event("change",{bubbles:true}));
-      selectedAddressCandidate={_geoapify:true,display_name:formatted,_postal:data.postal,_lat:properties.lat??"",_lng:properties.lon??"",_neighborhood:data.neighborhood,_houseNumberVerified:!!data.number,_requestedHouseNumber:data.number};
-      input.value=formatted;hideAddressSuggestions(results);setGeoapifyStatus("Endereço localizado e coordenadas preenchidas. Agora toque em Verificar endereço.");
+      selectedAddressCandidate={_geoapify:true,display_name:formatted,_postal:data.postal,_lat:properties.lat??"",_lng:properties.lon??"",_neighborhood:data.neighborhood,_city:data.city,_houseNumberVerified:!!data.number,_requestedHouseNumber:data.number};
+      input.value=formatted;hideAddressSuggestions(results);setGeoapifyStatus("Endereço selecionado e preenchido. Confira os dados e toque em Salvar pacote.");
      });
      results.appendChild(option);
     });
@@ -300,37 +299,21 @@ $("importButton").onclick=async()=>{
   }catch(err){showImportStatus("bad","Falha ao importar planilha",err.message||"Não foi possível ler o arquivo.");}
   finally{btn.disabled=false;btn.textContent="Importar e agrupar pacotes";}
 };
-$("stopForm").addEventListener("submit",async e=>{
+$("stopForm").addEventListener("submit",e=>{
   e.preventDefault();
   const stop=$("stopNumber").value.trim(), address=$("address").value.trim(), neighborhood=$("neighborhood").value.trim();
   if(!stop||!address)return;
   if(stops.some(s=>String(s.stop)===stop)){showValidation("bad","Número já cadastrado","Já existe um registro com esse número de parada. Escolha outro número.");return;}
-  $("validateButton").disabled=true;$("validateButton").textContent="Verificando...";$("validationBox").classList.add("hidden");
-  try{
-    const candidate=await lookupAddress(address,neighborhood);
-    if(!candidate){showValidation("bad","Endereço não confirmado em Anápolis","Não encontrei um resultado que confirme simultaneamente Anápolis, Goiás e Brasil. Não vou cadastrar um endereço de outro município. Confira o logradouro e o bairro e tente novamente.");return;}
-    pendingCandidate={stop,address,neighborhood,candidate};
-    selectedAddressCandidate=null;
-    const box=$("validationBox");box.className="validation good";box.replaceChildren();
-    const strong=document.createElement("strong");strong.textContent=candidate._requestedHouseNumber&&!candidate._houseNumberVerified?"Rua localizada, mas número não confirmado":"Confirme se este é o endereço correto";
-    const p=document.createElement("p");p.textContent=candidate.display_name;
-    const q=document.createElement("p");q.textContent=candidate._requestedHouseNumber&&!candidate._houseNumberVerified?`Você informou o número ${candidate._requestedHouseNumber}, mas o mapa não confirmou esse número. Confira manualmente se o imóvel é o correto antes de adicionar.`:"Resultado localizado em Anápolis-GO. Confira o número, a rua e o bairro antes de confirmar.";
-    const yes=document.createElement("button");yes.className="confirm";yes.textContent="Confirmar e adicionar pacote";yes.onclick=confirmStop;
-    const no=document.createElement("button");no.className="cancel";no.textContent="Não é esse endereço";no.onclick=()=>{pendingCandidate=null;box.classList.add("hidden");};
-    box.append(strong,p,q,yes,no);
-  }catch(err){showValidation("bad","Não foi possível verificar",err.message||"Verifique sua conexão e tente novamente.");}
-  finally{$("validateButton").disabled=false;$("validateButton").textContent="Verificar endereço";}
+  const candidate=selectedAddressCandidate&&normalizeAddress(selectedAddressCandidate.display_name)===normalizeAddress(address)?selectedAddressCandidate:null;
+  const finalNeighborhood=candidate?candidate._neighborhood||neighborhood:neighborhood;
+  const city=candidate?candidate._city||"": "";
+  const values=["","",stop,"",address,finalNeighborhood,city,candidate?candidate._postal||"":"",candidate?candidate._lat??"":"",candidate?candidate._lng??":""];
+  stops.push({stop,address,neighborhood:finalNeighborhood,city,values,...(candidate?{_lat:candidate._lat,_lng:candidate._lng}:{})});
+  selectedAddressCandidate=null;
+  $("validationBox").classList.add("hidden");
+  $("stopForm").reset();save();$("stopNumber").focus();
+  setGeoapifyStatus("Pacote salvo na rota.");
 });
-function confirmStop(){
-  if(!pendingCandidate)return;
-  const {stop,address,neighborhood}=pendingCandidate;
-  const {candidate}=pendingCandidate;
-  const finalAddress=address;
-  const finalNeighborhood=candidate._neighborhood||neighborhood;
-  const values=["","",stop,"",finalAddress,finalNeighborhood,"Anápolis",candidate._postal||"",candidate._lat??"",candidate._lng??""];
-  stops.push({stop,address:finalAddress,neighborhood:finalNeighborhood,city:"Anápolis",values});
-  pendingCandidate=null;$("validationBox").classList.add("hidden");$("stopForm").reset();save();$("stopNumber").focus();
-}
 $("clearButton").onclick=()=>{if(!stops.length)return;if(confirm("Apagar todos os pacotes desta rota?")){stops=[];save();}};
 function spokenStopNumber(transcript){
   const raw=String(transcript||"").trim();
