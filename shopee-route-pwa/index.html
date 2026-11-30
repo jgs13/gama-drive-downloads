@@ -24,11 +24,11 @@
       <p>Importe a planilha Shopee, agrupe os endereços repetidos e veja quantos pacotes e paradas reais existem.</p>
     </section>
     <section class="panel">
-      <div class="section-head"><div><h2>Importar planilha Shopee</h2><p>Leia os pacotes e agrupe automaticamente os endereços repetidos.</p></div></div>
-      <label for="shopeeFile">Arquivo original da Shopee (.xlsx)</label>
-      <input id="shopeeFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+      <div class="section-head"><div><h2>Importar planilha Shopee</h2><p>Selecione uma ou mais planilhas e reúna os pacotes em uma única rota.</p></div></div>
+      <label for="shopeeFile">Arquivos originais da Shopee (.xlsx) — selecione um ou vários</label>
+      <input id="shopeeFile" type="file" multiple accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
       <button class="secondary" id="importButton" type="button">Importar e agrupar pacotes</button>
-      <p class="hint">Cada linha com endereço válido será contada como 1 pacote. Endereços iguais serão reunidos em uma única parada. A importação substitui a rota que estiver aberta.</p>
+      <p class="hint">Cada linha com endereço válido será contada como 1 pacote. Os arquivos selecionados serão reunidos; endereços iguais serão agrupados em uma única parada. A importação substitui a rota que estiver aberta.</p>
       <div id="importStatus" class="validation hidden" aria-live="polite"></div>
     </section>
     <section class="panel">
