@@ -45,13 +45,13 @@
         </details>
         <label for="geoapifyAddressSearch">Buscar endereço com sugestões automáticas</label>
         <div id="googlePlaceMount" class="google-place-mount"><div class="input-action"><input id="geoapifyAddressSearch" type="search" autocomplete="off" placeholder="Digite rua, número, bairro ou CEP em Anápolis" aria-label="Buscar endereço com sugestões automáticas"><button type="button" class="mic" id="voiceGeoapifySearch" aria-label="Falar endereço para pesquisar" title="Falar endereço para pesquisar" disabled>🎙</button></div><div id="geoapifyAddressResults" class="google-address-results"></div></div>
-        <p class="hint">Digite pelo menos 3 caracteres, escolha uma sugestão e os campos de endereço, bairro, CEP e coordenadas serão preenchidos. Dados de localização: Geoapify / © OpenStreetMap.</p>
+        <p class="hint">Digite pelo menos 3 caracteres e escolha uma sugestão. O endereço e os dados disponíveis serão preenchidos automaticamente. Depois, toque em Salvar pacote. Dados: Geoapify / © OpenStreetMap.</p>
         <label for="address">Endereço completo</label>
         <div class="input-action"><input id="address" placeholder="Rua, avenida, número, complemento" autocomplete="street-address" required><button type="button" class="mic" id="voiceAddress" aria-label="Ditado por voz" title="Ditado por voz">🎙</button></div>
         <label for="neighborhood">Bairro</label>
         <div class="input-action"><input id="neighborhood" placeholder="Ex.: Jardim América" autocomplete="address-level3"><button type="button" class="mic" id="voiceNeighborhood" aria-label="Ditado do bairro" title="Ditado do bairro">🎙</button></div>
-        <div class="fixed-city"><span>Município permitido</span><strong>Anápolis - Goiás</strong></div>
-        <button class="primary" id="validateButton" type="submit">Verificar endereço</button>
+        
+        <button class="primary" id="validateButton" type="submit">Salvar pacote</button>
       </form>
       <div id="validationBox" class="validation hidden" aria-live="polite"></div>
     </section>
@@ -71,7 +71,7 @@
     <details class="panel help">
       <summary>Modelo e funcionamento</summary>
       <p>A importação lê os pacotes da planilha e agrupa endereços repetidos para calcular as paradas únicas. A exportação gera um arquivo Excel com uma linha por pacote e os 10 cabeçalhos originais: AT ID, Sequence, Stop, SPX TN, Destination Address, Bairro, City, Zipcode/Postal code, Latitude e Longitude.</p>
-      <p>AT ID, Sequence, SPX TN, CEP e coordenadas não são inventados. A cidade só é preenchida como Anápolis depois que o endereço é confirmado dentro do município.</p>
+      <p>AT ID, Sequence, SPX TN, CEP e coordenadas não são inventados. Os dados de cidade e localização são preenchidos quando estiverem disponíveis na pesquisa.</p>
       <p>Para validar endereços, o aparelho precisa estar conectado à internet. A rota fica salva neste aparelho.</p>
     </details>
   </main>
