@@ -267,30 +267,41 @@ function splitStreetAndNumber(value){
   return {street:input.slice(0,match.index).replace(/[ ,]+$/,"").trim(),number:match[1]};
 }
 $("importButton").onclick=async()=>{
-  const file=$("shopeeFile").files[0];
-  if(!file){showImportStatus("bad","Selecione a planilha","Escolha o arquivo .xlsx exportado pela Shopee.");return;}
-  const btn=$("importButton");btn.disabled=true;btn.textContent="Lendo planilha...";
+  const files=Array.from($("shopeeFile").files||[]);
+  if(!files.length){showImportStatus("bad","Selecione as planilhas","Escolha um ou mais arquivos .xlsx exportados pela Shopee.");return;}
+  const btn=$("importButton");btn.disabled=true;btn.textContent="Lendo planilhas...";
   try{
     if(!window.ExcelJS)throw new Error("A biblioteca Excel não carregou. Conecte-se à internet e tente novamente.");
-    const buffer=await file.arrayBuffer();const workbook=new ExcelJS.Workbook();await workbook.xlsx.load(buffer);
-    const sheet=workbook.getWorksheet("Sheet1")||workbook.worksheets[0];
-    if(!sheet)throw new Error("Não encontrei uma aba com dados nessa planilha.");
-    const headerRow=sheet.getRow(1);
-    const headers=HEADERS.map((_,i)=>String(headerRow.getCell(i+1).text||headerRow.getCell(i+1).value||"").trim());
-    if(HEADERS.some((h,i)=>headers[i]!==h))throw new Error("Essa planilha não tem os 10 cabeçalhos esperados do modelo Shopee. Confira se selecionou o arquivo correto.");
     const imported=[];
-    for(let rowNo=2;rowNo<=sheet.rowCount;rowNo++){
-      const row=sheet.getRow(rowNo);
-      const values=HEADERS.map((_,i)=>{const cell=row.getCell(i+1);return cell.text!==undefined&&cell.text!==""?cell.text:(cell.value??"");});
-      const address=String(values[4]??"").trim();if(!address)continue;
-      imported.push({stop:String(values[2]??"").trim(),address,neighborhood:String(values[5]??"").trim(),city:String(values[6]??"Anápolis").trim()||"Anápolis",values});
+    for(const file of files){
+      try{
+        const buffer=await file.arrayBuffer();const workbook=new ExcelJS.Workbook();await workbook.xlsx.load(buffer);
+        const sheet=workbook.getWorksheet("Sheet1")||workbook.worksheets[0];
+        if(!sheet)throw new Error("Não encontrei uma aba com dados nessa planilha.");
+        const headerRow=sheet.getRow(1);
+        const headers=HEADERS.map((_,i)=>String(headerRow.getCell(i+1).text||headerRow.getCell(i+1).value||"").trim());
+        if(HEADERS.some((h,i)=>headers[i]!==h))throw new Error("A planilha não tem os 10 cabeçalhos esperados do modelo Shopee.");
+        let fileCount=0;
+        for(let rowNo=2;rowNo<=sheet.rowCount;rowNo++){
+          const row=sheet.getRow(rowNo);
+          const values=HEADERS.map((_,i)=>{const cell=row.getCell(i+1);return cell.text!==undefined&&cell.text!==""?cell.text:(cell.value??"");});
+          const address=String(values[4]??"").trim();if(!address)continue;
+          imported.push({stop:String(values[2]??"").trim(),address,neighborhood:String(values[5]??"").trim(),city:String(values[6]??"Anápolis").trim()||"Anápolis",values});
+          fileCount++;
+        }
+        if(!fileCount)throw new Error("Não encontrei nenhuma linha com Destination Address preenchido.");
+      }catch(fileError){
+        throw new Error(`Arquivo "${file.name}": ${fileError.message||"não foi possível ler a planilha."}`);
+      }
     }
-    if(!imported.length)throw new Error("Não encontrei nenhuma linha com Destination Address preenchido.");
+    if(!imported.length)throw new Error("Não encontrei pacotes válidos nos arquivos selecionados.");
     const unique=groupStops(imported).length;
-    if(!confirm(`A planilha contém ${imported.length} pacotes e ${unique} endereços únicos. Isso substituirá a rota atual. Continuar?`))return;
+    const fileLabel=files.length===1?"1 planilha":`${files.length} planilhas`;
+    if(!confirm(`${fileLabel} selecionada(s): ${imported.length} pacotes e ${unique} endereços únicos. Os pacotes de todos os arquivos serão reunidos e substituirão a rota atual. Continuar?`))return;
     stops=imported;save();
-    showImportStatus("good","Planilha importada",`${imported.length} pacotes carregados e agrupados em ${unique} paradas. Cada linha da planilha foi preservada como um pacote.`);
-  }catch(err){showImportStatus("bad","Falha ao importar planilha",err.message||"Não foi possível ler o arquivo.");}
+    showImportStatus("good","Rotas reunidas",`${files.length} ${files.length===1?"planilha importada":"planilhas importadas"}: ${imported.length} pacotes reunidos e agrupados em ${unique} paradas. Cada linha dos arquivos foi preservada como um pacote.`);
+    $("shopeeFile").value="";
+  }catch(err){showImportStatus("bad","Falha ao importar planilhas",err.message||"Não foi possível ler os arquivos.");}
   finally{btn.disabled=false;btn.textContent="Importar e agrupar pacotes";}
 };
 function startEditingGroup(group){
