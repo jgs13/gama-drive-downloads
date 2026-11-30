@@ -229,8 +229,9 @@ function render(){
     const info=document.createElement("div"); info.className="stop-info";
     const title=document.createElement("strong"); title.textContent=g.address;
     const desc=document.createElement("p"); desc.textContent=[g.neighborhood,g.city||"Anápolis-GO"].filter(Boolean).join(" • ");
+    info.append(title,desc);
     const observation=[...new Set(g.items.map(item=>String(item.observation||"").trim()).filter(Boolean))].join(" / ");
-    if(observation){const note=document.createElement("p");note.className="subline";note.textContent="Observação: "+observation;info.append(title,desc,note);}
+    if(observation){const note=document.createElement("p");note.className="subline";note.textContent="Observação: "+observation;info.append(note);}
     const sub=document.createElement("p");sub.className="subline";sub.textContent=`Pacotes: ${g.items.length} • Parada(s) Shopee: ${g.stopNumbers.length?[...new Set(g.stopNumbers)].join(" / "):"não informada(s)"}`;
     info.append(title,desc,sub);
     if(g.items.length>1){const tag=document.createElement("span");tag.className="group-tag";tag.textContent=`${g.items.length} pacotes agrupados nesta parada`;info.append(tag);}
