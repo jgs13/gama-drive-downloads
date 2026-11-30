@@ -32,7 +32,7 @@
       <div id="importStatus" class="validation hidden" aria-live="polite"></div>
     </section>
     <section class="panel">
-      <div class="section-head"><div><h2>Adicionar pacote manualmente</h2><p>Informe os dados que você tem.</p></div><span class="counter" id="stopCount">0 pacotes</span></div>
+      <div class="section-head"><div><h2 id="formTitle">Adicionar pacote manualmente</h2><p>Informe os dados que você tem.</p></div><span class="counter" id="stopCount">0 pacotes</span></div>
       <form id="stopForm">
         <label for="stopNumber">Número da parada / identificação</label>
         <div class="input-action"><input id="stopNumber" inputmode="numeric" placeholder="Ex.: 15" required><button type="button" class="mic" id="voiceStopNumber" aria-label="Ditado do número da parada" title="Ditado do número da parada">🎙</button></div>
@@ -54,6 +54,7 @@
         <input id="observation" placeholder="Ex.: Quadra 12, lote 08, casa dos fundos">
         
         <button class="primary" id="validateButton" type="submit">Salvar pacote</button>
+        <button class="secondary hidden" id="cancelEditButton" type="button">Cancelar edição</button>
       </form>
       <div id="validationBox" class="validation hidden" aria-live="polite"></div>
     </section>
