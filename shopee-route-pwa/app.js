@@ -233,7 +233,7 @@ function openAddressMap(source){
    mapMarker=new maps.Marker({map:addressMap,position:mapStartCenter,title:"Ponto exato da entrega"});
    addressMap.addListener("center_changed",()=>{const p=addressMap.getCenter();if(p)mapSelectedPoint={lat:p.lat(),lng:p.lng()};});
    addressMap.addListener("click",event=>{if(event.latLng){mapSelectedPoint={lat:event.latLng.lat(),lng:event.latLng.lng()};mapMarker.setPosition(event.latLng);}});
-   addressMap.addListener("idle",()=>{const p=addressMap.getCenter();if(p)mapSelectedPoint={lat:p.lat(),lng:p.lng()};});
+   addressMap.addListener("idle",()=>{const p=addressMap.getCenter();if(p){mapSelectedPoint={lat:p.lat(),lng:p.lng()};mapMarker.setPosition(p);}});
   }else{addressMap.setCenter(mapStartCenter);mapMarker.setPosition(mapStartCenter);}
   google.maps.event.trigger(addressMap,"resize");addressMap.setZoom(17);
   const query=$(source==="google"?"googleMapsAddressSearch":"geoapifyAddressSearch").value.trim()||$("address").value.trim();
@@ -272,7 +272,7 @@ $("confirmMapAddress")?.addEventListener("click",async()=>{
  const point={lat:mapSelectedPoint.lat,lng:mapSelectedPoint.lng};
  try{
   let result;
-  try{result=await reverseGeocodeMapPoint(point);}catch(error){result={address:"",neighborhood:"",city:"Anápolis",postal:"",houseNumber:""};}
+  try{result=await reverseGeocodeMapPoint(point);}catch(error){result={address:"",neighborhood:"",city:"Anápolis",postal:"",houseNumber:""};$("address").value="";$("neighborhood").value="";}
   if(result.address)$("address").value=result.address;
   if(result.neighborhood)$("neighborhood").value=result.neighborhood;
   $("address").dispatchEvent(new Event("change",{bubbles:true}));$("neighborhood").dispatchEvent(new Event("change",{bubbles:true}));
