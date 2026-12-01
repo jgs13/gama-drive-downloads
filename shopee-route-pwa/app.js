@@ -870,11 +870,16 @@ async function routeFetchNavigationLeg(stop){
  if(!feature)throw new Error("O serviço não retornou um caminho para esta parada.");
  routeNavLeg=feature;activeRoute.currentLeg=feature;activeRoute.currentLegFor=stop.id;
  activeRoute.instructions=[];
+ const geometry=feature.geometry||{};
+ const rawCoordinates=geometry.coordinates||[];
+ const lines=geometry.type==="MultiLineString"?rawCoordinates:[rawCoordinates];
  (feature.properties?.legs||[]).forEach((leg,legIndex)=>{
-  const line=feature.geometry?.coordinates?.[legIndex]||[];
+  const line=lines[Math.min(legIndex,lines.length-1)]||lines[0]||[];
   (leg.steps||[]).forEach(step=>{
-   const point=line[Number(step.from_index)]||line[0];
-   if(point)activeRoute.instructions.push({...step,_point:{lat:Number(point[1]),lng:Number(point[0])}});
+   const point=line[Number(step.from_index)]||line[Number(step.to_index)]||line[0];
+   const detail=step.instruction;
+   const instruction=typeof detail==="string"?detail:(detail?.text||detail?.transition_instruction||detail?.pre_transition_instruction||detail?.post_transition_instruction||"Siga pela rota indicada");
+   if(point&&Number.isFinite(Number(point[0]))&&Number.isFinite(Number(point[1])))activeRoute.instructions.push({...step,instructionText:instruction,_point:{lat:Number(point[1]),lng:Number(point[0])}});
   });
  });
  activeRoute.currentLegGeometry=feature;
@@ -893,11 +898,18 @@ function routeUpdateGuidance(){
  const steps=activeRoute.instructions||[];
  let nextIndex=steps.findIndex((step,index)=>index>=Math.max(0,routeLastInstruction)&&step._point&&routeDistance(routeCurrentPosition,step._point)>22);
  if(nextIndex<0)nextIndex=Math.max(0,steps.length-1);
- const step=steps[nextIndex],instruction=step?.instruction?.text||step?.instruction?.transition_instruction||"Siga pela rota indicada";
+ const step=steps[nextIndex],instruction=step?.instructionText||"Siga pela rota indicada";
  const stepDistance=step?routeDistance(routeCurrentPosition,step._point):distance;
+ const geometry=routeNavLeg?.geometry||{},raw=geometry.coordinates||[],line=geometry.type==="MultiLineString"?raw.flat():raw;
+ let nearestIndex=0,nearestDistance=Infinity,totalMeters=0,remainingMeters=0;
+ for(let i=0;i<line.length;i++){const p=line[i];if(!p)continue;const d=routeDistance(routeCurrentPosition,{lat:Number(p[1]),lng:Number(p[0])});if(d<nearestDistance){nearestDistance=d;nearestIndex=i;}}
+ for(let i=1;i<line.length;i++){const a={lat:Number(line[i-1][1]),lng:Number(line[i-1][0])},b={lat:Number(line[i][1]),lng:Number(line[i][0])},segment=routeDistance(a,b);totalMeters+=segment;if(i>nearestIndex)remainingMeters+=segment;}
+ const routeSeconds=Number(routeNavLeg?.properties?.time)||0;
+ const etaMinutes=totalMeters>0&&routeSeconds>0?Math.max(1,Math.round(routeSeconds*(remainingMeters/totalMeters)/60)):null;
+ const remainingLabel=remainingMeters>0?(remainingMeters<1000?Math.round(remainingMeters)+" m":(remainingMeters/1000).toFixed(1).replace(".",",")+" km"):((distance<1000?Math.round(distance)+" m":(distance/1000).toFixed(1).replace(".",",")+" km"));
  $("routeGuidanceLabel").textContent="NAVEGAÇÃO";
  $("routeInstruction").textContent=instruction;
- $("routeInstructionDistance").textContent=step?("Em "+(stepDistance<1000?Math.round(stepDistance)+" m":(stepDistance/1000).toFixed(1).replace(".",",")+" km")+" • "+(distance<1000?Math.round(distance)+" m até a parada":(distance/1000).toFixed(1).replace(".",",")+" km até a parada")):(distance<1000?Math.round(distance)+" m até a parada":(distance/1000).toFixed(1).replace(".",",")+" km até a parada");
+ $("routeInstructionDistance").textContent=(step?"Em "+(stepDistance<1000?Math.round(stepDistance)+" m":(stepDistance/1000).toFixed(1).replace(".",",")+" km")+" • ":"")+"Faltam "+remainingLabel+(etaMinutes?" • cerca de "+etaMinutes+" min":" até a parada");
  if(nextIndex!==routeLastInstruction){routeLastInstruction=nextIndex;routeSpeakInstruction(instruction);}
  if(distance<35){$("routeInstruction").textContent="Você chegou à parada";$("routeGuidanceLabel").textContent="DESTINO";routeSpeakInstruction("Você chegou ao destino");}
  if(routeLastRerouteAt===0||Date.now()-routeLastRerouteAt>12000){
@@ -908,14 +920,24 @@ function routeUpdateGuidance(){
  }
 }
 
-function routeMark(status){
+async function routeMark(status){
+ const wasNavigating=routeNavigating;
  const current=routeCurrentStop();if(!current)return;
- routePauseNavigation();
  current.status=status;current.updatedAt=new Date().toISOString();
  if(status==="failed"){const reason=prompt("Motivo da não entrega (opcional):","");current.failureReason=reason||"";}
- const next=routePending()[0];routeSelectedId=next?.id||null;routeNavLeg=null;routeLastInstruction=-1;activeRoute.currentLeg=null;activeRoute.currentLegFor=null;routeSave();routeRender();routeDraw();
- if(next){routeFocusStop(next);$("routeInstruction").textContent="Próxima parada: "+next.address;}
- else{$("routeNextAddress").textContent="Rota concluída";$("routeNextDetails").textContent="Todas as paradas foram processadas.";}
+ const next=routePending()[0];routeSelectedId=next?.id||null;routeNavLeg=null;routeLastInstruction=-1;routeLastSpokenText="";activeRoute.instructions=[];activeRoute.currentLeg=null;activeRoute.currentLegFor=null;activeRoute.currentLegGeometry=null;routeSave();routeRender();routeDraw();
+ if(next){
+  routeFocusStop(next);
+  if(wasNavigating){
+   $("routeInstruction").textContent="Calculando caminho para a próxima parada...";
+   $("routeGuidanceLabel").textContent="CALCULANDO ROTA";
+   try{await routeFetchNavigationLeg(next);routeNavigating=true;routeFollowMap=true;routeUpdateGuidance();}
+   catch(error){routePauseNavigation();alert("A entrega foi registrada, mas não consegui calcular a próxima rota: "+(error.message||String(error)));}
+  }else{$("routeInstruction").textContent="Próxima parada: "+next.address;}
+ }else{
+  routePauseNavigation();$("routeNextAddress").textContent="Rota concluída";$("routeNextDetails").textContent="Todas as paradas foram processadas.";
+  $("routeGuidanceLabel").textContent="CONCLUÍDA";$("routeInstruction").textContent="Você concluiu todas as paradas."; 
+ }
 }
 function routeMoveStop(index,delta){
  const target=index+delta;if(target<0||target>=activeRoute.stops.length)return;
@@ -947,7 +969,7 @@ routeInstallMapControls();
 $("routeStopNavigation")?.addEventListener("click",routePauseNavigation);
 $("routeDelivered")?.addEventListener("click",()=>routeMark("delivered"));
 $("routeFailed")?.addEventListener("click",()=>routeMark("failed"));
-$("routeNext")?.addEventListener("click",()=>{const pending=routePending(),current=routeCurrentStop(),index=pending.findIndex(s=>s.id===current?.id),next=pending[(index+1)%pending.length];if(next)routeSelectStop(next);});
+$("routeNext")?.addEventListener("click",async()=>{const pending=routePending(),current=routeCurrentStop(),index=pending.findIndex(s=>s.id===current?.id),next=pending[index+1]||pending[0];if(!next)return;const wasNavigating=routeNavigating;routeSelectedId=next.id;routeRender();routeFocusStop(next);if(wasNavigating){$("routeInstruction").textContent="Calculando caminho para a próxima parada...";$("routeGuidanceLabel").textContent="CALCULANDO ROTA";try{await routeFetchNavigationLeg(next);routeNavigating=true;routeFollowMap=true;routeUpdateGuidance();}catch(error){routePauseNavigation();alert(error.message||String(error));}}});
 $("rebuildRoute")?.addEventListener("click",routeReoptimize);
 $("finishRoute")?.addEventListener("click",()=>{if(!activeRoute)return;if(!confirm("Finalizar esta rota? O histórico ficará salvo neste aparelho."))return;activeRoute.finishedAt=new Date().toISOString();routeSave();routePauseNavigation();routeStopGPS();const clear=confirm("Rota finalizada. Deseja também LIMPAR a relação de paradas deste aparelho?\n\nOK = limpar paradas e rota atual.\nCancelar = manter a relação salva.");if(clear){stops=[];localStorage.setItem("shopeeRouteStops",JSON.stringify(stops));localStorage.removeItem(ACTIVE_ROUTE_KEY);activeRoute=null;routeSelectedId=null;render();$("routeScreen").classList.add("hidden");document.querySelector("main").classList.remove("hidden");routeExitFullscreen();}else{$("routeTitle").textContent="Rota finalizada";$("routeDelivered").disabled=true;$("routeFailed").disabled=true;$("routeNext").disabled=true;}});
 window.addEventListener("online",()=>{if(activeRoute){$("routeConnection").textContent="Online";if(!activeRoute.geometry?.length)routeFetchRoadLine();}});
