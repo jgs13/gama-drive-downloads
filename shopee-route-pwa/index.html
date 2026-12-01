@@ -50,9 +50,11 @@
         </details>
         <label for="geoapifyAddressSearch">Buscar endereço com sugestões automáticas</label>
         <div id="googlePlaceMount" class="google-place-mount"><div class="input-action"><input id="geoapifyAddressSearch" type="search" autocomplete="off" placeholder="Digite rua, número, bairro ou CEP em Anápolis" aria-label="Buscar endereço com sugestões automáticas"><button type="button" class="mic" id="voiceGeoapifySearch" aria-label="Falar endereço para pesquisar" title="Falar endereço para pesquisar" disabled>🎙</button></div><div id="geoapifyAddressResults" class="google-address-results"></div></div>
+        <button class="secondary map-open-button" type="button" id="openMapGeoapify">Marcar endereço no mapa</button>
         <p class="hint">Digite pelo menos 3 caracteres e escolha uma sugestão. O endereço e os dados disponíveis serão preenchidos automaticamente. Depois, toque em Salvar pacote. Dados: Geoapify / © OpenStreetMap.</p>
         <label for="googleMapsAddressSearch">Buscar endereço com Google Maps</label>
         <div class="google-place-mount"><div class="input-action"><input id="googleMapsAddressSearch" type="search" autocomplete="off" placeholder="Digite rua, número, bairro ou CEP em Anápolis" aria-label="Buscar endereço com Google Maps"><button type="button" class="mic" id="voiceGoogleMapsSearch" aria-label="Falar endereço para pesquisa Google Maps" title="Falar endereço para pesquisa Google Maps" disabled>🎙</button></div><div id="googleMapsAddressResults" class="google-address-results"></div></div>
+        <button class="secondary map-open-button" type="button" id="openMapGoogle">Marcar endereço no mapa</button>
         <p class="hint">Esta é uma segunda opção independente. Você pode comparar os resultados com a Geoapify; ambas preenchem os mesmos campos do pacote.</p>
         <label for="address">Endereço completo</label>
         <div class="input-action"><input id="address" placeholder="Rua, avenida, número, complemento" autocomplete="street-address" required><button type="button" class="mic" id="voiceAddress" aria-label="Ditado por voz" title="Ditado por voz">🎙</button></div>
@@ -65,6 +67,14 @@
         <button class="secondary hidden" id="cancelEditButton" type="button">Cancelar edição</button>
       </form>
       <div id="validationBox" class="validation hidden" aria-live="polite"></div>
+    </section>
+    <section class="map-modal hidden" id="addressMapModal" role="dialog" aria-modal="true" aria-labelledby="addressMapTitle">
+      <div class="map-dialog">
+        <div class="section-head"><div><h2 id="addressMapTitle">Marcar endereço no mapa</h2><p>Mova o mapa até o imóvel. O marcador fica no centro.</p></div><button class="subtle" type="button" id="closeAddressMap">Fechar</button></div>
+        <div id="addressMapCanvas" aria-label="Mapa para marcar o endereço"></div>
+        <p class="hint" id="mapSelectionStatus" aria-live="polite">Carregando mapa...</p>
+        <div class="map-dialog-actions"><button class="secondary" type="button" id="centerMapOnSearch">Voltar para o endereço pesquisado</button><button class="primary" type="button" id="confirmMapAddress">Confirmar este ponto</button></div>
+      </div>
     </section>
     <section class="panel">
       <div class="section-head"><div><h2>Resumo da rota</h2><p>Pacotes lançados x endereços únicos.</p></div><button class="subtle" id="clearButton" type="button">Limpar rota</button></div>
