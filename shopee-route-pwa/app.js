@@ -686,7 +686,7 @@ window.addEventListener("online",()=>$("connectionStatus").textContent="Conectad
 window.addEventListener("offline",()=>$("connectionStatus").textContent="Sem internet");
 /* Roteirizador interno: execução, status e progresso persistidos neste aparelho. */
 const ACTIVE_ROUTE_KEY="shopeeRouteActivePlan";
-let activeRoute=null,routeMap=null,routeLine=null,routeStopsLayer=null,routeUserMarker=null,routeWatchId=null,routeCurrentPosition=null,routeSelectedId=null;
+let activeRoute=null,routeMap=null,routeLine=null,routeStopsLayer=null,routeUserMarker=null,routeWatchId=null,routeCurrentPosition=null,routeSelectedId=null,routeNavigating=false,routeLastInstruction=-1,routeNavLeg=null,routeFollowMap=true;
 try{activeRoute=JSON.parse(localStorage.getItem(ACTIVE_ROUTE_KEY)||"null");if(activeRoute?.finishedAt)activeRoute=null;routeSelectedId=activeRoute?.stops?.find(s=>s.status==="pending")?.id||null;}catch(error){activeRoute=null;}
 function routeSave(){if(activeRoute)localStorage.setItem(ACTIVE_ROUTE_KEY,JSON.stringify(activeRoute));}
 function routeDistance(a,b){return distanceMeters(a,b);}
@@ -751,7 +751,7 @@ function routeOptimizeNearest(stops,start){
  }
  return ordered;
 }
-async function routeFetchRoadLine(){
+async async function routeFetchRoadLine(){
  if(!activeRoute||!navigator.onLine)return false;
  const key=geoapifyKey();if(!key)return false;
  const points=[activeRoute.start,...activeRoute.stops.filter(s=>s.status==="pending").map(s=>({lat:s.lat,lng:s.lng}))];
@@ -763,15 +763,15 @@ async function routeFetchRoadLine(){
   for(const chunk of chunks){
    if(chunk.length<2)continue;
    const waypoints=chunk.map(p=>p.lat+","+p.lng).join("|");
-   const url="https://api.geoapify.com/v1/routing?"+new URLSearchParams({waypoints,mode:"drive",apiKey:key});
+   const url="https://api.geoapify.com/v1/routing?"+new URLSearchParams({waypoints,mode:"drive",details:"instruction_details",lang:"pt-BR",apiKey:key});
    const response=await fetch(url);if(!response.ok)throw new Error("Roteamento Geoapify indisponível");
    const data=await response.json();if(data.features?.length)features.push(...data.features);
   }
-  if(features.length){activeRoute.geometry=features;routeSave();routeDraw();return true;}
+  if(features.length){activeRoute.geometry=features;activeRoute.instructions=features.flatMap(f=>(f.properties?.legs||[]).flatMap(l=>l.steps||[]));routeSave();routeDraw();return true;}
  }catch(error){console.warn("Traçado viário indisponível; mantendo sequência otimizada.",error);}
  return false;
 }
-async function routePrepare(){
+async async function routePrepare(){
  const button=$("openRoutePlanner");button.disabled=true;button.textContent="Preparando endereços...";
  try{
   if(activeRoute&&!activeRoute.finishedAt){
@@ -817,11 +817,12 @@ function routeDraw(){
  }
  const bounds=[];
  activeRoute.stops.forEach((s,i)=>{
-  const marker=window.L.marker([s.lat,s.lng]).addTo(routeStopsLayer||routeMap).bindPopup((i+1)+". "+s.address+" • "+s.packages+" pacote(s)");
+  const numberIcon=window.L.divIcon({className:"route-number-marker-wrap",html:'<span class="route-number-marker">'+(i+1)+'</span>',iconSize:[34,34],iconAnchor:[17,17]});
+  const marker=window.L.marker([s.lat,s.lng],{icon:numberIcon}).addTo(routeStopsLayer||routeMap).bindPopup((i+1)+". "+s.address+" • "+s.packages+" pacote(s)");
   bounds.push([s.lat,s.lng]);
  });
  if(routeCurrentPosition)bounds.push([routeCurrentPosition.lat,routeCurrentPosition.lng]);
- if(bounds.length)routeMap.fitBounds(bounds,{padding:[30,30],maxZoom:16});
+ if(bounds.length&&!routeNavigating)routeMap.fitBounds(bounds,{padding:[30,30],maxZoom:16});
 }
 function routeFocusStop(stop){
  if(routeMap){routeMap.setView([stop.lat,stop.lng],17,{animate:true});}
@@ -831,16 +832,67 @@ function routeStartGPS(){
  routeWatchId=navigator.geolocation.watchPosition(p=>{
   routeCurrentPosition={lat:p.coords.latitude,lng:p.coords.longitude};
   if(routeUserMarker)routeUserMarker.setLatLng([routeCurrentPosition.lat,routeCurrentPosition.lng]);
+  if(routeNavigating&&routeFollowMap&&routeMap)routeMap.setView([routeCurrentPosition.lat,routeCurrentPosition.lng],17,{animate:true});
+  if(routeNavigating)routeUpdateGuidance();
   routeRender();
- },e=>{$("routeDistance").textContent="GPS indisponível; confira a permissão de localização.";},{enableHighAccuracy:true,maximumAge:5000,timeout:15000});
+ },e=>{$("routeDistance").textContent="GPS indisponível; confira a permissão de localização.";},{enableHighAccuracy:true,maximumAge:1500,timeout:15000});
 }
 function routeStopGPS(){if(routeWatchId!==null){navigator.geolocation.clearWatch(routeWatchId);routeWatchId=null;}}
+async function routeStartNavigation(){
+ if(!activeRoute)return;
+ try{
+  if(!routeCurrentPosition)routeCurrentPosition=await routeGetPosition();
+  const stop=routeCurrentStop();if(!stop)throw new Error("Não há paradas pendentes.");
+  if(navigator.onLine)await routeFetchNavigationLeg(stop);
+  else if(!activeRoute.instructions?.length)throw new Error("Conecte à internet uma vez para carregar as instruções desta rota.");
+  routeNavigating=true;routeFollowMap=true;routeLastInstruction=-1;
+  $("routeStartNavigation").disabled=true;$("routeStopNavigation").disabled=false;
+  $("routeInstruction").textContent="Siga até "+stop.address;
+  routeStartGPS();routeUpdateGuidance();
+ }catch(error){alert(error.message||String(error));}
+}
+function routePauseNavigation(){
+ routeNavigating=false;$("routeStartNavigation").disabled=false;$("routeStopNavigation").disabled=true;
+ $("routeInstruction").textContent="Navegação pausada";$("routeInstructionDistance").textContent="Toque em Iniciar rota para continuar";
+}
+async function routeFetchNavigationLeg(stop){
+ const key=geoapifyKey();if(!key)throw new Error("Chave Geoapify não configurada.");
+ const from=routeCurrentPosition||activeRoute.start;
+ const params=new URLSearchParams({waypoints:from.lat+","+from.lng+"|"+stop.lat+","+stop.lng,mode:"drive",details:"instruction_details",lang:"pt-BR",apiKey:key});
+ const response=await fetch("https://api.geoapify.com/v1/routing?"+params);
+ if(!response.ok)throw new Error("Não foi possível calcular o caminho até esta parada.");
+ const data=await response.json(),feature=data.features?.[0];
+ if(!feature)throw new Error("O serviço não retornou um caminho para esta parada.");
+ routeNavLeg=feature;activeRoute.currentLeg=feature;activeRoute.currentLegFor=stop.id;
+ activeRoute.instructions=(feature.properties?.legs||[]).flatMap(l=>l.steps||[]);
+ activeRoute.currentLegGeometry=feature;routeSave();routeDraw();
+}
+function routeUpdateGuidance(){
+ if(!routeNavigating||!routeCurrentPosition)return;
+ const stop=routeCurrentStop();if(!stop){$("routeInstruction").textContent="Rota concluída";return;}
+ const distance=routeDistance(routeCurrentPosition,{lat:stop.lat,lng:stop.lng});
+ $("routeInstructionDistance").textContent=distance<1000?Math.round(distance)+" m até a parada":"A "+(distance/1000).toFixed(1).replace(".",",")+" km da parada";
+ if(distance<35){$("routeInstruction").textContent="Você chegou à parada";$("routeGuidanceLabel").textContent="DESTINO";return;}
+ const steps=activeRoute.currentLegFor===stop.id?activeRoute.instructions||[]:[];
+ if(!steps.length){$("routeInstruction").textContent="Siga pelo trajeto destacado";return;}
+ const coords=activeRoute.currentLeg?.geometry?.coordinates?.[0]||[];
+ let nearestIndex=0,nearestDistance=Infinity;
+ coords.forEach((p,i)=>{const d=routeDistance(routeCurrentPosition,{lat:p[1],lng:p[0]});if(d<nearestDistance){nearestDistance=d;nearestIndex=i;}});
+ let selected=0;
+ steps.forEach((step,i)=>{if((step.from_index||0)<=nearestIndex)selected=i;});
+ const step=steps[selected],instruction=step?.instruction?.text||"Continue pelo trajeto";
+ $("routeGuidanceLabel").textContent="PRÓXIMA ORIENTAÇÃO";
+ $("routeInstruction").textContent=instruction;
+ if(selected!==routeLastInstruction){routeLastInstruction=selected;if(window.speechSynthesis&&routeNavigating){window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(instruction);utterance.lang="pt-BR";window.speechSynthesis.speak(utterance);}}
+}
+
 function routeMark(status){
  const current=routeCurrentStop();if(!current)return;
+ routePauseNavigation();
  current.status=status;current.updatedAt=new Date().toISOString();
  if(status==="failed"){const reason=prompt("Motivo da não entrega (opcional):","");current.failureReason=reason||"";}
- const next=routePending()[0];routeSelectedId=next?.id||null;routeSave();routeRender();routeDraw();
- if(next)routeFocusStop(next);
+ const next=routePending()[0];routeSelectedId=next?.id||null;routeNavLeg=null;routeLastInstruction=-1;activeRoute.currentLeg=null;activeRoute.currentLegFor=null;routeSave();routeRender();routeDraw();
+ if(next){routeFocusStop(next);if(navigator.onLine)routeFetchNavigationLeg(next).catch(e=>console.warn(e));}
  else{$("routeNextAddress").textContent="Rota concluída";$("routeNextDetails").textContent="Todas as paradas foram processadas.";}
 }
 function routeMoveStop(index,delta){
@@ -856,7 +908,7 @@ function routeEditStop(stop){
  if(navigator.onLine)routeGeocode(stop.address,stop.neighborhood).then(c=>{stop.lat=c.lat;stop.lng=c.lng;activeRoute.geometry=[];routeSave();routeDraw();}).catch(()=>{});
  routeSave();routeRender();
 }
-async function routeReoptimize(){
+async async function routeReoptimize(){
  if(!activeRoute)return;
  try{
   if(!routeCurrentPosition)routeCurrentPosition=await routeGetPosition();
@@ -867,7 +919,9 @@ async function routeReoptimize(){
  }catch(error){alert(error.message||String(error));}
 }
 $("openRoutePlanner")?.addEventListener("click",routePrepare);
-$("closeRouteScreen")?.addEventListener("click",()=>{routeStopGPS();$("routeScreen").classList.add("hidden");document.querySelector("main").classList.remove("hidden");});
+$("closeRouteScreen")?.addEventListener("click",()=>{routePauseNavigation();routeStopGPS();$("routeScreen").classList.add("hidden");document.querySelector("main").classList.remove("hidden");});
+$("routeStartNavigation")?.addEventListener("click",routeStartNavigation);
+$("routeStopNavigation")?.addEventListener("click",routePauseNavigation);
 $("routeDelivered")?.addEventListener("click",()=>routeMark("delivered"));
 $("routeFailed")?.addEventListener("click",()=>routeMark("failed"));
 $("routeNext")?.addEventListener("click",()=>{const next=routePending()[0];routeSelectedId=next?.id||null;routeRender();if(next)routeFocusStop(next);});
