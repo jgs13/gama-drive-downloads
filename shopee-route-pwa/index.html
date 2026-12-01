@@ -118,6 +118,8 @@
         <div><strong id="routePackageCount">0</strong><span>Pacotes</span></div>
       </div>
       <div id="routeMapCanvas" aria-label="Mapa da rota"></div>
+      <div class="route-guidance panel" id="routeGuidance"><span class="route-guidance-label" id="routeGuidanceLabel">NAVEGAÇÃO</span><strong id="routeInstruction">Toque em Iniciar rota para começar</strong><small id="routeInstructionDistance">A rota será guiada pelo GPS</small></div>
+      <div class="route-nav-controls"><button class="primary" id="routeStartNavigation" type="button">▶ Iniciar rota</button><button class="secondary" id="routeStopNavigation" type="button" disabled>⏸ Pausar</button></div>
       <div class="route-current panel">
         <div class="route-current-head"><span class="route-kicker">PRÓXIMA PARADA</span><span id="routeStopPosition">—</span></div>
         <h2 id="routeNextAddress">Nenhuma parada selecionada</h2>
@@ -137,7 +139,7 @@
         <button class="secondary" id="rebuildRoute" type="button">Reotimizar pendentes</button>
         <button class="secondary" id="finishRoute" type="button">Finalizar rota</button>
       </div>
-      <p class="hint route-offline-note">Modo offline: o andamento, os status, a lista e a distância GPS continuam funcionando. O mapa de ruas e o recálculo do trajeto dependem de dados cartográficos previamente carregados e conexão; o traçado salvo permanece disponível quando suportado pelo navegador.</p>
+      <p class="hint route-offline-note">Offline: o GPS e o progresso continuam funcionando. As instruções e o traçado já carregados ficam salvos; recalcular desvios e carregar mapas novos exige internet.</p>
     </section>
 
   <footer>Feito para organizar entregas em Anápolis-GO.</footer>
