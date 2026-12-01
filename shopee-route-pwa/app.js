@@ -214,6 +214,76 @@ $("saveGoogleMapsKey")?.addEventListener("click",()=>{
 if($("googleMapsApiKey"))$("googleMapsApiKey").value=googleMapsKey();
 initializeGoogleMapsAutocomplete();
 
+
+/* Seletor de ponto no mapa: compartilhado pelas pesquisas Geoapify e Google Maps. */
+let addressMap=null,mapMarker=null,mapGeocoder=null,mapSource="google",mapStartCenter={lat:-16.3281,lng:-48.9530},mapSelectedPoint=null;
+function setMapStatus(message,bad=false){const el=$("mapSelectionStatus");if(el){el.textContent=message;el.classList.toggle("bad",bad);}}
+function openAddressMap(source){
+ mapSource=source;
+ if(!googleMapsKey()){setMapStatus("Para abrir o mapa, salve primeiro a chave do Google Maps nas configurações.",true);return;}
+ $("addressMapModal").classList.remove("hidden");
+ const candidate=selectedAddressCandidate,lat=Number(candidate?._lat),lng=Number(candidate?._lng);
+ mapStartCenter=Number.isFinite(lat)&&Number.isFinite(lng)&&lat!==0&&lng!==0?{lat,lng}:{lat:-16.3281,lng:-48.9530};
+ mapSelectedPoint={...mapStartCenter};setMapStatus("Carregando mapa...");
+ loadGooglePlaces().then(async()=>{
+  const maps=await google.maps.importLibrary("maps");
+  if(!mapGeocoder)mapGeocoder=new google.maps.Geocoder();
+  if(!addressMap){
+   addressMap=new maps.Map($("addressMapCanvas"),{center:mapStartCenter,zoom:17,mapTypeControl:true,streetViewControl:false,fullscreenControl:true,gestureHandling:"greedy"});
+   mapMarker=new maps.Marker({map:addressMap,position:mapStartCenter,title:"Ponto exato da entrega"});
+   addressMap.addListener("center_changed",()=>{const p=addressMap.getCenter();if(p)mapSelectedPoint={lat:p.lat(),lng:p.lng()};});
+   addressMap.addListener("click",event=>{if(event.latLng){mapSelectedPoint={lat:event.latLng.lat(),lng:event.latLng.lng()};mapMarker.setPosition(event.latLng);}});
+   addressMap.addListener("idle",()=>{const p=addressMap.getCenter();if(p)mapSelectedPoint={lat:p.lat(),lng:p.lng()};});
+  }else{addressMap.setCenter(mapStartCenter);mapMarker.setPosition(mapStartCenter);}
+  google.maps.event.trigger(addressMap,"resize");addressMap.setZoom(17);
+  const query=$(source==="google"?"googleMapsAddressSearch":"geoapifyAddressSearch").value.trim()||$("address").value.trim();
+  if(query&&!candidate?._lat){
+   mapGeocoder.geocode({address:query,componentRestrictions:{country:"BR"}},(results,status)=>{
+    if(status==="OK"&&results[0]){const p=results[0].geometry.location;mapStartCenter={lat:p.lat(),lng:p.lng()};mapSelectedPoint={...mapStartCenter};addressMap.setCenter(p);mapMarker.setPosition(p);setMapStatus("Endereço aproximado localizado. Ajuste o mapa até o imóvel.");}
+    else setMapStatus("Mapa aberto na região de Anápolis. Mova até a rua e marque o imóvel.");
+   });
+  }else setMapStatus("Mova o mapa até o imóvel. O marcador indica o centro do mapa.");
+  setTimeout(()=>{google.maps.event.trigger(addressMap,"resize");addressMap.setCenter(mapSelectedPoint||mapStartCenter);},150);
+ }).catch(error=>setMapStatus("Não foi possível abrir o mapa: "+(error.message||error)+". Confira Maps JavaScript API e faturamento.",true));
+}
+function reverseGeocodeMapPoint(point){
+ return new Promise((resolve,reject)=>mapGeocoder.geocode({location:point},(results,status)=>{
+  if(status!=="OK"||!results?.length){reject(new Error(status==="ZERO_RESULTS"?"O Google não encontrou endereço neste ponto.":"Falha na consulta reversa: "+status));return;}
+  const best=results.find(r=>r.types?.includes("street_address"))||results.find(r=>r.types?.includes("premise"))||results[0],parts=best.address_components||[];
+  const get=type=>{const item=parts.find(p=>p.types.includes(type));return item?.long_name||"";};
+  resolve({address:best.formatted_address||"",neighborhood:get("sublocality_level_1")||get("neighborhood")||get("sublocality"),city:get("locality")||get("administrative_area_level_2")||"Anápolis",postal:get("postal_code"),houseNumber:get("street_number")});
+ }));
+}
+$("openMapGeoapify")?.addEventListener("click",()=>openAddressMap("geoapify"));
+$("openMapGoogle")?.addEventListener("click",()=>openAddressMap("google"));
+$("closeAddressMap")?.addEventListener("click",()=>$("addressMapModal").classList.add("hidden"));
+$("addressMapModal")?.addEventListener("click",event=>{if(event.target===$("addressMapModal"))$("addressMapModal").classList.add("hidden");});
+$("centerMapOnSearch")?.addEventListener("click",()=>{
+ const query=$(mapSource==="google"?"googleMapsAddressSearch":"geoapifyAddressSearch").value.trim()||$("address").value.trim();
+ if(!query||!mapGeocoder){setMapStatus("Digite ou selecione um endereço antes de centralizar.",true);return;}
+ mapGeocoder.geocode({address:query,componentRestrictions:{country:"BR"}},(results,status)=>{
+  if(status==="OK"&&results?.[0]){const p=results[0].geometry.location;mapSelectedPoint={lat:p.lat(),lng:p.lng()};addressMap.setCenter(p);mapMarker.setPosition(p);addressMap.setZoom(17);setMapStatus("Endereço localizado. Ajuste até o ponto exato.");}
+  else setMapStatus("Não consegui localizar esse texto. Mova o mapa manualmente.",true);
+ });
+});
+$("confirmMapAddress")?.addEventListener("click",async()=>{
+ if(!mapSelectedPoint)return;
+ const button=$("confirmMapAddress");button.disabled=true;button.textContent="Consultando endereço...";
+ const point={lat:mapSelectedPoint.lat,lng:mapSelectedPoint.lng};
+ try{
+  let result;
+  try{result=await reverseGeocodeMapPoint(point);}catch(error){result={address:"",neighborhood:"",city:"Anápolis",postal:"",houseNumber:""};}
+  if(result.address)$("address").value=result.address;
+  if(result.neighborhood)$("neighborhood").value=result.neighborhood;
+  $("address").dispatchEvent(new Event("change",{bubbles:true}));$("neighborhood").dispatchEvent(new Event("change",{bubbles:true}));
+  selectedAddressCandidate={_mapSelected:true,display_name:$("address").value.trim(),_postal:result.postal||"",_lat:point.lat,_lng:point.lng,_neighborhood:$("neighborhood").value.trim(),_city:result.city||"Anápolis",_houseNumberVerified:!!result.houseNumber,_requestedHouseNumber:result.houseNumber||""};
+  $("addressMapModal").classList.add("hidden");
+  const statusId=mapSource==="google"?"googleMapsKeyStatus":"geoapifyKeyStatus";
+  if($(statusId))$(statusId).textContent=result.address?"Ponto confirmado. Endereço e coordenadas atualizados; confira e salve o pacote.":"Coordenadas confirmadas. Complete o endereço manualmente e salve o pacote.";
+ }catch(error){setMapStatus("Não foi possível confirmar: "+(error.message||error),true);}
+ finally{button.disabled=false;button.textContent="Confirmar este ponto";}
+});
+
 function save(){ localStorage.setItem("shopeeRouteStops", JSON.stringify(stops)); render(); }
 function normalizeAddress(value){
   return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
