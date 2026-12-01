@@ -71,7 +71,7 @@
     <section class="map-modal hidden" id="addressMapModal" role="dialog" aria-modal="true" aria-labelledby="addressMapTitle">
       <div class="map-dialog">
         <div class="section-head"><div><h2 id="addressMapTitle">Marcar endereço no mapa</h2><p>Mova o mapa até o imóvel. O marcador fica no centro.</p></div><button class="subtle" type="button" id="closeAddressMap">Fechar</button></div>
-        <div id="addressMapCanvas" aria-label="Mapa para marcar o endereço"></div>
+        <div id="addressMapCanvas" aria-label="Mapa para marcar o endereço"><div class="map-center-pin" aria-hidden="true"></div></div>
         <div class="map-address-preview" id="mapAddressPreview" aria-live="polite"><span>Endereço neste ponto</span><strong id="mapAddressPreviewText">Aguardando localização...</strong></div>
         <p class="hint" id="mapSelectionStatus" aria-live="polite">Carregando mapa...</p>
         <div class="map-dialog-actions"><button class="secondary" type="button" id="centerMapOnSearch">Voltar para o endereço pesquisado</button><button class="primary" type="button" id="confirmMapAddress">Confirmar este ponto</button></div>
