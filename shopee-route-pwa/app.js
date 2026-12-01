@@ -346,190 +346,7 @@ $("confirmMapAddress")?.addEventListener("click",async()=>{
 });
 
 function save(){ localStorage.setItem("shopeeRouteStops", JSON.stringify(stops)); 
-/* Roteirizador interno: execução, status e progresso persistidos neste aparelho. */
-const ACTIVE_ROUTE_KEY="shopeeRouteActivePlan";
-let activeRoute=null,routeMap=null,routeLine=null,routeUserMarker=null,routeWatchId=null,routeCurrentPosition=null,routeSelectedId=null;
-function routeSave(){if(activeRoute)localStorage.setItem(ACTIVE_ROUTE_KEY,JSON.stringify(activeRoute));}
-function routeDistance(a,b){return distanceMeters(a,b);}
-function routeCoord(item){
- const c=coordinates(item);if(c)return c;
- const lat=Number(item.lat),lng=Number(item.lng);
- return Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180&&(lat!==0||lng!==0)?{lat,lng}:null;
-}
-function routeGroupId(group,index){return "r"+index+"-"+normalizeAddress(group.address).replace(/[^a-z0-9]/g,"").slice(0,18);}
-function routeCurrentStop(){return activeRoute?.stops.find(s=>s.id===routeSelectedId)||activeRoute?.stops.find(s=>s.status==="pending")||null;}
-function routePending(){return activeRoute?.stops.filter(s=>s.status==="pending")||[];}
-function routeStats(){
- const all=activeRoute?.stops||[],done=all.filter(s=>s.status==="delivered").length,pending=all.filter(s=>s.status==="pending").length,packages=all.reduce((n,s)=>n+s.packages,0);
- $("routeDoneCount").textContent=done;$("routePendingCount").textContent=pending;$("routePackageCount").textContent=packages;
- $("routeSummary").textContent=all.length+" paradas • "+packages+" pacotes";
-}
-function routeRender(){
- if(!activeRoute)return;
- routeStats();
- const current=routeCurrentStop(),pending=routePending(),pos=current?activeRoute.stops.findIndex(s=>s.id===current.id)+1:0;
- $("routeStopPosition").textContent=current?("Parada "+pos+" de "+activeRoute.stops.length):"Concluída";
- $("routeNextAddress").textContent=current?current.address:"Todas as paradas foram processadas";
- $("routeNextDetails").textContent=current?[current.neighborhood,current.observation,current.packages+" pacote(s)"].filter(Boolean).join(" • "):"Você concluiu ou resolveu todas as paradas.";
- $("routeDelivered").disabled=!current;$("routeFailed").disabled=!current;$("routeNext").disabled=!current;
- $("routeDistance").textContent=current&&routeCurrentPosition?("Aproximadamente "+Math.round(routeDistance(routeCurrentPosition,{lat:current.lat,lng:current.lng}))+" m da sua localização"):("GPS "+(routeCurrentPosition?"ativo":"aguardando"));
- const list=$("routeStopsList");list.replaceChildren();
- activeRoute.stops.forEach((stop,index)=>{
-  const card=document.createElement("article");card.className="route-stop-row "+(stop.id===current?.id?"selected ":"")+(stop.status!=="pending"?"completed":"");
-  const badge=document.createElement("span");badge.className="route-stop-number";badge.textContent=String(index+1);
-  const info=document.createElement("div");info.className="route-stop-info";
-  const name=document.createElement("strong");name.textContent=stop.address;
-  const details=document.createElement("p");details.textContent=[stop.neighborhood,stop.packages+" pacote(s)",stop.status==="delivered"?"Entregue":stop.status==="failed"?"Não entregue":"Pendente"].filter(Boolean).join(" • ");
-  info.append(name,details);
-  if(stop.observation){const note=document.createElement("p");note.textContent="Obs.: "+stop.observation;info.append(note);}
-  const actions=document.createElement("div");actions.className="route-row-actions";
-  const select=document.createElement("button");select.type="button";select.className="edit";select.textContent="Abrir";select.onclick=()=>{routeSelectedId=stop.id;routeRender();routeFocusStop(stop);};
-  const edit=document.createElement("button");edit.type="button";edit.className="edit";edit.textContent="Editar";edit.onclick=()=>routeEditStop(stop);
-  const up=document.createElement("button");up.type="button";up.className="edit";up.textContent="↑";up.disabled=index===0;up.onclick=()=>routeMoveStop(index,-1);
-  const down=document.createElement("button");down.type="button";down.className="edit";down.textContent="↓";down.disabled=index===activeRoute.stops.length-1;down.onclick=()=>routeMoveStop(index,1);
-  actions.append(select,edit,up,down);card.append(badge,info,actions);list.append(card);
- });
- $("routeConnection").textContent=navigator.onLine?"Online":"Offline — dados salvos";
-}
-async function routeGetPosition(){
- if(!navigator.geolocation)throw new Error("Este aparelho não disponibiliza GPS pelo navegador.");
- return new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(p=>resolve({lat:p.coords.latitude,lng:p.coords.longitude}),e=>reject(new Error(e.code===1?"Permita o acesso à localização para iniciar a rota.":"Não consegui obter sua localização GPS. Ative a localização e tente novamente.")),{enableHighAccuracy:true,timeout:15000,maximumAge:10000}));
-}
-async function routeGeocode(address,neighborhood){
- const key=geoapifyKey();if(!key)throw new Error("Salve a chave Geoapify para localizar os endereços sem coordenadas.");
- const params=new URLSearchParams({text:[address,neighborhood,"Anápolis","Goiás","Brasil"].filter(Boolean).join(", "),format:"json",lang:"pt",limit:"1",filter:"countrycode:br",apiKey:key});
- const response=await fetch("https://api.geoapify.com/v1/geocode/search?"+params.toString());
- if(!response.ok)throw new Error("Geoapify não conseguiu localizar: "+address);
- const data=await response.json(),p=data.results?.[0];if(!p||!Number.isFinite(Number(p.lat))||!Number.isFinite(Number(p.lon)))throw new Error("Não encontrei coordenadas para: "+address);
- return {lat:Number(p.lat),lng:Number(p.lon)};
-}
-function routeOptimizeNearest(stops,start){
- const remaining=stops.slice(),ordered=[];let point=start;
- while(remaining.length){
-  let best=0,bestDistance=Infinity;
-  remaining.forEach((s,i)=>{const d=routeDistance(point,{lat:s.lat,lng:s.lng});if(d<bestDistance){best=i;bestDistance=d;}});
-  const next=remaining.splice(best,1)[0];ordered.push(next);point={lat:next.lat,lng:next.lng};
- }
- return ordered;
-}
-async function routeFetchRoadLine(){
- if(!activeRoute||!navigator.onLine)return false;
- const key=geoapifyKey();if(!key)return false;
- const points=[activeRoute.start,...activeRoute.stops.filter(s=>s.status==="pending").map(s=>({lat:s.lat,lng:s.lng}))];
- if(points.length<2)return false;
- const chunks=[];
- for(let i=0;i<points.length;i+=50)chunks.push(points.slice(Math.max(0,i===0?0:i-1),Math.min(points.length,i+50)));
- try{
-  const features=[];
-  for(const chunk of chunks){
-   if(chunk.length<2)continue;
-   const waypoints=chunk.map(p=>p.lat+","+p.lng).join("|");
-   const url="https://api.geoapify.com/v1/routing?"+new URLSearchParams({waypoints,mode:"drive",apiKey:key});
-   const response=await fetch(url);if(!response.ok)throw new Error("Roteamento Geoapify indisponível");
-   const data=await response.json();if(data.features?.length)features.push(...data.features);
-  }
-  if(features.length){activeRoute.geometry=features;routeSave();routeDraw();return true;}
- }catch(error){console.warn("Traçado viário indisponível; mantendo sequência otimizada.",error);}
- return false;
-}
-async function routePrepare(){
- const button=$("openRoutePlanner");button.disabled=true;button.textContent="Preparando endereços...";
- try{
-  const groups=groupStops();if(!groups.length)throw new Error("Cadastre ou importe os pacotes antes de montar uma rota.");
-  if(!navigator.onLine)throw new Error("Para preparar a rota, conecte-se à internet. Depois de criada, a execução e os registros funcionam offline.");
-  const start=await routeGetPosition(),routeStops=[];
-  for(let i=0;i<groups.length;i++){
-   const group=groups[i],first=group.items[0],c=coordinates(first)||coordinates(group);
-   const coord=c||await routeGeocode(group.address,group.neighborhood);
-   routeStops.push({id:routeGroupId(group,i),address:group.address||first.address,neighborhood:group.neighborhood||first.neighborhood||"",observation:[...new Set(group.items.map(x=>String(x.observation||"").trim()).filter(Boolean))].join(" / "),packages:group.items.length,lat:coord.lat,lng:coord.lng,status:"pending",sourceIndexes:group._sourceIndexes||[]});
-   button.textContent="Localizando paradas "+(i+1)+"/"+groups.length+"...";
-  }
-  activeRoute={createdAt:new Date().toISOString(),start,stops:routeOptimizeNearest(routeStops,start),geometry:[],currentIndex:0};
-  routeSelectedId=activeRoute.stops[0]?.id||null;routeSave();
-  $("routeTitle").textContent="Rota em andamento";$("routeScreen").classList.remove("hidden");document.querySelector("main").classList.add("hidden");
-  await routeInitMap();await routeFetchRoadLine();routeStartGPS();routeRender();
- }catch(error){showValidation("bad","Não foi possível preparar a rota",error.message||String(error));}
- finally{button.disabled=stops.length===0;button.textContent="Preparar e iniciar rota";}
-}
-async function routeInitMap(){
- const L=await loadLeaflet();if(!routeMap){
-  routeMap=L.map("routeMapCanvas",{zoomControl:true,scrollWheelZoom:true}).setView([activeRoute.start.lat,activeRoute.start.lng],13);
-  const key=geoapifyKey();
-  if(key)L.tileLayer("https://maps.geoapify.com/v1/tile/osm-carto/{z}/{x}/{y}.png?apiKey="+encodeURIComponent(key),{attribution:'© OpenStreetMap © Geoapify',maxZoom:20}).addTo(routeMap);
-  routeLine=L.geoJSON(null,{style:{color:"#39d98a",weight:5,opacity:.9}}).addTo(routeMap);
-  routeUserMarker=L.circleMarker([activeRoute.start.lat,activeRoute.start.lng],{radius:8,color:"#fff",weight:3,fillColor:"#1688ff",fillOpacity:1}).addTo(routeMap).bindPopup("Sua localização");
- }
- routeDraw();setTimeout(()=>routeMap.invalidateSize(),150);
-}
-function routeDraw(){
- if(!routeMap||!activeRoute)return;
- routeLine.clearLayers();
- if(activeRoute.geometry?.length)activeRoute.geometry.forEach(f=>routeLine.addData(f));
- else{
-  const coords=[activeRoute.start,...activeRoute.stops.filter(s=>s.status==="pending").map(s=>({lat:s.lat,lng:s.lng}))].map(p=>[p.lng,p.lat]);
-  if(coords.length>1)routeLine.addData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:coords}});
- }
- const bounds=[];
- activeRoute.stops.forEach((s,i)=>{
-  const marker=window.L.marker([s.lat,s.lng]).addTo(routeMap).bindPopup((i+1)+". "+s.address+" • "+s.packages+" pacote(s)");
-  bounds.push([s.lat,s.lng]);
- });
- if(routeCurrentPosition)bounds.push([routeCurrentPosition.lat,routeCurrentPosition.lng]);
- if(bounds.length)routeMap.fitBounds(bounds,{padding:[30,30],maxZoom:16});
-}
-function routeFocusStop(stop){
- if(routeMap){routeMap.setView([stop.lat,stop.lng],17,{animate:true});}
-}
-function routeStartGPS(){
- if(!navigator.geolocation||routeWatchId!==null)return;
- routeWatchId=navigator.geolocation.watchPosition(p=>{
-  routeCurrentPosition={lat:p.coords.latitude,lng:p.coords.longitude};
-  if(routeUserMarker)routeUserMarker.setLatLng([routeCurrentPosition.lat,routeCurrentPosition.lng]);
-  routeRender();
- },e=>{$("routeDistance").textContent="GPS indisponível; confira a permissão de localização.";},{enableHighAccuracy:true,maximumAge:5000,timeout:15000});
-}
-function routeStopGPS(){if(routeWatchId!==null){navigator.geolocation.clearWatch(routeWatchId);routeWatchId=null;}}
-function routeMark(status){
- const current=routeCurrentStop();if(!current)return;
- current.status=status;current.updatedAt=new Date().toISOString();
- if(status==="failed"){const reason=prompt("Motivo da não entrega (opcional):","");current.failureReason=reason||"";}
- const next=routePending()[0];routeSelectedId=next?.id||null;routeSave();routeRender();routeDraw();
- if(next)routeFocusStop(next);
- else{$("routeNextAddress").textContent="Rota concluída";$("routeNextDetails").textContent="Todas as paradas foram processadas.";}
-}
-function routeMoveStop(index,delta){
- const target=index+delta;if(target<0||target>=activeRoute.stops.length)return;
- const [item]=activeRoute.stops.splice(index,1);activeRoute.stops.splice(target,0,item);
- routeSelectedId=item.id;activeRoute.geometry=[];routeSave();routeRender();routeDraw();
-}
-function routeEditStop(stop){
- const address=prompt("Endereço da parada:",stop.address);if(address===null)return;
- const neighborhood=prompt("Bairro:",stop.neighborhood);if(neighborhood===null)return;
- const observation=prompt("Complemento / observação:",stop.observation);if(observation===null)return;
- stop.address=address.trim()||stop.address;stop.neighborhood=neighborhood.trim();stop.observation=observation.trim();
- if(navigator.onLine)routeGeocode(stop.address,stop.neighborhood).then(c=>{stop.lat=c.lat;stop.lng=c.lng;activeRoute.geometry=[];routeSave();routeDraw();}).catch(()=>{});
- routeSave();routeRender();
-}
-async function routeReoptimize(){
- if(!activeRoute)return;
- try{
-  if(!routeCurrentPosition)routeCurrentPosition=await routeGetPosition();
-  const done=activeRoute.stops.filter(s=>s.status!=="pending"),pending=routeOptimizeNearest(routePending(),routeCurrentPosition);
-  activeRoute.stops=done.concat(pending);activeRoute.start=routeCurrentPosition;activeRoute.geometry=[];
-  routeSelectedId=pending[0]?.id||null;routeSave();routeRender();routeDraw();
-  if(navigator.onLine)await routeFetchRoadLine();
- }catch(error){alert(error.message||String(error));}
-}
-$("openRoutePlanner")?.addEventListener("click",routePrepare);
-$("closeRouteScreen")?.addEventListener("click",()=>{routeStopGPS();$("routeScreen").classList.add("hidden");document.querySelector("main").classList.remove("hidden");});
-$("routeDelivered")?.addEventListener("click",()=>routeMark("delivered"));
-$("routeFailed")?.addEventListener("click",()=>routeMark("failed"));
-$("routeNext")?.addEventListener("click",()=>{const next=routePending()[0];routeSelectedId=next?.id||null;routeRender();if(next)routeFocusStop(next);});
-$("rebuildRoute")?.addEventListener("click",routeReoptimize);
-$("finishRoute")?.addEventListener("click",()=>{if(!activeRoute)return;if(!confirm("Finalizar esta rota? O histórico ficará salvo neste aparelho."))return;activeRoute.finishedAt=new Date().toISOString();routeSave();routeStopGPS();$("routeTitle").textContent="Rota finalizada";$("routeDelivered").disabled=true;$("routeFailed").disabled=true;$("routeNext").disabled=true;});
-window.addEventListener("online",()=>{if(activeRoute){$("routeConnection").textContent="Online";if(!activeRoute.geometry?.length)routeFetchRoadLine();}});
-window.addEventListener("offline",()=>{if(activeRoute)$("routeConnection").textContent="Offline — dados salvos";});
-$("openRoutePlanner")?.toggleAttribute("disabled",stops.length===0);
+
 
 render(); const b=$("openRoutePlanner");if(b)b.disabled=stops.length===0; }
 function normalizeAddress(value){
@@ -867,4 +684,189 @@ $("csvButton").onclick=()=>{
 };
 window.addEventListener("online",()=>$("connectionStatus").textContent="Conectado");
 window.addEventListener("offline",()=>$("connectionStatus").textContent="Sem internet");
+/* Roteirizador interno: execução, status e progresso persistidos neste aparelho. */
+const ACTIVE_ROUTE_KEY="shopeeRouteActivePlan";
+let activeRoute=null,routeMap=null,routeLine=null,routeUserMarker=null,routeWatchId=null,routeCurrentPosition=null,routeSelectedId=null;
+function routeSave(){if(activeRoute)localStorage.setItem(ACTIVE_ROUTE_KEY,JSON.stringify(activeRoute));}
+function routeDistance(a,b){return distanceMeters(a,b);}
+function routeCoord(item){
+ const c=coordinates(item);if(c)return c;
+ const lat=Number(item.lat),lng=Number(item.lng);
+ return Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180&&(lat!==0||lng!==0)?{lat,lng}:null;
+}
+function routeGroupId(group,index){return "r"+index+"-"+normalizeAddress(group.address).replace(/[^a-z0-9]/g,"").slice(0,18);}
+function routeCurrentStop(){return activeRoute?.stops.find(s=>s.id===routeSelectedId)||activeRoute?.stops.find(s=>s.status==="pending")||null;}
+function routePending(){return activeRoute?.stops.filter(s=>s.status==="pending")||[];}
+function routeStats(){
+ const all=activeRoute?.stops||[],done=all.filter(s=>s.status==="delivered").length,pending=all.filter(s=>s.status==="pending").length,packages=all.reduce((n,s)=>n+s.packages,0);
+ $("routeDoneCount").textContent=done;$("routePendingCount").textContent=pending;$("routePackageCount").textContent=packages;
+ $("routeSummary").textContent=all.length+" paradas • "+packages+" pacotes";
+}
+function routeRender(){
+ if(!activeRoute)return;
+ routeStats();
+ const current=routeCurrentStop(),pending=routePending(),pos=current?activeRoute.stops.findIndex(s=>s.id===current.id)+1:0;
+ $("routeStopPosition").textContent=current?("Parada "+pos+" de "+activeRoute.stops.length):"Concluída";
+ $("routeNextAddress").textContent=current?current.address:"Todas as paradas foram processadas";
+ $("routeNextDetails").textContent=current?[current.neighborhood,current.observation,current.packages+" pacote(s)"].filter(Boolean).join(" • "):"Você concluiu ou resolveu todas as paradas.";
+ $("routeDelivered").disabled=!current;$("routeFailed").disabled=!current;$("routeNext").disabled=!current;
+ $("routeDistance").textContent=current&&routeCurrentPosition?("Aproximadamente "+Math.round(routeDistance(routeCurrentPosition,{lat:current.lat,lng:current.lng}))+" m da sua localização"):("GPS "+(routeCurrentPosition?"ativo":"aguardando"));
+ const list=$("routeStopsList");list.replaceChildren();
+ activeRoute.stops.forEach((stop,index)=>{
+  const card=document.createElement("article");card.className="route-stop-row "+(stop.id===current?.id?"selected ":"")+(stop.status!=="pending"?"completed":"");
+  const badge=document.createElement("span");badge.className="route-stop-number";badge.textContent=String(index+1);
+  const info=document.createElement("div");info.className="route-stop-info";
+  const name=document.createElement("strong");name.textContent=stop.address;
+  const details=document.createElement("p");details.textContent=[stop.neighborhood,stop.packages+" pacote(s)",stop.status==="delivered"?"Entregue":stop.status==="failed"?"Não entregue":"Pendente"].filter(Boolean).join(" • ");
+  info.append(name,details);
+  if(stop.observation){const note=document.createElement("p");note.textContent="Obs.: "+stop.observation;info.append(note);}
+  const actions=document.createElement("div");actions.className="route-row-actions";
+  const select=document.createElement("button");select.type="button";select.className="edit";select.textContent="Abrir";select.onclick=()=>{routeSelectedId=stop.id;routeRender();routeFocusStop(stop);};
+  const edit=document.createElement("button");edit.type="button";edit.className="edit";edit.textContent="Editar";edit.onclick=()=>routeEditStop(stop);
+  const up=document.createElement("button");up.type="button";up.className="edit";up.textContent="↑";up.disabled=index===0;up.onclick=()=>routeMoveStop(index,-1);
+  const down=document.createElement("button");down.type="button";down.className="edit";down.textContent="↓";down.disabled=index===activeRoute.stops.length-1;down.onclick=()=>routeMoveStop(index,1);
+  actions.append(select,edit,up,down);card.append(badge,info,actions);list.append(card);
+ });
+ $("routeConnection").textContent=navigator.onLine?"Online":"Offline — dados salvos";
+}
+async function routeGetPosition(){
+ if(!navigator.geolocation)throw new Error("Este aparelho não disponibiliza GPS pelo navegador.");
+ return new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(p=>resolve({lat:p.coords.latitude,lng:p.coords.longitude}),e=>reject(new Error(e.code===1?"Permita o acesso à localização para iniciar a rota.":"Não consegui obter sua localização GPS. Ative a localização e tente novamente.")),{enableHighAccuracy:true,timeout:15000,maximumAge:10000}));
+}
+async function routeGeocode(address,neighborhood){
+ const key=geoapifyKey();if(!key)throw new Error("Salve a chave Geoapify para localizar os endereços sem coordenadas.");
+ const params=new URLSearchParams({text:[address,neighborhood,"Anápolis","Goiás","Brasil"].filter(Boolean).join(", "),format:"json",lang:"pt",limit:"1",filter:"countrycode:br",apiKey:key});
+ const response=await fetch("https://api.geoapify.com/v1/geocode/search?"+params.toString());
+ if(!response.ok)throw new Error("Geoapify não conseguiu localizar: "+address);
+ const data=await response.json(),p=data.results?.[0];if(!p||!Number.isFinite(Number(p.lat))||!Number.isFinite(Number(p.lon)))throw new Error("Não encontrei coordenadas para: "+address);
+ return {lat:Number(p.lat),lng:Number(p.lon)};
+}
+function routeOptimizeNearest(stops,start){
+ const remaining=stops.slice(),ordered=[];let point=start;
+ while(remaining.length){
+  let best=0,bestDistance=Infinity;
+  remaining.forEach((s,i)=>{const d=routeDistance(point,{lat:s.lat,lng:s.lng});if(d<bestDistance){best=i;bestDistance=d;}});
+  const next=remaining.splice(best,1)[0];ordered.push(next);point={lat:next.lat,lng:next.lng};
+ }
+ return ordered;
+}
+async function routeFetchRoadLine(){
+ if(!activeRoute||!navigator.onLine)return false;
+ const key=geoapifyKey();if(!key)return false;
+ const points=[activeRoute.start,...activeRoute.stops.filter(s=>s.status==="pending").map(s=>({lat:s.lat,lng:s.lng}))];
+ if(points.length<2)return false;
+ const chunks=[];
+ for(let i=0;i<points.length;i+=50)chunks.push(points.slice(Math.max(0,i===0?0:i-1),Math.min(points.length,i+50)));
+ try{
+  const features=[];
+  for(const chunk of chunks){
+   if(chunk.length<2)continue;
+   const waypoints=chunk.map(p=>p.lat+","+p.lng).join("|");
+   const url="https://api.geoapify.com/v1/routing?"+new URLSearchParams({waypoints,mode:"drive",apiKey:key});
+   const response=await fetch(url);if(!response.ok)throw new Error("Roteamento Geoapify indisponível");
+   const data=await response.json();if(data.features?.length)features.push(...data.features);
+  }
+  if(features.length){activeRoute.geometry=features;routeSave();routeDraw();return true;}
+ }catch(error){console.warn("Traçado viário indisponível; mantendo sequência otimizada.",error);}
+ return false;
+}
+async function routePrepare(){
+ const button=$("openRoutePlanner");button.disabled=true;button.textContent="Preparando endereços...";
+ try{
+  const groups=groupStops();if(!groups.length)throw new Error("Cadastre ou importe os pacotes antes de montar uma rota.");
+  if(!navigator.onLine)throw new Error("Para preparar a rota, conecte-se à internet. Depois de criada, a execução e os registros funcionam offline.");
+  const start=await routeGetPosition(),routeStops=[];
+  for(let i=0;i<groups.length;i++){
+   const group=groups[i],first=group.items[0],c=coordinates(first)||coordinates(group);
+   const coord=c||await routeGeocode(group.address,group.neighborhood);
+   routeStops.push({id:routeGroupId(group,i),address:group.address||first.address,neighborhood:group.neighborhood||first.neighborhood||"",observation:[...new Set(group.items.map(x=>String(x.observation||"").trim()).filter(Boolean))].join(" / "),packages:group.items.length,lat:coord.lat,lng:coord.lng,status:"pending",sourceIndexes:group._sourceIndexes||[]});
+   button.textContent="Localizando paradas "+(i+1)+"/"+groups.length+"...";
+  }
+  activeRoute={createdAt:new Date().toISOString(),start,stops:routeOptimizeNearest(routeStops,start),geometry:[],currentIndex:0};
+  routeSelectedId=activeRoute.stops[0]?.id||null;routeSave();
+  $("routeTitle").textContent="Rota em andamento";$("routeScreen").classList.remove("hidden");document.querySelector("main").classList.add("hidden");
+  await routeInitMap();await routeFetchRoadLine();routeStartGPS();routeRender();
+ }catch(error){showValidation("bad","Não foi possível preparar a rota",error.message||String(error));}
+ finally{button.disabled=stops.length===0;button.textContent="Preparar e iniciar rota";}
+}
+async function routeInitMap(){
+ const L=await loadLeaflet();if(!routeMap){
+  routeMap=L.map("routeMapCanvas",{zoomControl:true,scrollWheelZoom:true}).setView([activeRoute.start.lat,activeRoute.start.lng],13);
+  const key=geoapifyKey();
+  if(key)L.tileLayer("https://maps.geoapify.com/v1/tile/osm-carto/{z}/{x}/{y}.png?apiKey="+encodeURIComponent(key),{attribution:'© OpenStreetMap © Geoapify',maxZoom:20}).addTo(routeMap);
+  routeLine=L.geoJSON(null,{style:{color:"#39d98a",weight:5,opacity:.9}}).addTo(routeMap);
+  routeUserMarker=L.circleMarker([activeRoute.start.lat,activeRoute.start.lng],{radius:8,color:"#fff",weight:3,fillColor:"#1688ff",fillOpacity:1}).addTo(routeMap).bindPopup("Sua localização");
+ }
+ routeDraw();setTimeout(()=>routeMap.invalidateSize(),150);
+}
+function routeDraw(){
+ if(!routeMap||!activeRoute)return;
+ routeLine.clearLayers();
+ if(activeRoute.geometry?.length)activeRoute.geometry.forEach(f=>routeLine.addData(f));
+ else{
+  const coords=[activeRoute.start,...activeRoute.stops.filter(s=>s.status==="pending").map(s=>({lat:s.lat,lng:s.lng}))].map(p=>[p.lng,p.lat]);
+  if(coords.length>1)routeLine.addData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:coords}});
+ }
+ const bounds=[];
+ activeRoute.stops.forEach((s,i)=>{
+  const marker=window.L.marker([s.lat,s.lng]).addTo(routeMap).bindPopup((i+1)+". "+s.address+" • "+s.packages+" pacote(s)");
+  bounds.push([s.lat,s.lng]);
+ });
+ if(routeCurrentPosition)bounds.push([routeCurrentPosition.lat,routeCurrentPosition.lng]);
+ if(bounds.length)routeMap.fitBounds(bounds,{padding:[30,30],maxZoom:16});
+}
+function routeFocusStop(stop){
+ if(routeMap){routeMap.setView([stop.lat,stop.lng],17,{animate:true});}
+}
+function routeStartGPS(){
+ if(!navigator.geolocation||routeWatchId!==null)return;
+ routeWatchId=navigator.geolocation.watchPosition(p=>{
+  routeCurrentPosition={lat:p.coords.latitude,lng:p.coords.longitude};
+  if(routeUserMarker)routeUserMarker.setLatLng([routeCurrentPosition.lat,routeCurrentPosition.lng]);
+  routeRender();
+ },e=>{$("routeDistance").textContent="GPS indisponível; confira a permissão de localização.";},{enableHighAccuracy:true,maximumAge:5000,timeout:15000});
+}
+function routeStopGPS(){if(routeWatchId!==null){navigator.geolocation.clearWatch(routeWatchId);routeWatchId=null;}}
+function routeMark(status){
+ const current=routeCurrentStop();if(!current)return;
+ current.status=status;current.updatedAt=new Date().toISOString();
+ if(status==="failed"){const reason=prompt("Motivo da não entrega (opcional):","");current.failureReason=reason||"";}
+ const next=routePending()[0];routeSelectedId=next?.id||null;routeSave();routeRender();routeDraw();
+ if(next)routeFocusStop(next);
+ else{$("routeNextAddress").textContent="Rota concluída";$("routeNextDetails").textContent="Todas as paradas foram processadas.";}
+}
+function routeMoveStop(index,delta){
+ const target=index+delta;if(target<0||target>=activeRoute.stops.length)return;
+ const [item]=activeRoute.stops.splice(index,1);activeRoute.stops.splice(target,0,item);
+ routeSelectedId=item.id;activeRoute.geometry=[];routeSave();routeRender();routeDraw();
+}
+function routeEditStop(stop){
+ const address=prompt("Endereço da parada:",stop.address);if(address===null)return;
+ const neighborhood=prompt("Bairro:",stop.neighborhood);if(neighborhood===null)return;
+ const observation=prompt("Complemento / observação:",stop.observation);if(observation===null)return;
+ stop.address=address.trim()||stop.address;stop.neighborhood=neighborhood.trim();stop.observation=observation.trim();
+ if(navigator.onLine)routeGeocode(stop.address,stop.neighborhood).then(c=>{stop.lat=c.lat;stop.lng=c.lng;activeRoute.geometry=[];routeSave();routeDraw();}).catch(()=>{});
+ routeSave();routeRender();
+}
+async function routeReoptimize(){
+ if(!activeRoute)return;
+ try{
+  if(!routeCurrentPosition)routeCurrentPosition=await routeGetPosition();
+  const done=activeRoute.stops.filter(s=>s.status!=="pending"),pending=routeOptimizeNearest(routePending(),routeCurrentPosition);
+  activeRoute.stops=done.concat(pending);activeRoute.start=routeCurrentPosition;activeRoute.geometry=[];
+  routeSelectedId=pending[0]?.id||null;routeSave();routeRender();routeDraw();
+  if(navigator.onLine)await routeFetchRoadLine();
+ }catch(error){alert(error.message||String(error));}
+}
+$("openRoutePlanner")?.addEventListener("click",routePrepare);
+$("closeRouteScreen")?.addEventListener("click",()=>{routeStopGPS();$("routeScreen").classList.add("hidden");document.querySelector("main").classList.remove("hidden");});
+$("routeDelivered")?.addEventListener("click",()=>routeMark("delivered"));
+$("routeFailed")?.addEventListener("click",()=>routeMark("failed"));
+$("routeNext")?.addEventListener("click",()=>{const next=routePending()[0];routeSelectedId=next?.id||null;routeRender();if(next)routeFocusStop(next);});
+$("rebuildRoute")?.addEventListener("click",routeReoptimize);
+$("finishRoute")?.addEventListener("click",()=>{if(!activeRoute)return;if(!confirm("Finalizar esta rota? O histórico ficará salvo neste aparelho."))return;activeRoute.finishedAt=new Date().toISOString();routeSave();routeStopGPS();$("routeTitle").textContent="Rota finalizada";$("routeDelivered").disabled=true;$("routeFailed").disabled=true;$("routeNext").disabled=true;});
+window.addEventListener("online",()=>{if(activeRoute){$("routeConnection").textContent="Online";if(!activeRoute.geometry?.length)routeFetchRoadLine();}});
+window.addEventListener("offline",()=>{if(activeRoute)$("routeConnection").textContent="Offline — dados salvos";});
+$("openRoutePlanner")?.toggleAttribute("disabled",stops.length===0);
+
 render();
