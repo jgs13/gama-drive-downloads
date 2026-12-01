@@ -108,6 +108,112 @@ initializeGeoapifyAutocomplete();
 $("address")?.addEventListener("input",()=>{selectedAddressCandidate=null;});
 $("neighborhood")?.addEventListener("input",()=>{selectedAddressCandidate=null;});
 
+
+/* Google Maps Places: provedor independente, sem substituir a Geoapify. */
+const GOOGLE_KEY_STORAGE="shopeeRouteGoogleMapsKey";
+let googlePlacesPromise=null, googleSessionToken=null, googleRequestId=0, googleTimer=null;
+function googleMapsKey(){return localStorage.getItem(GOOGLE_KEY_STORAGE)||"";}
+function setGoogleMapsStatus(message,bad=false){
+ const el=$("googleMapsKeyStatus");if(!el)return;
+ el.textContent=message;el.classList.toggle("bad",bad);
+}
+function loadGooglePlaces(){
+ if(googlePlacesPromise)return googlePlacesPromise;
+ const key=googleMapsKey();
+ if(!key)return Promise.reject(new Error("Salve sua chave do Google Maps antes de pesquisar."));
+ googlePlacesPromise=new Promise((resolve,reject)=>{
+  if(window.google?.maps?.importLibrary){window.google.maps.importLibrary("places").then(resolve).catch(reject);return;}
+  const script=document.createElement("script");
+  script.src="https://maps.googleapis.com/maps/api/js?key="+encodeURIComponent(key)+"&v=weekly&loading=async";
+  script.async=true;script.defer=true;
+  script.onload=()=>window.google.maps.importLibrary("places").then(resolve).catch(reject);
+  script.onerror=()=>reject(new Error("Não foi possível carregar o Google Maps. Confira a chave, as APIs e o faturamento do projeto."));
+  document.head.appendChild(script);
+ });
+ googlePlacesPromise.catch(()=>{googlePlacesPromise=null;});
+ return googlePlacesPromise;
+}
+function googleComponent(components,type){
+ const item=(components||[]).find(c=>(c.types||[]).includes(type));
+ return item?.longText||item?.shortText||"";
+}
+function initializeGoogleMapsAutocomplete(){
+ const input=$("googleMapsAddressSearch"),results=$("googleMapsAddressResults"),voice=$("voiceGoogleMapsSearch");
+ if(!input||!results)return;
+ const key=googleMapsKey();
+ input.disabled=!key;if(voice)voice.disabled=!key;
+ input.placeholder=key?"Digite rua, número, bairro ou CEP em Anápolis":"Salve primeiro sua chave do Google Maps acima";
+ if(!key){setGoogleMapsStatus("Cole a chave do Google Maps e toque em Salvar. Ela ficará somente neste aparelho.");return;}
+ if(input.dataset.googleBound==="true"){setGoogleMapsStatus("Google Maps configurado. Digite pelo menos 3 caracteres.");return;}
+ input.dataset.googleBound="true";
+ input.addEventListener("input",()=>{
+  selectedAddressCandidate=null;
+  const query=input.value.trim(),requestId=++googleRequestId;
+  clearTimeout(googleTimer);results.replaceChildren();results.classList.remove("visible");
+  if(query.length<3){setGoogleMapsStatus("Digite pelo menos 3 caracteres para pesquisar.");return;}
+  googleTimer=setTimeout(async()=>{
+   try{
+    setGoogleMapsStatus("Buscando no Google Maps...");
+    const places=await loadGooglePlaces();
+    if(requestId!==googleRequestId)return;
+    if(!googleSessionToken)googleSessionToken=new places.AutocompleteSessionToken();
+    const response=await places.AutocompleteSuggestion.fetchAutocompleteSuggestions({
+     input:query,sessionToken:googleSessionToken,includedRegionCodes:["br"],
+     locationBias:{center:{latitude:-16.3281,longitude:-48.9530},radius:30000}
+    });
+    if(requestId!==googleRequestId)return;
+    const predictions=(response.suggestions||[]).map(s=>s.placePrediction).filter(Boolean);
+    if(!predictions.length){setGoogleMapsStatus("Nenhuma sugestão encontrada. Tente informar rua, número ou bairro.",true);return;}
+    predictions.forEach(prediction=>{
+     const option=document.createElement("button");option.type="button";option.className="google-address-option";
+     option.textContent=prediction.text?.toString()||"Endereço sugerido";
+     option.addEventListener("click",async()=>{
+      option.disabled=true;setGoogleMapsStatus("Carregando os detalhes do endereço...");
+      try{
+       const place=prediction.toPlace();
+       await place.fetchFields({fields:["formattedAddress","addressComponents","location","displayName"]});
+       const components=place.addressComponents||[];
+       const street=[googleComponent(components,"route"),googleComponent(components,"street_number")].filter(Boolean).join(", ");
+       const neighborhood=googleComponent(components,"sublocality_level_1")||googleComponent(components,"neighborhood")||googleComponent(components,"sublocality")||"";
+       const city=googleComponent(components,"locality")||googleComponent(components,"administrative_area_level_2")||"";
+       const state=googleComponent(components,"administrative_area_level_1");
+       const country=googleComponent(components,"country");
+       const postal=googleComponent(components,"postal_code");
+       const lat=place.location?.lat?.(),lng=place.location?.lng?.();
+       const formatted=place.formattedAddress||prediction.text?.toString()||option.textContent;
+       $("address").value=formatted;$("neighborhood").value=neighborhood;
+       $("address").dispatchEvent(new Event("change",{bubbles:true}));
+       $("neighborhood").dispatchEvent(new Event("change",{bubbles:true}));
+       selectedAddressCandidate={_googleMaps:true,display_name:formatted,_postal:postal,_lat:lat??"",_lng:lng??"",_neighborhood:neighborhood,_city:city,_houseNumberVerified:!!googleComponent(components,"street_number"),_requestedHouseNumber:googleComponent(components,"street_number")};
+       input.value=formatted;results.replaceChildren();results.classList.remove("visible");
+       googleSessionToken=null;
+       setGoogleMapsStatus("Endereço selecionado. Confira os dados e toque em Salvar pacote.");
+      }catch(error){setGoogleMapsStatus("Não foi possível carregar os detalhes: "+(error.message||error),true);}
+     });
+     results.appendChild(option);
+    });
+    results.classList.add("visible");setGoogleMapsStatus("Selecione uma sugestão do Google Maps.");
+   }catch(error){
+    if(requestId===googleRequestId)setGoogleMapsStatus("Falha na pesquisa Google Maps: "+(error.message||error),true);
+   }
+  },350);
+ });
+ input.addEventListener("keydown",event=>{
+  if(event.key==="Escape"){results.replaceChildren();results.classList.remove("visible");}
+  if(event.key==="Enter"&&results.classList.contains("visible")){const first=results.querySelector("button");if(first){event.preventDefault();first.click();}}
+ });
+ document.addEventListener("click",event=>{if(!input.parentElement.contains(event.target)){results.replaceChildren();results.classList.remove("visible");}});
+ setGoogleMapsStatus("Google Maps configurado. Digite pelo menos 3 caracteres.");
+}
+$("saveGoogleMapsKey")?.addEventListener("click",()=>{
+ const value=$("googleMapsApiKey").value.trim();
+ if(!value){setGoogleMapsStatus("Cole sua chave do Google Maps antes de salvar.",true);return;}
+ localStorage.setItem(GOOGLE_KEY_STORAGE,value);googlePlacesPromise=null;googleSessionToken=null;
+ initializeGoogleMapsAutocomplete();
+});
+if($("googleMapsApiKey"))$("googleMapsApiKey").value=googleMapsKey();
+initializeGoogleMapsAutocomplete();
+
 function save(){ localStorage.setItem("shopeeRouteStops", JSON.stringify(stops)); render(); }
 function normalizeAddress(value){
   return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
@@ -416,6 +522,7 @@ function startVoice(targetId,buttonId,fieldName){
 }
 $("voiceAddress").onclick=()=>startVoice("address","voiceAddress","endereço");
 $("voiceGeoapifySearch").onclick=()=>startVoice("geoapifyAddressSearch","voiceGeoapifySearch","endereço para pesquisa");
+$("voiceGoogleMapsSearch").onclick=()=>startVoice("googleMapsAddressSearch","voiceGoogleMapsSearch","endereço para pesquisa Google Maps");
 $("voiceStopNumber").onclick=()=>startVoice("stopNumber","voiceStopNumber","número da parada");
 $("voiceNeighborhood").onclick=()=>startVoice("neighborhood","voiceNeighborhood","bairro");
 $("exportButton").onclick=async()=>{
