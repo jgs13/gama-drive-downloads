@@ -27,3 +27,11 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 
 .stop-actions{display:flex;flex-direction:column;gap:4px;flex-shrink:0}.edit{background:#203149;color:var(--accent);min-height:34px;padding:0 9px;font-size:12px}.stop-actions .remove{font-size:11px;white-space:nowrap}
 @media(max-width:420px){.stop-card{gap:8px}.stop-actions{max-width:84px}.stop-actions button{padding:0 6px;font-size:11px;white-space:normal}}
+
+.map-open-button{margin-top:8px}
+.map-modal{position:fixed;inset:0;z-index:1000;background:#000b;display:flex;align-items:center;justify-content:center;padding:12px}
+.map-dialog{width:min(100%,720px);max-height:94dvh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 18px 60px #0009}
+#addressMapCanvas{height:min(58dvh,520px);min-height:300px;border-radius:12px;overflow:hidden;background:#0b1422}
+.map-dialog-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.map-dialog-actions .secondary,.map-dialog-actions .primary{margin:0}
+@media(max-width:480px){.map-modal{padding:0}.map-dialog{width:100%;max-height:100dvh;height:100dvh;border-radius:0;padding:12px}.map-dialog-actions{grid-template-columns:1fr}}
