@@ -686,7 +686,8 @@ window.addEventListener("online",()=>$("connectionStatus").textContent="Conectad
 window.addEventListener("offline",()=>$("connectionStatus").textContent="Sem internet");
 /* Roteirizador interno: execução, status e progresso persistidos neste aparelho. */
 const ACTIVE_ROUTE_KEY="shopeeRouteActivePlan";
-let activeRoute=null,routeMap=null,routeLine=null,routeUserMarker=null,routeWatchId=null,routeCurrentPosition=null,routeSelectedId=null;
+let activeRoute=null,routeMap=null,routeLine=null,routeStopsLayer=null,routeUserMarker=null,routeWatchId=null,routeCurrentPosition=null,routeSelectedId=null;
+try{activeRoute=JSON.parse(localStorage.getItem(ACTIVE_ROUTE_KEY)||"null");if(activeRoute?.finishedAt)activeRoute=null;routeSelectedId=activeRoute?.stops?.find(s=>s.status==="pending")?.id||null;}catch(error){activeRoute=null;}
 function routeSave(){if(activeRoute)localStorage.setItem(ACTIVE_ROUTE_KEY,JSON.stringify(activeRoute));}
 function routeDistance(a,b){return distanceMeters(a,b);}
 function routeCoord(item){
@@ -773,6 +774,11 @@ async function routeFetchRoadLine(){
 async function routePrepare(){
  const button=$("openRoutePlanner");button.disabled=true;button.textContent="Preparando endereços...";
  try{
+  if(activeRoute&&!activeRoute.finishedAt){
+   $("routeTitle").textContent="Retomar rota";$("routeScreen").classList.remove("hidden");document.querySelector("main").classList.add("hidden");
+   try{await routeInitMap();}catch(mapError){console.warn("Mapa indisponível; mantendo execução pela lista.",mapError);}
+   routeStartGPS();routeRender();return;
+  }
   const groups=groupStops();if(!groups.length)throw new Error("Cadastre ou importe os pacotes antes de montar uma rota.");
   if(!navigator.onLine)throw new Error("Para preparar a rota, conecte-se à internet. Depois de criada, a execução e os registros funcionam offline.");
   const start=await routeGetPosition(),routeStops=[];
@@ -785,7 +791,8 @@ async function routePrepare(){
   activeRoute={createdAt:new Date().toISOString(),start,stops:routeOptimizeNearest(routeStops,start),geometry:[],currentIndex:0};
   routeSelectedId=activeRoute.stops[0]?.id||null;routeSave();
   $("routeTitle").textContent="Rota em andamento";$("routeScreen").classList.remove("hidden");document.querySelector("main").classList.add("hidden");
-  await routeInitMap();await routeFetchRoadLine();routeStartGPS();routeRender();
+  try{await routeInitMap();}catch(mapError){console.warn("Mapa indisponível; rota seguirá pela lista e GPS.",mapError);}
+  await routeFetchRoadLine();routeStartGPS();routeRender();
  }catch(error){showValidation("bad","Não foi possível preparar a rota",error.message||String(error));}
  finally{button.disabled=stops.length===0;button.textContent="Preparar e iniciar rota";}
 }
@@ -795,13 +802,14 @@ async function routeInitMap(){
   const key=geoapifyKey();
   if(key)L.tileLayer("https://maps.geoapify.com/v1/tile/osm-carto/{z}/{x}/{y}.png?apiKey="+encodeURIComponent(key),{attribution:'© OpenStreetMap © Geoapify',maxZoom:20}).addTo(routeMap);
   routeLine=L.geoJSON(null,{style:{color:"#39d98a",weight:5,opacity:.9}}).addTo(routeMap);
+  routeStopsLayer=L.layerGroup().addTo(routeMap);
   routeUserMarker=L.circleMarker([activeRoute.start.lat,activeRoute.start.lng],{radius:8,color:"#fff",weight:3,fillColor:"#1688ff",fillOpacity:1}).addTo(routeMap).bindPopup("Sua localização");
  }
  routeDraw();setTimeout(()=>routeMap.invalidateSize(),150);
 }
 function routeDraw(){
  if(!routeMap||!activeRoute)return;
- routeLine.clearLayers();
+ routeLine.clearLayers();if(routeStopsLayer)routeStopsLayer.clearLayers();
  if(activeRoute.geometry?.length)activeRoute.geometry.forEach(f=>routeLine.addData(f));
  else{
   const coords=[activeRoute.start,...activeRoute.stops.filter(s=>s.status==="pending").map(s=>({lat:s.lat,lng:s.lng}))].map(p=>[p.lng,p.lat]);
@@ -809,7 +817,7 @@ function routeDraw(){
  }
  const bounds=[];
  activeRoute.stops.forEach((s,i)=>{
-  const marker=window.L.marker([s.lat,s.lng]).addTo(routeMap).bindPopup((i+1)+". "+s.address+" • "+s.packages+" pacote(s)");
+  const marker=window.L.marker([s.lat,s.lng]).addTo(routeStopsLayer||routeMap).bindPopup((i+1)+". "+s.address+" • "+s.packages+" pacote(s)");
   bounds.push([s.lat,s.lng]);
  });
  if(routeCurrentPosition)bounds.push([routeCurrentPosition.lat,routeCurrentPosition.lng]);
