@@ -136,7 +136,10 @@ function loadGoogleLibrary(library){
  }
  return googleMapsScriptPromise.then(async()=>{
   if(googleMapsAuthError)throw googleMapsAuthError;
-  const lib=await window.google.maps.importLibrary(library);
+  const lib=await Promise.race([
+   window.google.maps.importLibrary(library),
+   new Promise((_,reject)=>setTimeout(()=>reject(new Error("O Google Maps não liberou a biblioteca "+library+" a tempo. Verifique APIs habilitadas e faturamento.")),15000))
+  ]);
   if(googleMapsAuthError)throw googleMapsAuthError;
   return lib;
  });
