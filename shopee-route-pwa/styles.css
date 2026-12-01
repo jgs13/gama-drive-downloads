@@ -118,3 +118,21 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 @media(max-width:480px){.navigation-fullscreen .route-guidance{top:calc(8px + env(safe-area-inset-top,0px));padding:13px 14px}.navigation-fullscreen .route-guidance strong{font-size:18px}.navigation-fullscreen .route-nav-controls{bottom:calc(151px + env(safe-area-inset-bottom,0px))}}
 
 .route-history-overlay{position:absolute;inset:0;z-index:12000;background:#07101dcc;display:flex;align-items:center;justify-content:center;padding:16px}.route-history-card{width:min(100%,620px);max-height:82dvh;overflow:auto;background:#fff;color:#17212b;border-radius:18px;padding:16px;box-shadow:0 15px 50px #0007}.route-history-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.route-history-head strong{font-size:18px}.route-history-head button{background:#e9eef4;color:#263646;min-height:38px}.route-history-item{padding:12px 0;border-top:1px solid #e1e7ed}.route-history-item strong{font-size:13px}.route-history-item p{margin:4px 0;color:#536273;font-size:12px}.route-history-item small{display:block;color:#647384;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+
+/* Mapa de navegação: visual limpo inspirado em apps de entrega. */
+.route-screen:not(.navigation-fullscreen) #routeMapCanvas{height:52dvh;min-height:320px;border:0;border-radius:18px;box-shadow:0 5px 22px #10243a18}
+.route-screen:not(.navigation-fullscreen) .route-guidance{border:0;border-left:4px solid #1676d2;border-radius:14px;background:#fff;color:#17212b;box-shadow:0 3px 16px #10243a12;padding:14px 16px}
+.route-screen:not(.navigation-fullscreen) .route-guidance-label{color:#1676d2}
+.route-screen:not(.navigation-fullscreen) .route-guidance strong{color:#17212b}
+.route-screen:not(.navigation-fullscreen) .route-guidance small{color:#657487}
+.route-screen:not(.navigation-fullscreen) .route-current{border:0;border-radius:16px;background:#fff;color:#17212b;box-shadow:0 3px 18px #10243a12;padding:14px}
+.route-screen:not(.navigation-fullscreen) .route-current h2{color:#17212b}
+.route-screen:not(.navigation-fullscreen) .route-current-head,.route-screen:not(.navigation-fullscreen) .route-current p{color:#657487}
+.route-screen:not(.navigation-fullscreen) .route-kicker,.route-screen:not(.navigation-fullscreen) .route-distance{color:#1676d2}
+.route-reopen-map{position:fixed;z-index:8999;right:16px;bottom:calc(18px + env(safe-area-inset-bottom,0px));min-height:52px;padding:0 20px;border:0;border-radius:28px;background:#1676d2;color:#fff;font-size:13px;font-weight:850;letter-spacing:.02em;box-shadow:0 6px 22px #10243a45}
+.route-reopen-map[hidden]{display:none!important}
+.navigation-fullscreen .route-reopen-map{display:none!important}
+.navigation-fullscreen .route-topline{padding-top:calc(10px + env(safe-area-inset-top,0px))}
+.navigation-fullscreen .route-guidance{box-shadow:0 6px 26px #10243a25}
+.navigation-fullscreen .route-current{box-shadow:0 6px 26px #10243a25}
+@media(max-width:480px){.route-screen:not(.navigation-fullscreen){padding:10px}.route-screen:not(.navigation-fullscreen) #routeMapCanvas{height:48dvh;min-height:290px}.route-reopen-map{right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));min-height:50px}}
