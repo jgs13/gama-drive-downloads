@@ -231,7 +231,23 @@ initializeGoogleMapsAutocomplete();
 
 
 /* Seletor de ponto no mapa: compartilhado pelas pesquisas Geoapify e Google Maps. */
-let addressMap=null,mapMarker=null,mapGeocoder=null,mapSource="google",mapStartCenter={lat:-16.3281,lng:-48.9530},mapSelectedPoint=null;
+let addressMap=null,mapMarker=null,mapGeocoder=null,mapSource="google",mapStartCenter={lat:-16.3281,lng:-48.9530},mapSelectedPoint=null,mapAddressTimer=null,mapAddressRequest=0;
+function setMapAddressPreview(value){const el=$("mapAddressPreviewText");if(el)el.textContent=value;}
+function updateMapAddressPreview(point){
+ const request=++mapAddressRequest;
+ clearTimeout(mapAddressTimer);
+ setMapAddressPreview("Atualizando endereço...");
+ mapAddressTimer=setTimeout(async()=>{
+  try{
+   const result=await reverseGeocodeMapPoint(point);
+   if(request!==mapAddressRequest)return;
+   const parts=[result.address,result.neighborhood,result.city].filter(Boolean);
+   setMapAddressPreview(parts.join(" • ")||"Endereço não identificado neste ponto");
+  }catch(error){
+   if(request===mapAddressRequest)setMapAddressPreview("Não foi possível identificar este ponto. Confira a chave e a Geocoding API.");
+  }
+ },500);
+}
 function setMapStatus(message,bad=false){const el=$("mapSelectionStatus");if(el){el.textContent=message;el.classList.toggle("bad",bad);}}
 function openAddressMap(source){
  mapSource=source;
@@ -246,17 +262,18 @@ function openAddressMap(source){
    addressMap=new maps.Map($("addressMapCanvas"),{center:mapStartCenter,zoom:17,mapTypeControl:true,streetViewControl:false,fullscreenControl:true,gestureHandling:"greedy"});
    mapMarker=new google.maps.Marker({map:addressMap,position:mapStartCenter,title:"Ponto exato da entrega"});
    addressMap.addListener("center_changed",()=>{const p=addressMap.getCenter();if(p)mapSelectedPoint={lat:p.lat(),lng:p.lng()};});
-   addressMap.addListener("click",event=>{if(event.latLng){mapSelectedPoint={lat:event.latLng.lat(),lng:event.latLng.lng()};mapMarker.setPosition(event.latLng);}});
-   addressMap.addListener("idle",()=>{const p=addressMap.getCenter();if(p){mapSelectedPoint={lat:p.lat(),lng:p.lng()};mapMarker.setPosition(p);}});
+   addressMap.addListener("click",event=>{if(event.latLng){mapSelectedPoint={lat:event.latLng.lat(),lng:event.latLng.lng()};mapMarker.setPosition(event.latLng);updateMapAddressPreview(mapSelectedPoint);}});
+   addressMap.addListener("idle",()=>{const p=addressMap.getCenter();if(p){mapSelectedPoint={lat:p.lat(),lng:p.lng()};mapMarker.setPosition(p);updateMapAddressPreview(mapSelectedPoint);}});
   }else{addressMap.setCenter(mapStartCenter);mapMarker.setPosition(mapStartCenter);}
+   setMapAddressPreview("Atualizando endereço...");
   google.maps.event.trigger(addressMap,"resize");addressMap.setZoom(17);
   const query=$(source==="google"?"googleMapsAddressSearch":"geoapifyAddressSearch").value.trim()||$("address").value.trim();
   if(query&&!candidate?._lat){
    mapGeocoder.geocode({address:query,componentRestrictions:{country:"BR"}},(results,status)=>{
-    if(status==="OK"&&results[0]){const p=results[0].geometry.location;mapStartCenter={lat:p.lat(),lng:p.lng()};mapSelectedPoint={...mapStartCenter};addressMap.setCenter(p);mapMarker.setPosition(p);setMapStatus("Endereço aproximado localizado. Ajuste o mapa até o imóvel.");}
-    else setMapStatus("Mapa aberto na região de Anápolis. Mova até a rua e marque o imóvel.");
+    if(status==="OK"&&results[0]){const p=results[0].geometry.location;mapStartCenter={lat:p.lat(),lng:p.lng()};mapSelectedPoint={...mapStartCenter};addressMap.setCenter(p);mapMarker.setPosition(p);setMapStatus("Endereço aproximado localizado. Ajuste o mapa até o imóvel.");updateMapAddressPreview(mapSelectedPoint);}
+    else{setMapStatus("Mapa aberto na região de Anápolis. Mova até a rua e marque o imóvel.");updateMapAddressPreview(mapSelectedPoint);}
    });
-  }else setMapStatus("Mova o mapa até o imóvel. O marcador indica o centro do mapa.");
+  }else{setMapStatus("Mova o mapa até o imóvel. O marcador indica o centro do mapa.");updateMapAddressPreview(mapSelectedPoint);}
   setTimeout(()=>{google.maps.event.trigger(addressMap,"resize");addressMap.setCenter(mapSelectedPoint||mapStartCenter);},150);
  }).catch(error=>setMapStatus("Mapa indisponível: "+(error.message||error)+". Confira Maps JavaScript API, Geocoding API, restrição do site e faturamento.",true));
 }
@@ -302,7 +319,7 @@ $("centerMapOnSearch")?.addEventListener("click",()=>{
  const query=$(mapSource==="google"?"googleMapsAddressSearch":"geoapifyAddressSearch").value.trim()||$("address").value.trim();
  if(!query||!mapGeocoder){setMapStatus("Digite ou selecione um endereço antes de centralizar.",true);return;}
  mapGeocoder.geocode({address:query,componentRestrictions:{country:"BR"}},(results,status)=>{
-  if(status==="OK"&&results?.[0]){const p=results[0].geometry.location;mapSelectedPoint={lat:p.lat(),lng:p.lng()};addressMap.setCenter(p);mapMarker.setPosition(p);addressMap.setZoom(17);setMapStatus("Endereço localizado. Ajuste até o ponto exato.");}
+  if(status==="OK"&&results?.[0]){const p=results[0].geometry.location;mapSelectedPoint={lat:p.lat(),lng:p.lng()};addressMap.setCenter(p);mapMarker.setPosition(p);addressMap.setZoom(17);setMapStatus("Endereço localizado. Ajuste até o ponto exato.");updateMapAddressPreview(mapSelectedPoint);}
   else setMapStatus("Não consegui localizar esse texto. Mova o mapa manualmente.",true);
  });
 });
