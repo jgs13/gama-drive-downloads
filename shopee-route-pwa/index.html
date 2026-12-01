@@ -88,6 +88,10 @@
       <div id="stopsList" class="stops-list"></div>
       <button class="primary export" id="exportButton" type="button" disabled>Exportar planilha Excel Shopee</button>
       <button class="secondary" id="csvButton" type="button" disabled>Exportar CSV agrupado para Circuit</button>
+
+      <button class="primary route-launch" id="openRoutePlanner" type="button" disabled>Preparar e iniciar rota</button>
+      <p class="hint">O roteirizador usa as paradas agrupadas acima. Prepare a rota com internet para obter coordenadas e traçado; depois, entregas, alterações e progresso ficam salvos neste aparelho e podem ser registrados sem conexão.</p>
+
       <p class="hint">O arquivo mantém os 10 cabeçalhos originais em inglês. Campos não informados ficam vazios.</p>
     </section>
     <details class="panel help">
@@ -97,6 +101,45 @@
       <p>Para validar endereços, o aparelho precisa estar conectado à internet. A rota fica salva neste aparelho.</p>
     </details>
   </main>
+
+    <section class="route-screen hidden" id="routeScreen" aria-label="Roteirizador">
+      <div class="route-topline">
+        <button class="subtle" id="closeRouteScreen" type="button">← Voltar às entregas</button>
+        <span class="route-live-status" id="routeConnection">Preparando rota</span>
+      </div>
+      <div class="route-heading">
+        <p class="eyebrow">NAVEGAÇÃO DE ENTREGAS</p>
+        <h1 id="routeTitle">Sua rota</h1>
+        <p id="routeSummary">Paradas e pacotes</p>
+      </div>
+      <div class="route-metrics">
+        <div><strong id="routeDoneCount">0</strong><span>Concluídas</span></div>
+        <div><strong id="routePendingCount">0</strong><span>Pendentes</span></div>
+        <div><strong id="routePackageCount">0</strong><span>Pacotes</span></div>
+      </div>
+      <div id="routeMapCanvas" aria-label="Mapa da rota"></div>
+      <div class="route-current panel">
+        <div class="route-current-head"><span class="route-kicker">PRÓXIMA PARADA</span><span id="routeStopPosition">—</span></div>
+        <h2 id="routeNextAddress">Nenhuma parada selecionada</h2>
+        <p id="routeNextDetails">Aguardando rota</p>
+        <div class="route-distance" id="routeDistance">Localização GPS aguardando</div>
+        <div class="route-actions">
+          <button class="primary" id="routeDelivered" type="button" disabled>Marcar como entregue</button>
+          <button class="secondary" id="routeFailed" type="button" disabled>Não entregue</button>
+          <button class="secondary" id="routeNext" type="button" disabled>Ir para próxima</button>
+        </div>
+      </div>
+      <div class="panel route-list-panel">
+        <div class="section-head"><div><h2>Paradas da rota</h2><p>Toque em uma parada para selecioná-la. A ordem pode ser ajustada.</p></div></div>
+        <div id="routeStopsList" class="route-stops-list"></div>
+      </div>
+      <div class="route-footer-actions">
+        <button class="secondary" id="rebuildRoute" type="button">Reotimizar pendentes</button>
+        <button class="secondary" id="finishRoute" type="button">Finalizar rota</button>
+      </div>
+      <p class="hint route-offline-note">Modo offline: o andamento, os status, a lista e a distância GPS continuam funcionando. O mapa de ruas e o recálculo do trajeto dependem de dados cartográficos previamente carregados e conexão; o traçado salvo permanece disponível quando suportado pelo navegador.</p>
+    </section>
+
   <footer>Feito para organizar entregas em Anápolis-GO.</footer>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <script>
