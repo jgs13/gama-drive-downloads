@@ -252,6 +252,7 @@ function loadLeaflet(){
  return window.__shopeeLeafletPromise;
 }
 async function openGeoapifyMap(){
+ if(addressMap){addressMap=null;mapMarker=null;$("addressMapCanvas").innerHTML="";}
  if(!geoapifyKey()){setMapStatus("Salve primeiro sua chave Geoapify nas configurações.",true);return;}
  geoapifyMapSource=true;showAddressMap();setMapStatus("Carregando mapa Geoapify...");
  const candidate=selectedAddressCandidate,lat=Number(candidate?._lat),lng=Number(candidate?._lng);
@@ -269,6 +270,7 @@ async function openGeoapifyMap(){
  }catch(error){setMapStatus("Mapa Geoapify indisponível: "+(error.message||error),true);}
 }
 function openGoogleAddressMap(){
+ if(geoapifyLeafletMap){geoapifyLeafletMap.remove();geoapifyLeafletMap=null;$("addressMapCanvas").innerHTML="";}
  if(!googleMapsKey()){setMapStatus("Para abrir esta opção, salve a chave do Google Maps.",true);return;}
  geoapifyMapSource=false;showAddressMap();const candidate=selectedAddressCandidate,lat=Number(candidate?._lat),lng=Number(candidate?._lng);
  mapStartCenter=Number.isFinite(lat)&&Number.isFinite(lng)&&lat!==0&&lng!==0?{lat,lng}:{lat:-16.3281,lng:-48.9530};mapSelectedPoint={...mapStartCenter};setMapStatus("Carregando Google Maps...");
