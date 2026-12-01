@@ -236,7 +236,7 @@ function setMapStatus(message,bad=false){const el=$("mapSelectionStatus");if(el)
 function openAddressMap(source){
  mapSource=source;
  if(!googleMapsKey()){setMapStatus("Para abrir o mapa, salve primeiro a chave do Google Maps nas configurações.",true);return;}
- $("addressMapModal").classList.remove("hidden");
+ showAddressMap();
  const candidate=selectedAddressCandidate,lat=Number(candidate?._lat),lng=Number(candidate?._lng);
  mapStartCenter=Number.isFinite(lat)&&Number.isFinite(lng)&&lat!==0&&lng!==0?{lat,lng}:{lat:-16.3281,lng:-48.9530};
  mapSelectedPoint={...mapStartCenter};setMapStatus("Carregando mapa...");
@@ -268,10 +268,36 @@ function reverseGeocodeMapPoint(point){
   resolve({address:best.formatted_address||"",neighborhood:get("sublocality_level_1")||get("neighborhood")||get("sublocality"),city:get("locality")||get("administrative_area_level_2")||"Anápolis",postal:get("postal_code"),houseNumber:get("street_number")});
  }));
 }
+/* O botão físico/gesto Voltar do Android fecha o mapa antes de sair da tela. */
+let mapBackHistoryActive=false,mapClosingFromBack=false;
+function showAddressMap(){
+ $("addressMapModal").classList.remove("hidden");
+ if(!mapBackHistoryActive){
+  history.pushState({...history.state,shopeeRouteMapOpen:true},"","#map-selection");
+  mapBackHistoryActive=true;
+ }
+}
+function hideAddressMap(useHistory=true){
+ const modal=$("addressMapModal");
+ if(!modal||modal.classList.contains("hidden"))return;
+ modal.classList.add("hidden");
+ if(useHistory&&mapBackHistoryActive){
+  mapClosingFromBack=true;
+  history.back();
+ }else{
+  mapBackHistoryActive=false;
+ }
+}
+window.addEventListener("popstate",()=>{
+ if(mapBackHistoryActive&&!$("addressMapModal")?.classList.contains("hidden")){
+  hideAddressMap(false);
+ }
+ mapClosingFromBack=false;
+});
 $("openMapGeoapify")?.addEventListener("click",()=>openAddressMap("geoapify"));
 $("openMapGoogle")?.addEventListener("click",()=>openAddressMap("google"));
-$("closeAddressMap")?.addEventListener("click",()=>$("addressMapModal").classList.add("hidden"));
-$("addressMapModal")?.addEventListener("click",event=>{if(event.target===$("addressMapModal"))$("addressMapModal").classList.add("hidden");});
+$("closeAddressMap")?.addEventListener("click",()=>hideAddressMap(true));
+$("addressMapModal")?.addEventListener("click",event=>{if(event.target===$("addressMapModal"))hideAddressMap(true);});
 $("centerMapOnSearch")?.addEventListener("click",()=>{
  const query=$(mapSource==="google"?"googleMapsAddressSearch":"geoapifyAddressSearch").value.trim()||$("address").value.trim();
  if(!query||!mapGeocoder){setMapStatus("Digite ou selecione um endereço antes de centralizar.",true);return;}
