@@ -117,20 +117,32 @@ function setGoogleMapsStatus(message,bad=false){
  const el=$("googleMapsKeyStatus");if(!el)return;
  el.textContent=message;el.classList.toggle("bad",bad);
 }
-function loadGooglePlaces(){
- if(googlePlacesPromise)return googlePlacesPromise;
+let googleMapsScriptPromise=null,googleMapsAuthError=null;
+window.gm_authFailure=()=>{googleMapsAuthError=new Error("O Google recusou a chave. Confira a restrição de site para https://jgs13.github.io/gama-drive-downloads/*, faturamento e APIs autorizadas.");};
+function loadGoogleLibrary(library){
  const key=googleMapsKey();
  if(!key)return Promise.reject(new Error("Salve sua chave do Google Maps antes de pesquisar."));
- googlePlacesPromise=new Promise((resolve,reject)=>{
-  if(window.google?.maps?.importLibrary){window.google.maps.importLibrary("places").then(resolve).catch(reject);return;}
-  const script=document.createElement("script");
-  script.src="https://maps.googleapis.com/maps/api/js?key="+encodeURIComponent(key)+"&v=weekly&loading=async";
-  script.async=true;script.defer=true;
-  script.onload=()=>window.google.maps.importLibrary("places").then(resolve).catch(reject);
-  script.onerror=()=>reject(new Error("Não foi possível carregar o Google Maps. Confira a chave, as APIs e o faturamento do projeto."));
-  document.head.appendChild(script);
+ if(!googleMapsScriptPromise){
+  googleMapsScriptPromise=new Promise((resolve,reject)=>{
+   if(window.google?.maps?.importLibrary){resolve();return;}
+   const script=document.createElement("script");
+   const timeout=setTimeout(()=>reject(new Error("O Google Maps demorou demais para responder. Verifique internet, chave e faturamento.")),15000);
+   script.src="https://maps.googleapis.com/maps/api/js?key="+encodeURIComponent(key)+"&v=weekly&loading=async";
+   script.async=true;script.defer=true;
+   script.onload=()=>{clearTimeout(timeout);if(window.google?.maps?.importLibrary)resolve();else reject(new Error("A biblioteca do Google Maps não inicializou."));};
+   script.onerror=()=>{clearTimeout(timeout);reject(new Error("Falha ao carregar Google Maps. Confira a chave, as restrições e o faturamento."));};
+   document.head.appendChild(script);
+  }).catch(error=>{googleMapsScriptPromise=null;throw error;});
+ }
+ return googleMapsScriptPromise.then(async()=>{
+  if(googleMapsAuthError)throw googleMapsAuthError;
+  const lib=await window.google.maps.importLibrary(library);
+  if(googleMapsAuthError)throw googleMapsAuthError;
+  return lib;
  });
- googlePlacesPromise.catch(()=>{googlePlacesPromise=null;});
+}
+function loadGooglePlaces(){
+ if(!googlePlacesPromise)googlePlacesPromise=loadGoogleLibrary("places").catch(error=>{googlePlacesPromise=null;throw error;});
  return googlePlacesPromise;
 }
 function googleComponent(components,type){
@@ -225,8 +237,7 @@ function openAddressMap(source){
  const candidate=selectedAddressCandidate,lat=Number(candidate?._lat),lng=Number(candidate?._lng);
  mapStartCenter=Number.isFinite(lat)&&Number.isFinite(lng)&&lat!==0&&lng!==0?{lat,lng}:{lat:-16.3281,lng:-48.9530};
  mapSelectedPoint={...mapStartCenter};setMapStatus("Carregando mapa...");
- loadGooglePlaces().then(async()=>{
-  const maps=await google.maps.importLibrary("maps");
+ loadGoogleLibrary("maps").then(async maps=>{
   if(!mapGeocoder)mapGeocoder=new google.maps.Geocoder();
   if(!addressMap){
    addressMap=new maps.Map($("addressMapCanvas"),{center:mapStartCenter,zoom:17,mapTypeControl:true,streetViewControl:false,fullscreenControl:true,gestureHandling:"greedy"});
@@ -244,7 +255,7 @@ function openAddressMap(source){
    });
   }else setMapStatus("Mova o mapa até o imóvel. O marcador indica o centro do mapa.");
   setTimeout(()=>{google.maps.event.trigger(addressMap,"resize");addressMap.setCenter(mapSelectedPoint||mapStartCenter);},150);
- }).catch(error=>setMapStatus("Não foi possível abrir o mapa: "+(error.message||error)+". Confira Maps JavaScript API e faturamento.",true));
+ }).catch(error=>setMapStatus("Mapa indisponível: "+(error.message||error)+". Confira Maps JavaScript API, Geocoding API, restrição do site e faturamento.",true));
 }
 function reverseGeocodeMapPoint(point){
  return new Promise((resolve,reject)=>mapGeocoder.geocode({location:point},(results,status)=>{
