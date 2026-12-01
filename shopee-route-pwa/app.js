@@ -829,6 +829,13 @@ function routeStopGPS(){if(routeWatchId!==null){navigator.geolocation.clearWatch
 function routeEnterFullscreen(){const screen=$("routeScreen");if(!screen)return;if(!screen.classList.contains("navigation-fullscreen")){history.pushState({shopeeRoute:"fullscreen"},"","#route-navigation");routeBackState="fullscreen";}screen.classList.add("navigation-fullscreen");if(routeMap)setTimeout(()=>routeMap.invalidateSize(),180);}
 function routeExitFullscreen(){const screen=$("routeScreen");if(!screen)return;screen.classList.remove("navigation-fullscreen","show-stop-list");if(routeMap)setTimeout(()=>routeMap.invalidateSize(),180);}
 function routeInstallMapControls(){const top=$("routeScreen")?.querySelector(".route-topline");if(!top||$("routeShowStops"))return;const stops=document.createElement("button");stops.id="routeShowStops";stops.type="button";stops.className="subtle";stops.textContent="☷ Paradas";stops.onclick=()=>{$("routeScreen").classList.toggle("show-stop-list");stops.textContent=$("routeScreen").classList.contains("show-stop-list")?"Fechar paradas":"☷ Paradas";};top.append(stops);const recenter=document.createElement("button");recenter.id="routeRecenterMap";recenter.type="button";recenter.className="subtle";recenter.textContent="◎ Centralizar";recenter.onclick=()=>{routeFollowMap=true;const p=routeCurrentPosition||activeRoute?.start;if(p&&routeMap)routeMap.setView([p.lat,p.lng],16,{animate:true});};top.append(recenter);}
+function routeOpenGoogleMaps(stop){
+ const destination=Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lng))
+  ?Number(stop.lat)+","+Number(stop.lng)
+  :stop.address;
+ const url="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(destination)+"&travelmode=driving&dir_action=navigate";
+ window.location.href=url;
+}
 async function routeStartNavigation(){
  if(!activeRoute)return;
  try{
@@ -837,8 +844,9 @@ async function routeStartNavigation(){
   routeNavigating=true;routeFollowMap=false;
   routeEnterFullscreen();
   $("routeStartNavigation").disabled=true;$("routeStopNavigation").disabled=false;
-  $("routeInstruction").textContent="Siga até "+stop.address;
+  $("routeInstruction").textContent="Abrindo navegação no Google Maps: "+stop.address;
   routeFocusStop(stop);routeStartGPS();routeUpdateGuidance();
+  routeOpenGoogleMaps(stop);
  }catch(error){alert(error.message||String(error));}
 }
 function routePauseNavigation(){
