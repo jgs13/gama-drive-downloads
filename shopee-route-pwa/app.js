@@ -244,7 +244,7 @@ function openAddressMap(source){
   if(!mapGeocoder)mapGeocoder=new google.maps.Geocoder();
   if(!addressMap){
    addressMap=new maps.Map($("addressMapCanvas"),{center:mapStartCenter,zoom:17,mapTypeControl:true,streetViewControl:false,fullscreenControl:true,gestureHandling:"greedy"});
-   mapMarker=new maps.Marker({map:addressMap,position:mapStartCenter,title:"Ponto exato da entrega"});
+   mapMarker=new google.maps.Marker({map:addressMap,position:mapStartCenter,title:"Ponto exato da entrega"});
    addressMap.addListener("center_changed",()=>{const p=addressMap.getCenter();if(p)mapSelectedPoint={lat:p.lat(),lng:p.lng()};});
    addressMap.addListener("click",event=>{if(event.latLng){mapSelectedPoint={lat:event.latLng.lat(),lng:event.latLng.lng()};mapMarker.setPosition(event.latLng);}});
    addressMap.addListener("idle",()=>{const p=addressMap.getCenter();if(p){mapSelectedPoint={lat:p.lat(),lng:p.lng()};mapMarker.setPosition(p);}});
