@@ -751,7 +751,7 @@ function routeOptimizeNearest(stops,start){
  }
  return ordered;
 }
-async async function routeFetchRoadLine(){
+async function routeFetchRoadLine(){
  if(!activeRoute||!navigator.onLine)return false;
  const key=geoapifyKey();if(!key)return false;
  const points=[activeRoute.start,...activeRoute.stops.filter(s=>s.status==="pending").map(s=>({lat:s.lat,lng:s.lng}))];
@@ -781,7 +781,7 @@ async async function routeFetchRoadLine(){
  }catch(error){console.warn("Traçado viário indisponível; mantendo sequência otimizada.",error);}
  return false;
 }
-async async function routePrepare(){
+async function routePrepare(){
  const button=$("openRoutePlanner");button.disabled=true;button.textContent="Preparando endereços...";
  try{
   if(activeRoute&&!activeRoute.finishedAt){
@@ -925,7 +925,7 @@ function routeEditStop(stop){
  if(navigator.onLine)routeGeocode(stop.address,stop.neighborhood).then(c=>{stop.lat=c.lat;stop.lng=c.lng;activeRoute.geometry=[];routeSave();routeDraw();}).catch(()=>{});
  routeSave();routeRender();
 }
-async async function routeReoptimize(){
+async function routeReoptimize(){
  if(!activeRoute)return;
  try{
   if(!routeCurrentPosition)routeCurrentPosition=await routeGetPosition();
