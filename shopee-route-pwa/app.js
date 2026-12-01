@@ -767,7 +767,17 @@ async async function routeFetchRoadLine(){
    const response=await fetch(url);if(!response.ok)throw new Error("Roteamento Geoapify indisponível");
    const data=await response.json();if(data.features?.length)features.push(...data.features);
   }
-  if(features.length){activeRoute.geometry=features;activeRoute.instructions=features.flatMap(f=>(f.properties?.legs||[]).flatMap(l=>l.steps||[]));routeSave();routeDraw();return true;}
+  if(features.length){
+   activeRoute.geometry=features;activeRoute.instructions=features.flatMap(f=>(f.properties?.legs||[]).flatMap(l=>l.steps||[]));activeRoute.legCache={};
+   features.forEach(feature=>{
+    (feature.properties?.legs||[]).forEach((leg,index)=>{
+     const stop=activeRoute.stops.filter(s=>s.status==="pending")[index];
+     const coords=feature.geometry?.coordinates?.[index];
+     if(stop&&Array.isArray(coords))activeRoute.legCache[stop.id]={steps:leg.steps||[],geometry:{type:"Feature",properties:{},geometry:{type:"LineString",coordinates:coords}}};
+    });
+   });
+   routeSave();routeDraw();return true;
+  }
  }catch(error){console.warn("Traçado viário indisponível; mantendo sequência otimizada.",error);}
  return false;
 }
@@ -810,7 +820,8 @@ async function routeInitMap(){
 function routeDraw(){
  if(!routeMap||!activeRoute)return;
  routeLine.clearLayers();if(routeStopsLayer)routeStopsLayer.clearLayers();
- if(activeRoute.geometry?.length)activeRoute.geometry.forEach(f=>routeLine.addData(f));
+ if(routeNavigating&&activeRoute.currentLegGeometry)routeLine.addData(activeRoute.currentLegGeometry);
+ else if(activeRoute.geometry?.length)activeRoute.geometry.forEach(f=>routeLine.addData(f));
  else{
   const coords=[activeRoute.start,...activeRoute.stops.filter(s=>s.status==="pending").map(s=>({lat:s.lat,lng:s.lng}))].map(p=>[p.lng,p.lat]);
   if(coords.length>1)routeLine.addData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:coords}});
@@ -844,7 +855,11 @@ async function routeStartNavigation(){
   if(!routeCurrentPosition)routeCurrentPosition=await routeGetPosition();
   const stop=routeCurrentStop();if(!stop)throw new Error("Não há paradas pendentes.");
   if(navigator.onLine)await routeFetchNavigationLeg(stop);
-  else if(!activeRoute.instructions?.length)throw new Error("Conecte à internet uma vez para carregar as instruções desta rota.");
+  else{
+   const cached=activeRoute.legCache?.[stop.id];
+   if(!cached)throw new Error("As instruções desta parada ainda não foram salvas. Conecte-se à internet antes de iniciar a navegação.");
+   activeRoute.currentLeg=cached.geometry;activeRoute.currentLegGeometry=cached.geometry;activeRoute.currentLegFor=stop.id;activeRoute.instructions=cached.steps;routeSave();routeDraw();
+  }
   routeNavigating=true;routeFollowMap=true;routeLastInstruction=-1;
   $("routeStartNavigation").disabled=true;$("routeStopNavigation").disabled=false;
   $("routeInstruction").textContent="Siga até "+stop.address;
@@ -865,7 +880,9 @@ async function routeFetchNavigationLeg(stop){
  if(!feature)throw new Error("O serviço não retornou um caminho para esta parada.");
  routeNavLeg=feature;activeRoute.currentLeg=feature;activeRoute.currentLegFor=stop.id;
  activeRoute.instructions=(feature.properties?.legs||[]).flatMap(l=>l.steps||[]);
- activeRoute.currentLegGeometry=feature;routeSave();routeDraw();
+ const leg=feature.properties?.legs?.[0],coords=feature.geometry?.coordinates?.[0]||[];
+ activeRoute.currentLegGeometry=leg?{type:"Feature",properties:{},geometry:{type:"LineString",coordinates:coords}}:feature;
+ routeSave();routeDraw();
 }
 function routeUpdateGuidance(){
  if(!routeNavigating||!routeCurrentPosition)return;
@@ -875,7 +892,7 @@ function routeUpdateGuidance(){
  if(distance<35){$("routeInstruction").textContent="Você chegou à parada";$("routeGuidanceLabel").textContent="DESTINO";return;}
  const steps=activeRoute.currentLegFor===stop.id?activeRoute.instructions||[]:[];
  if(!steps.length){$("routeInstruction").textContent="Siga pelo trajeto destacado";return;}
- const coords=activeRoute.currentLeg?.geometry?.coordinates?.[0]||[];
+ const coords=activeRoute.currentLegGeometry?.geometry?.coordinates||[];
  let nearestIndex=0,nearestDistance=Infinity;
  coords.forEach((p,i)=>{const d=routeDistance(routeCurrentPosition,{lat:p[1],lng:p[0]});if(d<nearestDistance){nearestDistance=d;nearestIndex=i;}});
  let selected=0;
