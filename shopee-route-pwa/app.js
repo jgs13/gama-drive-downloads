@@ -105,8 +105,8 @@ initializeGeoapifyAutocomplete();
 
 // Se o usuário editar manualmente os campos após escolher uma sugestão,
 // descarta os dados vinculados à seleção para evitar CEP/coordenadas desatualizados.
-$("address")?.addEventListener("input",()=>{selectedAddressCandidate=null;});
-$("neighborhood")?.addEventListener("input",()=>{selectedAddressCandidate=null;});
+$("address")?.addEventListener("input",()=>{if(selectedAddressCandidate?._mapSelected){selectedAddressCandidate.display_name=$("address").value.trim();return;}selectedAddressCandidate=null;});
+$("neighborhood")?.addEventListener("input",()=>{if(selectedAddressCandidate?._mapSelected){selectedAddressCandidate._neighborhood=$("neighborhood").value.trim();return;}selectedAddressCandidate=null;});
 
 
 /* Google Maps Places: provedor independente, sem substituir a Geoapify. */
