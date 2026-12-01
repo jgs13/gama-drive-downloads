@@ -794,18 +794,19 @@ async function routeInitMap(){
  }
  routeDraw();setTimeout(()=>routeMap.invalidateSize(),150);
 }
-function routeDraw(){
- if(!routeMap||!activeRoute)return;
- routeLine.clearLayers();if(routeStopsLayer)routeStopsLayer.clearLayers();if(routePastLine)routePastLine.setLatLngs([]);
+function routeDrawProgress(){
+ if(!routeMap||!activeRoute||!routeLine)return;
+ routeLine.clearLayers();if(routePastLine)routePastLine.setLatLngs([]);
  if(routeNavigating&&activeRoute.currentLegGeometry){
   const g=activeRoute.currentLegGeometry.geometry,raw=g?.coordinates||[],lines=g?.type==="MultiLineString"?raw:[raw],coords=lines.flat();
   if(coords.length>2&&routeCurrentPosition){let nearest=0,best=Infinity;coords.forEach((p,i)=>{const d=routeDistance(routeCurrentPosition,{lat:Number(p[1]),lng:Number(p[0])});if(d<best){best=d;nearest=i;}});const toLatLng=arr=>arr.map(p=>[Number(p[1]),Number(p[0])]);routePastLine?.setLatLngs(toLatLng(coords.slice(0,nearest+1)));routeLine.addData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:coords.slice(nearest)}});}else routeLine.addData(routeNavLeg||activeRoute.currentLegGeometry);
- }
- else if(activeRoute.geometry?.length)activeRoute.geometry.forEach(f=>routeLine.addData(f));
- else{
-  const coords=[activeRoute.start,...activeRoute.stops.filter(s=>s.status==="pending").map(s=>({lat:s.lat,lng:s.lng}))].map(p=>[p.lng,p.lat]);
-  if(coords.length>1)routeLine.addData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:coords}});
- }
+ }else if(activeRoute.geometry?.length)activeRoute.geometry.forEach(f=>routeLine.addData(f));
+ else{const coords=[activeRoute.start,...activeRoute.stops.filter(s=>s.status==="pending").map(s=>({lat:s.lat,lng:s.lng}))].map(p=>[p.lng,p.lat]);if(coords.length>1)routeLine.addData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:coords}});}
+}
+function routeDraw(){
+ if(!routeMap||!activeRoute)return;
+ routeDrawProgress();
+ if(routeStopsLayer)routeStopsLayer.clearLayers();
  const bounds=[];
  activeRoute.stops.forEach((s,i)=>{
   const numberIcon=window.L.divIcon({className:"route-number-marker-wrap",html:'<span class="route-number-marker">'+(i+1)+'</span>',iconSize:[34,34],iconAnchor:[17,17]});
@@ -825,7 +826,7 @@ function routeStartGPS(){
   routeCurrentPosition={lat:p.coords.latitude,lng:p.coords.longitude};routeHeading=Number.isFinite(p.coords.heading)?p.coords.heading:routeHeading;
   if(routeUserMarker){routeUserMarker.setLatLng([routeCurrentPosition.lat,routeCurrentPosition.lng]);routeUserMarker.setIcon(window.L.divIcon({className:"route-user-arrow-wrap",html:'<span class="route-user-arrow" style="transform:rotate('+routeHeading+'deg)"></span>',iconSize:[34,34],iconAnchor:[17,17]}));}
   if(routeNavigating&&routeFollowMap&&routeMap){const center=routeMap.getCenter();if(routeMap.distance(center,[routeCurrentPosition.lat,routeCurrentPosition.lng])>12)routeMap.panTo([routeCurrentPosition.lat,routeCurrentPosition.lng],{animate:true,duration:.35});}
-  if(routeNavigating){routeUpdateGuidance();routeDraw();}
+  if(routeNavigating){routeUpdateGuidance();routeDrawProgress();}
   routeRender();
  },e=>{$("routeDistance").textContent="GPS indisponível; confira a permissão de localização.";},{enableHighAccuracy:true,maximumAge:1500,timeout:15000});
 }
