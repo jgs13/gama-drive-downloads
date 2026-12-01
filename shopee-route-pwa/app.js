@@ -431,16 +431,8 @@ function groupStops(source=stops){
     const number=stopNumber(item);
     if(number&&!target.stopNumbers.includes(number))target.stopNumbers.push(number);
   });
-  // Grupos com parada Shopee numerada vêm primeiro; grupos sem número ficam no final.
-  return groups.sort((a,b)=>{
-    const an=Number(a.stopNumbers[0]),bn=Number(b.stopNumbers[0]);
-    const aHasNumber=a.stopNumbers.length>0&&Number.isFinite(an);
-    const bHasNumber=b.stopNumbers.length>0&&Number.isFinite(bn);
-    if(aHasNumber&&bHasNumber)return an-bn;
-    if(aHasNumber)return -1;
-    if(bHasNumber)return 1;
-    return 0;
-  });
+  // A numeração da parada é apenas identificação; nunca define a ordem da rota.
+  return groups;
 }
 function exportGroupedRows(groups){
   return groups.map(group=>{
