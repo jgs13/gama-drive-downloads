@@ -194,12 +194,16 @@
   busy=true;
   try{
    const remote=await getRemote();
+   const mine=pack();
    if(remote.version!==version){
-    const mine=pack(),merged=merge(baseState||empty(),mine,remote.state||empty());
+    const merged=merge(baseState||empty(),mine,remote.state||empty());
     baseState=copy(remote.state||empty());version=remote.version;
     if(!equal(merged,mine))apply(merged);
     if(!equal(merged,remote.state||empty()))await pushStateLoop(merged);
     else status("Sincronizado","Atualizações recebidas do outro celular.");
+   }else{
+    const pending=merge(baseState||empty(),mine,baseState||empty());
+    if(!equal(pending,baseState||empty()))await pushStateLoop(pending);
    }
   }catch(error){status("Reconectando...",error.message||String(error),true);}
   finally{busy=false;}
