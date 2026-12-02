@@ -395,12 +395,15 @@ function routeSaveCurrentPlan(){
  const name=prompt("Nome do plano (ou informe uma identificação):","Plano "+suggested);if(name===null)return;
  const plans=routeSavedPlans(),snapshot=JSON.parse(JSON.stringify(stops));
  const routeSnapshot=activeRoute?JSON.parse(JSON.stringify(activeRoute)):null;
- const totalDeliveries=snapshot.reduce((sum,item)=>sum+(Array.isArray(item.values)?1:1),0);
- const plan={id:"plan-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),name:name.trim()||"Plano "+suggested,date:new Date().toLocaleDateString("sv-SE"),savedAt:new Date().toISOString(),stops:snapshot,activeRoute:routeSnapshot,totalDeliveries:routeSnapshot?.stops?.reduce((n,s)=>n+(Number(s.packages)||1),0)||totalDeliveries};
+ const totalDeliveries=routeSnapshot?.stops?.length
+  ?routeSnapshot.stops.reduce((sum,stop)=>sum+Math.max(1,Number(stop.packages)||1),0)
+  :snapshot.length;
+ const plan={id:"plan-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),name:name.trim()||"Plano "+suggested,date:new Date().toLocaleDateString("sv-SE"),savedAt:new Date().toISOString(),stops:snapshot,activeRoute:routeSnapshot,totalDeliveries};
  plans.unshift(plan);localStorage.setItem(SAVED_ROUTES_KEY,JSON.stringify(plans));routeRenderSavedPlans();alert("Rota salva. Ela ficará disponível por 30 dias e será sincronizada quando houver internet.");
 }
 function routeRestoreSavedPlan(id){
  const plan=routeSavedPlans().find(item=>item.id===id);if(!plan)return;
+ if((stops.length||activeRoute?.stops?.length)&&!confirm("Restaurar este plano substituirá a lista de pacotes e a rota atual deste aparelho. Deseja continuar?"))return;
  stops=JSON.parse(JSON.stringify(plan.stops||[]));save();
  if(plan.activeRoute){activeRoute=JSON.parse(JSON.stringify(plan.activeRoute));localStorage.setItem(ACTIVE_ROUTE_KEY,JSON.stringify(activeRoute));routeSelectedId=activeRoute.stops?.find(s=>s.status==="pending")?.id||null;}
  else{activeRoute=null;localStorage.removeItem(ACTIVE_ROUTE_KEY);}
