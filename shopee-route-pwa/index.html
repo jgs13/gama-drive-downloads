@@ -23,6 +23,10 @@
       <h1>Monte sua rota.</h1>
       <p>Importe a planilha Shopee, agrupe os endereços repetidos e veja quantos pacotes e paradas reais existem.</p>
     </section>
+    <section class="panel" id="syncPanel">
+      <div class="section-head"><div><h2>Sincronização Gama Drive</h2><p>Esta rota usa a mesma conta e licença do Gama Drive. Abra este módulo pelo menu <strong>Mais → Shopee Route</strong> do Gama Drive para conectar o celular.</p></div><span class="counter" id="syncStatus">Aguardando conta</span></div>
+      <p class="hint" id="syncMessage" aria-live="polite">A autenticação é feita pelo Gama Drive. Depois da primeira conexão, as rotas, os pacotes e o progresso serão sincronizados automaticamente entre os aparelhos conectados à mesma conta.</p>
+    </section>
     <section class="panel">
       <div class="section-head"><div><h2>Importar planilha Shopee</h2><p>Selecione uma ou mais planilhas e reúna os pacotes em uma única rota.</p></div></div>
       <label for="shopeeFile">Arquivos originais da Shopee (.xlsx) — selecione um ou vários</label>
@@ -174,5 +178,6 @@
   </script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <script src="./app.js"></script>
+  <script src="./sync.js"></script>
 </body>
 </html>
