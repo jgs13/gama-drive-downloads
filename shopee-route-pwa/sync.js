@@ -5,7 +5,7 @@
  const FIREBASE_API_KEY="AIzaSyCIcfhVNB8_feV77PGZO1LkEGiVHCLeWL0";
  const AUTH_KEY="shopeeRouteAuth";
  const LICENSE_KEY="shopeeRouteLicense";
- const KEYS={stops:"shopeeRouteStops",active:"shopeeRouteActivePlan",history:"shopeeRouteHistory"};
+ const KEYS={stops:"shopeeRouteStops",active:"shopeeRouteActivePlan",history:"shopeeRouteHistory",savedPlans:"shopeeRouteSavedPlans"};
  const $=id=>document.getElementById(id);
  let idToken="",licenseKey="",baseState=null,version=0,ready=false,initialized=false,booting=false,guard=false,busy=false,timer=null,pollTimer=null;
  const status=(label,message,bad=false)=>{
@@ -16,7 +16,7 @@
  const copy=value=>JSON.parse(JSON.stringify(value));
  const equal=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
  const strip=value=>{if(!value||typeof value!=="object")return value;const out={...value};delete out._syncUpdatedAt;return out;};
- const empty=()=>({stops:{},activeRoute:null,history:{}});
+ const empty=()=>({stops:{},activeRoute:null,history:{},savedPlans:{}});
  const pack=()=>{
   let stops=parse(KEYS.stops,[]);
   if(!Array.isArray(stops))stops=[];
@@ -38,7 +38,8 @@
    const id=String(item.id||item.finishedAt||item.createdAt||index);
    historyMap[id]=copy(item);
   });
-  return {stops:stopMap,activeRoute,history:historyMap};
+  const savedPlans=parse(KEYS.savedPlans,[]),savedPlanMap={};(Array.isArray(savedPlans)?savedPlans:[]).forEach(item=>{if(item&&item.id)savedPlanMap[String(item.id)]=copy(item)});
+  return {stops:stopMap,activeRoute,history:historyMap,savedPlans:savedPlanMap};
  };
  function randomKey(){
   const bytes=new Uint8Array(18);crypto.getRandomValues(bytes);
@@ -64,6 +65,7 @@
   const out={
    stops:mergeMap(base?.stops,local.stops,remote?.stops),
    history:mergeMap(base?.history,local.history,remote?.history),
+   savedPlans:mergeMap(base?.savedPlans,local.savedPlans,remote?.savedPlans),
    activeRoute:null
   };
   const before=base?.activeRoute||null,mine=local.activeRoute||null,theirs=remote?.activeRoute||null;
@@ -84,7 +86,8 @@
   return {
    stops:values(state?.stops),
    activeRoute:state?.activeRoute?.meta?{...state.activeRoute.meta,stops:values(state.activeRoute.stops)}:null,
-   history:values(state?.history)
+   history:values(state?.history),
+   savedPlans:values(state?.savedPlans)
   };
  }
  function apply(state){
@@ -94,6 +97,7 @@
    if(local.activeRoute)localStorage.setItem(KEYS.active,JSON.stringify(local.activeRoute));
    else localStorage.removeItem(KEYS.active);
    localStorage.setItem(KEYS.history,JSON.stringify(local.history));
+   localStorage.setItem(KEYS.savedPlans,JSON.stringify(local.savedPlans));
   }finally{guard=false;}
   window.dispatchEvent(new CustomEvent("shopee-route-sync-apply",{detail:local}));
  }
