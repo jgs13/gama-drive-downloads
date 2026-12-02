@@ -819,12 +819,24 @@ function routeDrawProgress(){
  else{const coords=[activeRoute.start,...activeRoute.stops.filter(s=>s.status==="pending").map(s=>({lat:s.lat,lng:s.lng}))].map(p=>[p.lng,p.lat]);if(coords.length>1)routeLine.addData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:coords}});}
 }
 function routeMarkerAddressLabel(stop){
- const parts=addressParts(stop.address||"");
+ const raw=String(stop.address||"").trim();
  const observation=String(stop.observation||"").trim();
- const pieces=[];
- if(parts.number)pieces.push("Nº "+parts.number);
- if(observation)pieces.push(observation);
- return pieces.join(" • ")||String(stop.address||"").trim();
+ const fields=[...raw.split(","),...observation.split(",")].map(v=>v.trim()).filter(Boolean);
+ const street=fields[0]||raw;
+ const all=[raw,observation].filter(Boolean).join(" ");
+ const quadra=all.match(/\b(?:quadra|qd\.?|q\.?)[\s:-]*([\p{L}\d-]+)/iu);
+ const lote=all.match(/\b(?:lote|lt\.?)[\s:-]*([\p{L}\d-]+)/iu);
+ let number="";
+ for(const field of fields.slice(1)){
+  const match=field.match(/^(?:n[º°.]?\s*)?(\d+[\p{L}]?|s\s*n|sn)$/iu);
+  if(match){number=match[1].replace(/\s+/g,"").toUpperCase();break;}
+ }
+ if(!number){const match=all.match(/\b(?:n[º°.]?\s*)(\d+[\p{L}]?)\b/iu);if(match)number=match[1];}
+ const pieces=[street];
+ if(quadra)pieces.push("Quadra "+quadra[1]);
+ if(lote)pieces.push("Lote "+lote[1]);
+ if(number&&!/^(?:SN|0+)$/i.test(number))pieces.push("Nº "+number);
+ return pieces.join(" • ");
 }
 function routeDraw(){
  if(!routeMap||!activeRoute)return;
