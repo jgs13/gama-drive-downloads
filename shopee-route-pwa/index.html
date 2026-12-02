@@ -109,7 +109,28 @@
     </details>
   </main>
 
-    <section class="route-screen hidden" id="routeScreen" aria-label="Roteirizador">
+    
+  <section class="group-edit-modal hidden" id="groupEditModal" role="dialog" aria-modal="true" aria-labelledby="groupEditTitle">
+    <div class="group-edit-sheet">
+      <div class="group-edit-grabber"></div>
+      <header class="group-edit-header"><div><p class="eyebrow">DETALHES DA PARADA</p><h2 id="groupEditTitle">Editar parada</h2><p>Atualize o endereço e as informações dos pacotes.</p></div><button type="button" class="subtle" id="groupEditClose" aria-label="Fechar">×</button></header>
+      <div class="group-edit-meta"><div><span>PARADA(S) SHOPEE</span><strong id="groupEditStopNumber">—</strong></div><div><span>PACOTES NESTA PARADA</span><strong id="groupEditPackages">0</strong></div></div>
+      <form id="groupEditForm" class="group-edit-form">
+        <label for="groupEditAddressSearch">Buscar endereço</label>
+        <input id="groupEditAddressSearch" type="search" autocomplete="off" placeholder="Digite rua, número, bairro ou CEP">
+        <div id="groupEditAddressResults" class="group-edit-suggestions"></div>
+        <p class="hint" id="groupEditStatus" aria-live="polite">Pesquise e escolha uma sugestão ou mantenha o endereço atual.</p>
+        <label for="groupEditAddress">Endereço da parada</label>
+        <input id="groupEditAddress" required autocomplete="street-address">
+        <label for="groupEditNeighborhood">Bairro</label>
+        <input id="groupEditNeighborhood" autocomplete="address-level3">
+        <label for="groupEditObservation">Notas / instruções de entrega</label>
+        <textarea id="groupEditObservation" rows="3" placeholder="Complemento, referência ou instruções"></textarea>
+        <div class="group-edit-actions"><button type="button" class="secondary" id="groupEditCancel">Cancelar</button><button type="submit" class="primary">Salvar alterações</button></div>
+      </form>
+    </div>
+  </section>
+  <section class="route-screen hidden" id="routeScreen" aria-label="Roteirizador">
       <div class="route-topline">
         <button class="subtle" id="closeRouteScreen" type="button">← Voltar às entregas</button>
         <span class="route-live-status" id="routeConnection">Preparando rota</span>
