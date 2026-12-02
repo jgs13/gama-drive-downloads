@@ -1207,6 +1207,7 @@ function routeEditStop(stop){
   const address=search.value.trim();if(!address){alert("Informe o endereço da parada.");search.focus();return;}
   save.disabled=true;save.textContent="Salvando...";
   const oldAddress=stop.address,oldNeighborhood=stop.neighborhood;
+  if(!navigator.onLine&&!chosen&&(address!==oldAddress||neighborhood.value.trim()!==oldNeighborhood)){save.disabled=false;save.textContent="Salvar alterações";alert("Conecte-se à internet para alterar o endereço e atualizar sua posição no mapa. As observações podem ser editadas offline.");return;}
   stop.address=address;stop.neighborhood=neighborhood.value.trim();stop.observation=note.value.trim();
   if(chosen&&Number.isFinite(chosen.lat)&&Number.isFinite(chosen.lng)){stop.lat=chosen.lat;stop.lng=chosen.lng;}
   else if(navigator.onLine&&(address!==oldAddress||stop.neighborhood!==oldNeighborhood)){
