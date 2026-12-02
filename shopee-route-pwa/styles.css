@@ -244,3 +244,7 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 /* Paradas não entregues: mesmo círculo cinza das entregues, com X vermelho discreto. */
 .route-number-marker.failed{background:#8b949e;border-color:#fff;color:#fff}
 .route-number-marker.failed .route-failed-x{display:block;color:#b4232f;font-size:25px;font-weight:950;line-height:1;text-shadow:0 1px 1px #0005}
+
+
+/* Contorno verde para identificar a parada selecionada no mapa. */
+.route-number-marker.selected{border-color:#22c55e!important;}
