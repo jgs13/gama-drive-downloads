@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 let stops = JSON.parse(localStorage.getItem("shopeeRouteStops") || "[]");
 let pendingCandidate = null;
 let selectedAddressCandidate = null;
+let editingRouteStopOnMap = null;
 let editingItems = null;
 const GEOAPIFY_KEY_STORAGE="shopeeRouteGeoapifyKey";
 let autocompleteRequestId=0;
@@ -337,6 +338,19 @@ $("confirmMapAddress")?.addEventListener("click",async()=>{
  const button=$("confirmMapAddress");button.disabled=true;button.textContent="Consultando endereço...";
  const point={lat:mapSelectedPoint.lat,lng:mapSelectedPoint.lng};
  try{
+  if(editingRouteStopOnMap){
+   const stop=editingRouteStopOnMap;
+   let result;
+   try{result=geoapifyMapSource?await geoapifyReverse(point):await reverseGeocodeMapPoint(point);}catch(error){throw new Error("Não foi possível identificar o endereço neste ponto: "+(error.message||error));}
+   stop.lat=point.lat;stop.lng=point.lng;
+   if(result.address)stop.address=result.address;
+   if(result.neighborhood)stop.neighborhood=result.neighborhood;
+   activeRoute.geometry=[];activeRoute.currentLeg=null;activeRoute.currentLegFor=null;activeRoute.currentLegGeometry=null;activeRoute.instructions=[];
+   editingRouteStopOnMap=null;hideAddressMap(true);routeSave();routeRender();routeDraw();
+   alert("Ponto da parada atualizado. Vou reotimizar a sequência da rota.");
+   await routeReoptimize();
+   return;
+  }
   let result;
   try{result=geoapifyMapSource?await geoapifyReverse(point):await reverseGeocodeMapPoint(point);}catch(error){throw new Error("Não foi possível confirmar o endereço: "+(error.message||error));}
   if(result.address)$("address").value=result.address;
@@ -722,9 +736,10 @@ function routeRender(){
   const actions=document.createElement("div");actions.className="route-row-actions";
   const select=document.createElement("button");select.type="button";select.className="edit";select.textContent="Ir até";select.onclick=()=>routeSelectStop(stop);
   const edit=document.createElement("button");edit.type="button";edit.className="edit";edit.textContent="Editar";edit.onclick=()=>routeEditStop(stop);
+  const adjust=document.createElement("button");adjust.type="button";adjust.className="edit";adjust.textContent="Ajustar no mapa";adjust.onclick=()=>routeAdjustStopOnMap(stop);
   const up=document.createElement("button");up.type="button";up.className="edit";up.textContent="↑";up.disabled=index===0;up.onclick=()=>routeMoveStop(index,-1);
   const down=document.createElement("button");down.type="button";down.className="edit";down.textContent="↓";down.disabled=index===activeRoute.stops.length-1;down.onclick=()=>routeMoveStop(index,1);
-  if(stop.status==="delivered"){const undo=document.createElement("button");undo.type="button";undo.className="edit";undo.textContent="Desfazer entrega";undo.onclick=()=>routeUndoDelivered(stop);actions.append(undo);}actions.append(select,edit,up,down);card.append(badge,info,actions);list.append(card);
+  if(stop.status==="delivered"){const undo=document.createElement("button");undo.type="button";undo.className="edit";undo.textContent="Desfazer entrega";undo.onclick=()=>routeUndoDelivered(stop);actions.append(undo);}actions.append(select,edit,adjust,up,down);card.append(badge,info,actions);list.append(card);
  });
  $("routeConnection").textContent=navigator.onLine?"Online":"Offline — dados salvos";
 }
@@ -992,6 +1007,14 @@ function routeEditStop(stop){
  stop.address=address.trim()||stop.address;stop.neighborhood=neighborhood.trim();stop.observation=observation.trim();
  if(navigator.onLine)routeGeocode(stop.address,stop.neighborhood).then(c=>{stop.lat=c.lat;stop.lng=c.lng;activeRoute.geometry=[];routeSave();routeDraw();}).catch(()=>{});
  routeSave();routeRender();
+}
+function routeAdjustStopOnMap(stop){
+ if(!navigator.onLine){alert("Conecte-se à internet para localizar o endereço no mapa.");return;}
+ editingRouteStopOnMap=stop;
+ selectedAddressCandidate={_mapSelected:true,display_name:stop.address,_lat:stop.lat,_lng:stop.lng,_neighborhood:stop.neighborhood||"",_city:"Anápolis"};
+ const source=geoapifyKey()?"geoapify":googleMapsKey()?"google":null;
+ if(!source){editingRouteStopOnMap=null;alert("Configure a chave Geoapify ou Google Maps para ajustar a parada no mapa.");return;}
+ openAddressMap(source);
 }
 async function routeReoptimize(){
  if(!activeRoute)return;
