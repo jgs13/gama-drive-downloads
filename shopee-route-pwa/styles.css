@@ -202,3 +202,21 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 .leaflet-tooltip.route-address-tooltip:before,.route-address-tooltip:before{display:none!important}
 .route-address-label{display:inline!important;white-space:nowrap!important}
 .route-address-toggle{background:#fff;border:1px solid #aab5c2;border-radius:9px;padding:8px 10px;color:#17212b;font-size:12px;font-weight:800;box-shadow:0 1px 5px #0003;cursor:pointer}
+
+/* Override final do Leaflet: rótulo de endereço sem cartão e em linha única. */
+#routeMapCanvas .leaflet-tooltip.route-address-tooltip,
+#routeMapCanvas .leaflet-tooltip.route-address-tooltip.leaflet-tooltip-top,
+#routeMapCanvas .leaflet-tooltip.route-address-tooltip.leaflet-zoom-animated {
+ display:block!important;visibility:visible!important;opacity:1!important;
+ background:transparent!important;background-color:transparent!important;
+ border:0!important;border-radius:0!important;box-shadow:none!important;
+ padding:0!important;margin:0!important;
+ width:max-content!important;min-width:max-content!important;max-width:none!important;
+ white-space:nowrap!important;overflow:visible!important;
+ color:#17212b!important;font-size:11px!important;font-weight:800!important;
+ line-height:1.2!important;pointer-events:none!important;
+ text-shadow:-1px -1px 2px #fff,1px -1px 2px #fff,-1px 1px 2px #fff,1px 1px 2px #fff,0 0 4px #fff!important;
+}
+#routeMapCanvas .leaflet-tooltip.route-address-tooltip:before,
+#routeMapCanvas .leaflet-tooltip.route-address-tooltip:after{display:none!important;content:none!important}
+#routeMapCanvas .route-address-label{display:inline!important;white-space:nowrap!important;overflow:visible!important;max-width:none!important}
