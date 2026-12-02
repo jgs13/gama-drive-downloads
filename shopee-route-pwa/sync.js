@@ -67,7 +67,9 @@
   };
   const before=base?.activeRoute||null,mine=local.activeRoute||null,theirs=remote?.activeRoute||null;
   if(!mine)out.activeRoute=(before&&theirs&&equal(before,theirs))?null:theirs;
-  else if(!theirs||!before||before.meta?.createdAt!==mine.meta?.createdAt)out.activeRoute=mine;
+  else if(!theirs)out.activeRoute=mine;
+  else if(!before)out.activeRoute=theirs;
+  else if(before.meta?.createdAt!==mine.meta?.createdAt)out.activeRoute=mine;
   else{
    const meta={...(theirs.meta||{})};
    for(const [key,value] of Object.entries(mine.meta||{})){
@@ -166,7 +168,7 @@
   if(!ready||busy||!navigator.onLine)return;
   busy=true;
   try{
-   let mine=pack();
+   let mine=merge(baseState||empty(),pack(),baseState||empty());
    for(let attempt=0;attempt<4;attempt++){
     const result=await pushState(mine,version);
     if(result.conflict){
