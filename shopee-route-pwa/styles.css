@@ -196,3 +196,9 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 
 
 .route-address-tooltip{display:block!important;visibility:visible!important;opacity:1!important;z-index:1000!important;background:transparent!important;color:#17212b!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;margin:0!important;font-size:11px!important;font-weight:800!important;line-height:1.2!important;white-space:nowrap!important;min-width:0!important;max-width:none!important;width:max-content!important;pointer-events:none!important;text-shadow:0 1px 2px #fff,1px 0 2px #fff,-1px 0 2px #fff,0 -1px 2px #fff!important}.route-address-tooltip:before{display:none!important}.route-address-label{display:inline!important;white-space:nowrap!important}
+
+/* Texto puro das etiquetas: sem caixa, sem quebra e sem cobrir o mapa. */
+.leaflet-tooltip.route-address-tooltip,.route-address-tooltip{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;margin:0!important;max-width:none!important;width:max-content!important;white-space:nowrap!important;color:#17212b!important;font-size:11px!important;font-weight:800!important;line-height:1.2!important;text-shadow:-1px -1px 2px #fff,1px -1px 2px #fff,-1px 1px 2px #fff,1px 1px 2px #fff,0 0 4px #fff!important;pointer-events:none!important}
+.leaflet-tooltip.route-address-tooltip:before,.route-address-tooltip:before{display:none!important}
+.route-address-label{display:inline!important;white-space:nowrap!important}
+.route-address-toggle{background:#fff;border:1px solid #aab5c2;border-radius:9px;padding:8px 10px;color:#17212b;font-size:12px;font-weight:800;box-shadow:0 1px 5px #0003;cursor:pointer}
