@@ -26,7 +26,8 @@
    return stop;
   });
   if(changed&&!guard)localStorage.setItem(KEYS.stops,JSON.stringify(stops));
-  const active=parse(KEYS.active,null);
+  const savedActive=parse(KEYS.active,null);
+  const active=savedActive?.finishedAt?null:savedActive;
   const history=parse(KEYS.history,[]);
   const stopMap={};stops.forEach(stop=>stopMap[stop._syncId]=copy(stop));
   const activeRoute=active?{
