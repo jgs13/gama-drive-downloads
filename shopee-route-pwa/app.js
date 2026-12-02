@@ -823,12 +823,20 @@ function routeMarkerAddressLabel(stop){
   const observation=String(stop.observation||"").trim();
   const source=[raw,observation].filter(Boolean).join(" ");
   if(!source)return "";
-  const street=(raw.split(",")[0]||"").trim().replace(/\\s+(?:n[º°o]?\\.?\\s*)?\\d+[a-z]?\\s*$/i,"").trim();
+  // O endereço da Shopee costuma vir como: Rua, número Qd X lote Y / complemento.
+  const street=(raw.split(",")[0]||"").trim()
+    .replace(/\s+(?:n[º°o]?\.?\s*)?\d+[a-z]?\s*$/i,"").trim();
   const afterStreet=raw.includes(",")?raw.slice(raw.indexOf(",")+1):raw;
-  const numberMatch=afterStreet.match(/^\\s*(?:n[º°o]?\\.?\\s*)?(\\d+[a-z]?)\\b/i)||source.match(/\\bn[º°o]?\\.?\\s*(\\d+[a-z]?)\\b/i);
-  const quadraMatch=source.match(/\\b(?:quadra|qd|q)\\s*[:.-]?\\s*([\\p{L}\\d-]+)/iu);
-  const loteMatch=source.match(/\\b(?:lote|lt)\\s*[:.-]?\\s*([\\p{L}\\d-]+)/iu);
-  return [street,quadraMatch?"Qd "+quadraMatch[1]:"",loteMatch?"Lote "+loteMatch[1]:"",numberMatch?"Nº "+numberMatch[1]:""].filter(Boolean).join(" • ");
+  const numberMatch=afterStreet.match(/^\s*(?:n[º°o]?\.?\s*)?(\d+[a-z]?)\b/i)
+    ||source.match(/\b(?:n[º°o]|numero|número)\s*[:.-]?\s*(\d+[a-z]?)\b/i);
+  const quadraMatch=source.match(/\b(?:quadra|qd|q)\s*[:.-]?\s*([\p{L}\d-]+)/iu);
+  const loteMatch=source.match(/\b(?:lote|lt)\s*[:.-]?\s*([\p{L}\d-]+)/iu);
+  return [
+    street,
+    quadraMatch?"Qd "+quadraMatch[1]:"",
+    loteMatch?"Lote "+loteMatch[1]:"",
+    numberMatch?"Nº "+numberMatch[1]:""
+  ].filter(Boolean).join(" • ");
 }
 function routeDraw(){
  if(!routeMap||!activeRoute)return;
