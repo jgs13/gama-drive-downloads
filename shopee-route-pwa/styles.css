@@ -239,3 +239,8 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 #routeMapCanvas.route-map-dark .leaflet-tooltip.route-address-tooltip.route-address-bold{
  color:#fff!important;font-weight:900!important;text-shadow:none!important;
 }
+
+
+/* Paradas não entregues: mesmo círculo cinza das entregues, com X vermelho discreto. */
+.route-number-marker.failed{background:#8b949e;border-color:#fff;color:#fff}
+.route-number-marker.failed .route-failed-x{display:block;color:#b4232f;font-size:25px;font-weight:950;line-height:1;text-shadow:0 1px 1px #0005}
