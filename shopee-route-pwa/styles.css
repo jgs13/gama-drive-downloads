@@ -136,3 +136,6 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 .navigation-fullscreen .route-guidance{box-shadow:0 6px 26px #10243a25}
 .navigation-fullscreen .route-current{box-shadow:0 6px 26px #10243a25}
 @media(max-width:480px){.route-screen:not(.navigation-fullscreen){padding:10px}.route-screen:not(.navigation-fullscreen) #routeMapCanvas{height:48dvh;min-height:290px}.route-reopen-map{right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));min-height:50px}}
+
+/* Paradas entregues ficam cinza no mapa. */
+.route-number-marker.delivered{background:#8b949e;border-color:#fff;color:#fff}
