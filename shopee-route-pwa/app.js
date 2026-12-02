@@ -1167,12 +1167,55 @@ function routeMoveStop(index,delta){
  routeSelectedId=item.id;activeRoute.geometry=[];routeSave();routeRender();routeDraw();
 }
 function routeEditStop(stop){
- const address=prompt("Endereço da parada:",stop.address);if(address===null)return;
- const neighborhood=prompt("Bairro:",stop.neighborhood);if(neighborhood===null)return;
- const observation=prompt("Complemento / observação:",stop.observation);if(observation===null)return;
- stop.address=address.trim()||stop.address;stop.neighborhood=neighborhood.trim();stop.observation=observation.trim();
- if(navigator.onLine)routeGeocode(stop.address,stop.neighborhood).then(c=>{stop.lat=c.lat;stop.lng=c.lng;activeRoute.geometry=[];routeSave();routeDraw();}).catch(()=>{});
- routeSave();routeRender();
+ const overlay=document.createElement("div");overlay.className="route-edit-overlay";overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","Editar parada");
+ const sheet=document.createElement("div");sheet.className="route-edit-sheet";
+ const head=document.createElement("div");head.className="route-edit-head";
+ const heading=document.createElement("div");const eyebrow=document.createElement("small");eyebrow.textContent="EDITAR ENTREGA";const title=document.createElement("h2");title.textContent="Parada "+(stop.stopNumber||"");heading.append(eyebrow,title);
+ const close=document.createElement("button");close.type="button";close.className="route-edit-close";close.textContent="×";close.setAttribute("aria-label","Fechar");head.append(heading,close);
+ const packageInfo=document.createElement("div");packageInfo.className="route-edit-package";packageInfo.textContent=stop.packages+" pacote(s) nesta parada";
+ const addressLabel=document.createElement("label");addressLabel.textContent="Endereço";
+ const search=document.createElement("input");search.type="search";search.className="route-edit-input";search.placeholder="Pesquisar rua, número ou CEP";search.value=stop.address;search.autocomplete="off";
+ const results=document.createElement("div");results.className="route-edit-results";
+ const neighborhoodLabel=document.createElement("label");neighborhoodLabel.textContent="Bairro";
+ const neighborhood=document.createElement("input");neighborhood.className="route-edit-input";neighborhood.value=stop.neighborhood||"";neighborhood.placeholder="Bairro";
+ const noteLabel=document.createElement("label");noteLabel.textContent="Instruções de acesso / observações";
+ const note=document.createElement("textarea");note.className="route-edit-input";note.rows=3;note.value=stop.observation||"";note.placeholder="Ex.: casa dos fundos, portão lateral, bloco...";
+ const mapButton=document.createElement("button");mapButton.type="button";mapButton.className="route-edit-map";mapButton.textContent="⌖ Ajustar localização no mapa";
+ const footer=document.createElement("div");footer.className="route-edit-footer";
+ const cancel=document.createElement("button");cancel.type="button";cancel.className="route-edit-cancel";cancel.textContent="Cancelar";
+ const save=document.createElement("button");save.type="button";save.className="route-edit-save";save.textContent="Salvar alterações";
+ footer.append(cancel,save);sheet.append(head,packageInfo,addressLabel,search,results,neighborhoodLabel,neighborhood,noteLabel,note,mapButton,footer);overlay.append(sheet);document.body.append(overlay);
+ let chosen=null,timer=null,requestId=0,controller=null;
+ const dismiss=()=>{if(timer)clearTimeout(timer);if(controller)controller.abort();overlay.remove();};
+ close.onclick=cancel.onclick=dismiss;
+ overlay.addEventListener("click",e=>{if(e.target===overlay)dismiss();});
+ search.addEventListener("input",()=>{
+  chosen=null;const q=search.value.trim(),id=++requestId;if(timer)clearTimeout(timer);if(controller)controller.abort();results.replaceChildren();
+  if(q.length<3||!geoapifyAvailable())return;
+  timer=setTimeout(async()=>{
+   controller=new AbortController();
+   const loading=document.createElement("p");loading.textContent="Buscando endereços...";results.append(loading);
+   try{
+    const items=await fetchGeoapifySuggestions(q,geoapifyKey(),controller.signal);if(id!==requestId)return;results.replaceChildren();
+    if(!items.length){const empty=document.createElement("p");empty.textContent="Nenhum endereço encontrado.";results.append(empty);return;}
+    items.forEach(item=>{const option=document.createElement("button");option.type="button";option.className="route-edit-option";option.textContent=item.formatted||item.address_line1||"Endereço sugerido";option.onclick=()=>{const data=geoapifyAddressData(item);chosen={lat:Number(item.lat),lng:Number(item.lon)};search.value=item.formatted||option.textContent;neighborhood.value=data.neighborhood||"";results.replaceChildren();};results.append(option);});
+   }catch(error){if(error.name!=="AbortError"&&id===requestId){results.replaceChildren();const msg=document.createElement("p");msg.textContent="Não foi possível pesquisar agora.";results.append(msg);}}
+  },250);
+ });
+ mapButton.onclick=()=>{dismiss();routeBeginStopMapAdjustment(stop);};
+ save.onclick=async()=>{
+  const address=search.value.trim();if(!address){alert("Informe o endereço da parada.");search.focus();return;}
+  save.disabled=true;save.textContent="Salvando...";
+  const oldAddress=stop.address,oldNeighborhood=stop.neighborhood;
+  stop.address=address;stop.neighborhood=neighborhood.value.trim();stop.observation=note.value.trim();
+  if(chosen&&Number.isFinite(chosen.lat)&&Number.isFinite(chosen.lng)){stop.lat=chosen.lat;stop.lng=chosen.lng;}
+  else if(navigator.onLine&&(address!==oldAddress||stop.neighborhood!==oldNeighborhood)){
+   try{const point=await routeGeocode(address,stop.neighborhood);stop.lat=point.lat;stop.lng=point.lng;}
+   catch(error){routeSave();routeRender();routeDraw();dismiss();alert("Os dados foram salvos, mas não consegui atualizar a posição no mapa. Use “Ajustar localização no mapa” para corrigir o ponto.");return;}
+  }
+  activeRoute.geometry=[];activeRoute.currentLeg=null;activeRoute.currentLegFor=null;activeRoute.currentLegGeometry=null;activeRoute.instructions=[];routeSave();routeRender();routeDraw();dismiss();
+ };
+ search.focus();
 }
 function routeAdjustStopOnMap(stop){
  if(!navigator.onLine){alert("Conecte-se à internet para localizar o endereço no mapa.");return;}
