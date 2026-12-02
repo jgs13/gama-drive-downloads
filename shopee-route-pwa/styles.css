@@ -194,3 +194,5 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 
 /* Identificação fixa do imóvel ao lado do marcador numerado. */
 .route-address-tooltip{background:#fff;border:1px solid #b8c4d0;border-radius:6px;box-shadow:0 1px 5px #15253635;color:#243342;padding:3px 6px;font-size:10px;font-weight:750;line-height:1.25;white-space:normal;max-width:150px}.route-address-tooltip:before{border-right-color:#b8c4d0}.route-address-label{display:block}
+
+.route-address-tooltip{display:block!important;visibility:visible!important;opacity:1!important;z-index:1000!important;background:#fff!important;color:#17212b!important;border:1px solid #9eacba!important;border-radius:6px!important;box-shadow:0 2px 7px rgba(0,0,0,.28)!important;padding:4px 7px!important;font-size:11px!important;font-weight:800!important;line-height:1.3!important;white-space:normal!important;min-width:100px!important;max-width:190px!important;pointer-events:none!important}.route-address-tooltip:before{display:none!important}
