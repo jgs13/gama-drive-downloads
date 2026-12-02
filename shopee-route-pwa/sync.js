@@ -137,6 +137,13 @@
    throw error;
   }
  }
+ // Ponte autenticada para usar a Geoapify sem publicar a chave no aplicativo.
+ window.shopeeRouteGeoapifyRequest = data => api("geoapifyProxy", data || {});
+ window.shopeeRouteGeoapifyTileUrl = async () => {
+  const result = await api("geoapifyProxyToken", {});
+  if (!result.token) throw new Error("O servidor não liberou o acesso ao mapa Geoapify.");
+  return API + "?geoapifyTile=1&token=" + encodeURIComponent(result.token) + "&z={z}&x={x}&y={y}";
+ };
  async function redeemHandoff(){
   const params=new URLSearchParams(location.hash.replace(/^#/,""));
   const code=params.get("gama");
@@ -246,6 +253,7 @@
   booting=true;
   try{
    await authenticate();
+   window.dispatchEvent(new Event("shopee-route-auth-ready"));
    const local=pack(),remote=await getRemote();
    baseState=copy(remote.state||empty());version=remote.version;
    const merged=merge(empty(),local,remote.state||empty());
