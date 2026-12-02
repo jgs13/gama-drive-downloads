@@ -78,7 +78,7 @@
   const u=new URL(location.href);u.hash="sr-share="+k+"&sr-config="+enc(c);$("shareLinkOutput").value=u.toString();$("shareLinkArea").classList.remove("hidden");
   status("Compartilhado","Envie o link ao segundo celular. As alterações serão sincronizadas automaticamente.");
  }
- async function join(k,c){await init(c||parse(CONFIG,null));const s=await db.ref("sharedRoutes/"+k).once("value");if(!s.exists())throw Error("Rota não encontrada. Confira se o link está completo.");last=copy(s.val().state||pack({stops:[],activeRoute:null,history:[]}));listen(k);status("Entrando...","Carregando os dados da rota compartilhada.");}
+ async function join(k,c){await init(c||parse(CONFIG,null));const s=await db.ref("sharedRoutes/"+k).once("value");if(!s.exists())throw Error("Rota não encontrada. Confira se o link está completo.");last=copy(s.val().state||pack({stops:[],activeRoute:null,history:[]}));apply(last);listen(k);status("Entrando...","Rota compartilhada carregada neste aparelho.");}
  function link(){const p=new URLSearchParams(location.hash.replace(/^#/,""));return {key:p.get("sr-share"),config:p.get("sr-config")?dec(p.get("sr-config")):null};}
  function bind(){
   const c=parse(CONFIG,null);if(c&&$("firebaseConfigInput"))$("firebaseConfigInput").value=JSON.stringify(c,null,2);
@@ -95,7 +95,7 @@
  async function boot(){
   bind();hook();const l=link();
   if(l.key){try{if(l.config)localStorage.setItem(CONFIG,JSON.stringify(l.config));await join(l.key,l.config);}catch(e){status("Não foi possível entrar",e.message||String(e),true);}}
-  else{const k=localStorage.getItem(SHARE),c=parse(CONFIG,null);if(k&&c){try{await init(c);const s=await db.ref("sharedRoutes/"+k).once("value");if(!s.exists())throw Error("O compartilhamento salvo não existe mais.");last=copy(s.val().state||pack({stops:[],activeRoute:null,history:[]}));listen(k);}catch(e){status("Sincronização indisponível",e.message||String(e),true);}}else status("Não configurado","Configure o Firebase e gere um link para usar a mesma rota em dois celulares.");}
+  else{const k=localStorage.getItem(SHARE),c=parse(CONFIG,null);if(k&&c){try{await init(c);const s=await db.ref("sharedRoutes/"+k).once("value");if(!s.exists())throw Error("O compartilhamento salvo não existe mais.");last=copy(s.val().state||pack({stops:[],activeRoute:null,history:[]}));apply(last);listen(k);}catch(e){status("Sincronização indisponível",e.message||String(e),true);}}else status("Não configurado","Configure o Firebase e gere um link para usar a mesma rota em dois celulares.");}
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
 })();
