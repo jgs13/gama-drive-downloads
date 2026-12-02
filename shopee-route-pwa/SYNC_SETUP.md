@@ -1,17 +1,28 @@
-# Configuração da sincronização do Shopee Route
+# Shopee Route conectado ao Gama Drive
 
-1. Crie um projeto Firebase dedicado ao Shopee Route (não reutilize o projeto de licenças do Gama Drive).
-2. Em **Authentication → Sign-in method**, habilite **Anonymous**.
-3. Crie um **Realtime Database** e copie a URL do banco.
-4. Em **Configurações do projeto → Seus apps**, registre um aplicativo Web e copie a configuração SDK.
-5. No Realtime Database → **Rules**, publique o conteúdo de `database.rules.json` desta pasta.
+O Shopee Route usa a mesma conta Firebase e a mesma licença do Gama Drive. Não existe cadastro separado, senha adicional, link compartilhado permanente ou Firebase novo.
 
-## Conectar os aparelhos
-1. No primeiro celular, abra **Trabalhar em dois celulares** e expanda **Configurar conexão Firebase**.
-2. Cole o JSON de configuração Web e toque em **Salvar configuração**.
-3. Toque em **Gerar link para compartilhar esta rota** e envie o link ao segundo celular.
-4. Abra o link no segundo celular. Ele carrega a rota e recebe as alterações em tempo real.
+## Como conectar cada celular
 
-O link contém a configuração Web (pública) e uma chave aleatória de 256 bits no fragmento da URL. O fragmento não é enviado ao servidor do site. **Qualquer pessoa com o link poderá ler e alterar a rota**; não o publique. Para revogar o acesso, exclua `sharedRoutes/{chave}` no Realtime Database.
+1. Entre no Gama Drive usando a conta que possui a licença ativa.
+2. Abra **Mais → Shopee Route**.
+3. O Gama Drive gera um código temporário de uso único e abre o Shopee Route já autenticado.
+4. Repita o processo no outro celular, entrando no Gama Drive com a mesma conta.
+5. Depois da conexão, os pacotes, a rota ativa e o histórico são sincronizados automaticamente.
 
-O progresso e as alterações são mantidos localmente offline e enviados quando a conexão voltar. Alterações em registros diferentes são mescladas por identificador. Se duas pessoas alterarem o mesmo registro ao mesmo tempo, prevalece a última gravação. Chaves Geoapify/Google Maps permanecem locais em cada aparelho.
+O código de conexão expira em 2 minutos e só pode ser usado uma vez. A sessão do Shopee Route é vinculada ao mesmo UID da conta Gama Drive. O servidor valida a licença ativa em cada operação de sincronização.
+
+## Dados e funcionamento
+
+- Os dados locais existentes são preservados na primeira conexão e mesclados com os dados da conta.
+- A sincronização funciona em segundo plano enquanto houver internet.
+- Sem internet, as alterações continuam salvas no aparelho e são enviadas quando a conexão voltar.
+- Alterações em registros diferentes são mescladas. Se dois aparelhos alterarem o mesmo registro ao mesmo tempo, a sincronização usa a última gravação recebida para aquele registro.
+- A sincronização é independente das chaves Geoapify e Google Maps, que continuam locais em cada aparelho.
+- O Gama Drive continua mantendo seus próprios lançamentos no armazenamento local. Esta integração sincroniza os dados do Shopee Route.
+
+## Implantação e validação
+
+O backend https://gama-admin.vercel.app/api/client precisa receber as novas ações createShopeeRouteHandoff, redeemShopeeRouteHandoff e syncShopeeRoute. O deploy do backend e a atualização do Gama Drive devem estar disponíveis antes de testar o fluxo completo.
+
+A sincronização deve ser testada com dois celulares usando a mesma conta, incluindo importação, edição, conclusão de entregas, exclusão, modo offline e reconexão. Não considerar a integração pronta para produção antes desses testes.
