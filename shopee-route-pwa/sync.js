@@ -7,7 +7,7 @@
  const LICENSE_KEY="shopeeRouteLicense";
  const KEYS={stops:"shopeeRouteStops",active:"shopeeRouteActivePlan",history:"shopeeRouteHistory"};
  const $=id=>document.getElementById(id);
- let idToken="",licenseKey="",baseState=null,version=0,ready=false,guard=false,busy=false,timer=null,pollTimer=null;
+ let idToken="",licenseKey="",baseState=null,version=0,ready=false,initialized=false,booting=false,guard=false,busy=false,timer=null,pollTimer=null;
  const status=(label,message,bad=false)=>{
   if($("syncStatus"))$("syncStatus").textContent=label;
   if($("syncMessage")){$("syncMessage").textContent=message;$("syncMessage").classList.toggle("bad",bad);}
@@ -233,11 +233,12 @@
    originalRemove.call(this,key);
    if(this===localStorage&&Object.values(KEYS).includes(key))queue();
   };
-  addEventListener("online",()=>{status("Reconectando...","Internet voltou. Atualizando a rota.");pull();});
+  addEventListener("online",()=>{status("Reconectando...","Internet voltou. Atualizando a rota.");if(initialized)pull();else boot();});
   addEventListener("offline",()=>status("Offline","As alterações ficam salvas neste aparelho e serão sincronizadas quando a internet voltar."));
  }
  async function boot(){
-  hookStorage();
+  if(booting||initialized)return;
+  booting=true;
   try{
    await authenticate();
    const local=pack(),remote=await getRemote();
@@ -246,10 +247,11 @@
    if(!equal(merged,remote.state||empty()))apply(merged);
    if(!equal(merged,remote.state||empty()))await pushStateLoop(merged);
    else status("Sincronizado","Conta Gama Drive conectada. A rota será atualizada nos dois celulares.");
-   pollTimer=setInterval(pull,4500);
+   initialized=true;
+   if(!pollTimer)pollTimer=setInterval(pull,4500);
   }catch(error){
    status("Aguardando conexão",error.message||"Abra o Shopee Route pelo Gama Drive.",true);
-  }
+  }finally{booting=false;}
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);
  else boot();
