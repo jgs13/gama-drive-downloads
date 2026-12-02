@@ -809,7 +809,7 @@ function routeDraw(){
  if(routeStopsLayer)routeStopsLayer.clearLayers();
  const bounds=[];
  activeRoute.stops.forEach((s,i)=>{
-  const displayStop=s.stopNumber||String(i+1);const numberIcon=window.L.divIcon({className:"route-number-marker-wrap",html:'<span class="route-number-marker">'+displayStop+'</span>',iconSize:[34,34],iconAnchor:[17,17]});
+  const displayStop=s.stopNumber||String(i+1);const markerStateClass=s.status==="delivered"?" delivered":"";const numberIcon=window.L.divIcon({className:"route-number-marker-wrap",html:'<span class="route-number-marker'+markerStateClass+'">'+displayStop+'</span>',iconSize:[34,34],iconAnchor:[17,17]});
   const popup=document.createElement("div");popup.className="route-marker-popup";const title=document.createElement("strong");title.textContent="Parada "+displayStop+" • Ordem "+(i+1)+" — "+s.address;const meta=document.createElement("p");meta.textContent=s.packages+" pacote(s) • "+(s.status==="pending"?"Pendente":s.status==="delivered"?"Entregue":"Não entregue");const actions=document.createElement("div");actions.className="route-marker-actions";const go=document.createElement("button");go.type="button";go.textContent="Ir até";go.onclick=()=>{routeSelectStop(s);routeMap.closePopup();};const edit=document.createElement("button");edit.type="button";edit.textContent="Editar parada";edit.onclick=()=>{routeMap.closePopup();routeEditStop(s);};actions.append(go,edit);popup.append(title,meta,actions);const marker=window.L.marker([s.lat,s.lng],{icon:numberIcon}).addTo(routeStopsLayer||routeMap).bindPopup(popup);
   bounds.push([s.lat,s.lng]);
  });
