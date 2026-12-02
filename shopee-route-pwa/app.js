@@ -844,6 +844,17 @@ function routeOpenHistory(){
  items.forEach(item=>{const row=document.createElement("article");row.className="route-history-item";const date=document.createElement("strong");date.textContent=new Date(item.finishedAt||item.createdAt).toLocaleString("pt-BR");const summary=document.createElement("p");summary.textContent=(item.total||0)+" paradas • "+(item.delivered||0)+" entregues • "+(item.failed||0)+" não entregues";const addresses=document.createElement("small");addresses.textContent=(item.stops||[]).map((s,index)=>(index+1)+". "+s.address+" ("+s.status+")").join("  |  ");row.append(date,summary,addresses);card.append(row);});
  panel.append(card);panel.addEventListener("click",e=>{if(e.target===panel)panel.remove();});$("routeScreen").append(panel);
 }
+function routeInstallStopCardSheet(){
+ const card=$("routeCurrentCard"),handle=$("routeSheetHandle");if(!card||!handle||handle.dataset.bound==="true")return;
+ handle.dataset.bound="true";
+ let startY=0,lastY=0,dragging=false;
+ const setCollapsed=collapsed=>{card.classList.toggle("is-collapsed",collapsed);handle.setAttribute("aria-expanded",String(!collapsed));};
+ handle.addEventListener("pointerdown",event=>{startY=event.clientY;lastY=startY;dragging=true;handle.setPointerCapture?.(event.pointerId);});
+ handle.addEventListener("pointermove",event=>{if(dragging)lastY=event.clientY;});
+ const finish=()=>{if(!dragging)return;dragging=false;const delta=lastY-startY;if(delta>35)setCollapsed(true);else if(delta< -35)setCollapsed(false);};
+ handle.addEventListener("pointerup",finish);handle.addEventListener("pointercancel",finish);
+ handle.addEventListener("click",()=>{if(Math.abs(lastY-startY)<12)setCollapsed(!card.classList.contains("is-collapsed"));});
+}
 function routeInstallMapControls(){const screen=$("routeScreen"),top=screen?.querySelector(".route-topline");if(!top)return;if(!$("routeShowStops")){const stops=document.createElement("button");stops.id="routeShowStops";stops.type="button";stops.className="subtle";stops.textContent="☷ Paradas";stops.onclick=()=>{screen.classList.toggle("show-stop-list");stops.textContent=screen.classList.contains("show-stop-list")?"Fechar paradas":"☷ Paradas";};top.append(stops);}if(!$("routeHistoryButton")){const historyButton=document.createElement("button");historyButton.id="routeHistoryButton";historyButton.type="button";historyButton.className="subtle";historyButton.textContent="◷ Histórico";historyButton.onclick=routeOpenHistory;top.append(historyButton);}if(!$("routeFullscreenToggle")){const fullscreen=document.createElement("button");fullscreen.id="routeFullscreenToggle";fullscreen.type="button";fullscreen.className="subtle";fullscreen.textContent="⛶ Tela cheia";fullscreen.onclick=()=>{if(screen.classList.contains("navigation-fullscreen"))routeExitFullscreen();else routeEnterFullscreen();};top.append(fullscreen);}if(!$("routeRecenterMap")){const recenter=document.createElement("button");recenter.id="routeRecenterMap";recenter.type="button";recenter.className="subtle";recenter.textContent="◎ Centralizar";recenter.onclick=()=>{routeFollowMap=true;const p=routeCurrentPosition||activeRoute?.start;if(p&&routeMap)routeMap.setView([p.lat,p.lng],17,{animate:true});};top.append(recenter);}if(!$("routeReopenMap")){const reopen=document.createElement("button");reopen.id="routeReopenMap";reopen.type="button";reopen.className="route-reopen-map";reopen.textContent="⌖  ABRIR MAPA";reopen.setAttribute("aria-label","Voltar para o mapa em tela cheia");reopen.onclick=routeEnterFullscreen;screen.append(reopen);}}
 function routeOpenGoogleMaps(stop){
  const destination=Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lng))
@@ -1000,6 +1011,7 @@ $("openRoutePlanner")?.addEventListener("click",routePrepare);
 $("closeRouteScreen")?.addEventListener("click",()=>{routePauseNavigation();routeExitFullscreen();routeStopGPS();$("routeScreen").classList.add("hidden");document.querySelector("main").classList.remove("hidden");});
 $("routeStartNavigation")?.addEventListener("click",routeStartNavigation);
 routeInstallMapControls();
+routeInstallStopCardSheet();
 $("routeStopNavigation")?.addEventListener("click",routePauseNavigation);
 $("routeDelivered")?.addEventListener("click",()=>routeMark("delivered"));
 $("routeFailed")?.addEventListener("click",()=>routeMark("failed"));
