@@ -229,3 +229,13 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 #routeMapCanvas .route-address-tooltip.route-address-bold{font-weight:800!important}
 #routeMapCanvas .route-address-tooltip.route-address-dark{color:#fff!important}
 #routeMapCanvas .route-address-tooltip.route-address-bold.route-address-dark{color:#fff!important;font-weight:800!important}
+
+
+/* Correções exclusivas do mapa escuro: texto branco limpo, sem halo/contorno. */
+#routeMapCanvas.route-map-dark .leaflet-tooltip.route-address-tooltip,
+#routeMapCanvas.route-map-dark .leaflet-tooltip.route-address-tooltip.route-address-dark{
+ color:#fff!important;text-shadow:none!important;
+}
+#routeMapCanvas.route-map-dark .leaflet-tooltip.route-address-tooltip.route-address-bold{
+ color:#fff!important;font-weight:900!important;text-shadow:none!important;
+}
