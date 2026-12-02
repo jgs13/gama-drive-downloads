@@ -170,6 +170,7 @@
   busy=true;
   try{
    let mine=merge(baseState||empty(),pack(),baseState||empty());
+   if(equal(mine,baseState||empty())){status("Sincronizado","Não há alterações pendentes para enviar.");return;}
    for(let attempt=0;attempt<4;attempt++){
     const result=await pushState(mine,version);
     if(result.conflict){
@@ -233,7 +234,7 @@
    originalRemove.call(this,key);
    if(this===localStorage&&Object.values(KEYS).includes(key))queue();
   };
-  addEventListener("online",()=>{status("Reconectando...","Internet voltou. Atualizando a rota.");if(initialized)pull();else boot();});
+  addEventListener("online",async()=>{status("Reconectando...","Internet voltou. Atualizando a rota.");if(initialized){await pull();await push();}else boot();});
   addEventListener("offline",()=>status("Offline","As alterações ficam salvas neste aparelho e serão sincronizadas quando a internet voltar."));
  }
  async function boot(){
