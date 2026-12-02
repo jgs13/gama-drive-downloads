@@ -1860,7 +1860,7 @@ window.addEventListener("shopee-route-sync-apply",event=>{
  if(Array.isArray(data.stops))stops=data.stops;
  activeRoute=data.activeRoute||null;
  routeSelectedId=activeRoute?.stops?.find(s=>s.status==="pending")?.id||null;
- render();
+ render();routeRenderSavedPlans();
  if(activeRoute){routeRender();if(routeMap)routeDraw();}
 });
 
