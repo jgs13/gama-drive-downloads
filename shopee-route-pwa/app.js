@@ -112,8 +112,9 @@ $("neighborhood")?.addEventListener("input",()=>{if(selectedAddressCandidate?._m
 
 /* Google Maps Places: provedor independente, sem substituir a Geoapify. */
 const GOOGLE_KEY_STORAGE="shopeeRouteGoogleMapsKey";
+const GOOGLE_MAPS_ENABLED=false; // Reativar quando o faturamento Stripe/Google estiver pronto.
 let googlePlacesPromise=null, googleSessionToken=null, googleRequestId=0, googleTimer=null;
-function googleMapsKey(){return localStorage.getItem(GOOGLE_KEY_STORAGE)||"";}
+function googleMapsKey(){return GOOGLE_MAPS_ENABLED?(localStorage.getItem(GOOGLE_KEY_STORAGE)||""):"";}
 function setGoogleMapsStatus(message,bad=false){
  const el=$("googleMapsKeyStatus");if(!el)return;
  el.textContent=message;el.classList.toggle("bad",bad);
