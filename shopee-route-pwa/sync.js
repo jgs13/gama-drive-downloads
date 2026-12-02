@@ -1,101 +1,253 @@
-/* Shopee Route: Firebase Realtime Database shared route. */
+/* Shopee Route — sincronização autenticada pela sessão do Gama Drive. */
 (()=>{
  "use strict";
- const CONFIG="shopeeRouteFirebaseConfig",SHARE="shopeeRouteSharedKey",K={stops:"shopeeRouteStops",active:"shopeeRouteActivePlan",history:"shopeeRouteHistory"};
- const $=id=>document.getElementById(id);let db=null,ref=null,listener=null,last=null,guard=false,timer=null,uid=null,ready=false;
- const status=(a,b,bad=false)=>{if($("syncStatus"))$("syncStatus").textContent=a;if($("syncMessage")){$("syncMessage").textContent=b;$("syncMessage").classList.toggle("bad",bad);}};
- const parse=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||"")}catch(_){return d}};
- const copy=v=>JSON.parse(JSON.stringify(v)),eq=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
- const strip=v=>{if(!v||typeof v!=="object")return v;const x={...v};delete x._syncUpdatedAt;return x;};
- const key=()=>{const b=new Uint8Array(32);crypto.getRandomValues(b);return btoa(String.fromCharCode(...b)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");};
- const enc=v=>btoa(unescape(encodeURIComponent(JSON.stringify(v)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
- const dec=v=>JSON.parse(decodeURIComponent(escape(atob(v.replace(/-/g,"+").replace(/_/g,"/")))));
- function local(){
-  let stops=parse(K.stops,[]);if(!Array.isArray(stops))stops=[];let changed=false;
-  stops=stops.map(s=>{if(!s._syncId){s={...s,_syncId:key()};changed=true;}return s;});
-  if(changed&&!guard)localStorage.setItem(K.stops,JSON.stringify(stops));
-  let active=parse(K.active,null);if(active?.finishedAt)active=null;
-  const history=parse(K.history,[]);
-  return {stops,activeRoute:active,history:Array.isArray(history)?history:[]};
+ const API="https://gama-admin.vercel.app/api/client";
+ const FIREBASE_API_KEY="AIzaSyCIcfhVNB8_feV77PGZO1LkEGiVHCLeWL0";
+ const AUTH_KEY="shopeeRouteAuth";
+ const LICENSE_KEY="shopeeRouteLicense";
+ const KEYS={stops:"shopeeRouteStops",active:"shopeeRouteActivePlan",history:"shopeeRouteHistory"};
+ const $=id=>document.getElementById(id);
+ let idToken="",licenseKey="",baseState=null,version=0,ready=false,guard=false,busy=false,timer=null,pollTimer=null;
+ const status=(label,message,bad=false)=>{
+  if($("syncStatus"))$("syncStatus").textContent=label;
+  if($("syncMessage")){$("syncMessage").textContent=message;$("syncMessage").classList.toggle("bad",bad);}
+ };
+ const parse=(key,fallback)=>{try{const value=JSON.parse(localStorage.getItem(key)||"null");return value===null?fallback:value;}catch(_){return fallback;}};
+ const copy=value=>JSON.parse(JSON.stringify(value));
+ const equal=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
+ const strip=value=>{if(!value||typeof value!=="object")return value;const out={...value};delete out._syncUpdatedAt;return out;};
+ const empty=()=>({stops:{},activeRoute:null,history:{}});
+ const pack=()=>{
+  let stops=parse(KEYS.stops,[]);
+  if(!Array.isArray(stops))stops=[];
+  let changed=false;
+  stops=stops.map(stop=>{
+   if(!stop._syncId){stop={...stop,_syncId:randomKey()};changed=true;}
+   return stop;
+  });
+  if(changed&&!guard)localStorage.setItem(KEYS.stops,JSON.stringify(stops));
+  const active=parse(KEYS.active,null);
+  const history=parse(KEYS.history,[]);
+  const stopMap={};stops.forEach(stop=>stopMap[stop._syncId]=copy(stop));
+  const activeRoute=active?{
+   meta:Object.fromEntries(Object.entries(active).filter(([key])=>key!=="stops")),
+   stops:Object.fromEntries((active.stops||[]).map(stop=>[String(stop.id),copy(stop)]))
+  }:null;
+  const historyMap={};(Array.isArray(history)?history:[]).forEach((item,index)=>{
+   const id=String(item.id||item.finishedAt||item.createdAt||index);
+   historyMap[id]=copy(item);
+  });
+  return {stops:stopMap,activeRoute,history:historyMap};
+ };
+ function randomKey(){
+  const bytes=new Uint8Array(18);crypto.getRandomValues(bytes);
+  return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
  }
- function pack(x){
-  const stops={};x.stops.forEach(s=>stops[s._syncId]=copy(s));
-  const activeRoute=x.activeRoute?{meta:Object.fromEntries(Object.entries(x.activeRoute).filter(([k])=>k!=="stops")),stops:Object.fromEntries((x.activeRoute.stops||[]).map(s=>[String(s.id),copy(s)]))}:null;
-  const history={};x.history.forEach((h,i)=>history[String(h.id||h.finishedAt||h.createdAt||i)]=copy(h));
-  return {stops,activeRoute,history,updatedAt:Date.now()};
- }
+ const values=map=>Object.values(map||{}).filter(item=>item&&!item._deleted).map(item=>{
+  const out={...item};delete out._syncUpdatedAt;return out;
+ });
  function mergeMap(base,local,remote){
-  const out={...(remote||{})},ids=new Set([...Object.keys(base||{}),...Object.keys(local||{}),...Object.keys(remote||{})]);
-  for(const id of ids){const b=base?.[id],l=local?.[id],r=remote?.[id];if(eq(strip(b),strip(l)))continue;
-   if(!l){out[id]={_deleted:true,_syncUpdatedAt:Date.now()};continue;}
-   const stamp=Number(l._syncUpdatedAt)||Date.now(),remoteStamp=Number(r?._syncUpdatedAt)||0;
-   if(!r||!eq(strip(b),strip(r))||stamp>=remoteStamp)out[id]={...copy(l),_syncUpdatedAt:stamp};
-  }return out;
- }
- function mergeMeta(base,local,remote){if(!local)return remote||null;if(!base)return local;const out={...(remote||{})};for(const [k,v] of Object.entries(local))if(k!=="stops"&&!eq(base[k],v))out[k]=copy(v);return out;}
- function merge(base,local,remote){
-  const out={stops:mergeMap(base?.stops,local.stops,remote?.stops),history:mergeMap(base?.history,local.history,remote?.history),activeRoute:null,updatedAt:Date.now()};
-  const b=base?.activeRoute||null,l=local.activeRoute||null,r=remote?.activeRoute||null;
-  if(!l)out.activeRoute=(b&&r&&eq(b,r))?null:r;
-  else if(!r||!b||b.meta?.createdAt!==l.meta?.createdAt)out.activeRoute=l;
-  else out.activeRoute={meta:mergeMeta(b.meta||{},l.meta||{},r.meta||{}),stops:mergeMap(b.stops||{},l.stops||{},r.stops||{})};
+  const out={...(remote||{})};
+  const ids=new Set([...Object.keys(base||{}),...Object.keys(local||{}),...Object.keys(remote||{})]);
+  for(const id of ids){
+   const before=base?.[id],mine=local?.[id],theirs=remote?.[id];
+   if(equal(strip(before),strip(mine)))continue;
+   if(!mine){out[id]={_deleted:true,_syncUpdatedAt:Date.now()};continue;}
+   const mineStamp=Number(mine._syncUpdatedAt)||Date.now();
+   const theirStamp=Number(theirs?._syncUpdatedAt)||0;
+   if(!theirs||!equal(strip(before),strip(theirs))||mineStamp>=theirStamp)out[id]={...copy(mine),_syncUpdatedAt:mineStamp};
+  }
   return out;
  }
- function unpack(s){
-  const values=m=>Object.values(m||{}).filter(v=>v&&!v._deleted).map(v=>{const x={...v};delete x._syncUpdatedAt;return x;});
-  return {stops:values(s?.stops),activeRoute:s?.activeRoute?.meta?{...s.activeRoute.meta,stops:values(s.activeRoute.stops)}:null,history:values(s?.history)};
+ function merge(base,local,remote){
+  const out={
+   stops:mergeMap(base?.stops,local.stops,remote?.stops),
+   history:mergeMap(base?.history,local.history,remote?.history),
+   activeRoute:null
+  };
+  const before=base?.activeRoute||null,mine=local.activeRoute||null,theirs=remote?.activeRoute||null;
+  if(!mine)out.activeRoute=(before&&theirs&&equal(before,theirs))?null:theirs;
+  else if(!theirs||!before||before.meta?.createdAt!==mine.meta?.createdAt)out.activeRoute=mine;
+  else{
+   const meta={...(theirs.meta||{})};
+   for(const [key,value] of Object.entries(mine.meta||{})){
+    if(!equal(before.meta?.[key],value))meta[key]=copy(value);
+   }
+   out.activeRoute={meta,stops:mergeMap(before.stops||{},mine.stops||{},theirs.stops||{})};
+  }
+  return out;
  }
- function apply(s){
-  const x=unpack(s);guard=true;try{localStorage.setItem(K.stops,JSON.stringify(x.stops));if(x.activeRoute)localStorage.setItem(K.active,JSON.stringify(x.activeRoute));else localStorage.removeItem(K.active);localStorage.setItem(K.history,JSON.stringify(x.history));}finally{guard=false;}
-  last=copy(s);window.dispatchEvent(new CustomEvent("shopee-route-sync-apply",{detail:x}));
+ function unpack(state){
+  return {
+   stops:values(state?.stops),
+   activeRoute:state?.activeRoute?.meta?{...state.activeRoute.meta,stops:values(state.activeRoute.stops)}:null,
+   history:values(state?.history)
+  };
  }
- async function sdk(){
-  for(const src of ["https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js","https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js","https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"]){
-   if(document.querySelector('script[src="'+src+'"]'))continue;
-   await new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error("Falha ao carregar o Firebase; verifique a internet."));document.head.appendChild(s);});
+ function apply(state){
+  const local=unpack(state);guard=true;
+  try{
+   localStorage.setItem(KEYS.stops,JSON.stringify(local.stops));
+   if(local.activeRoute)localStorage.setItem(KEYS.active,JSON.stringify(local.activeRoute));
+   else localStorage.removeItem(KEYS.active);
+   localStorage.setItem(KEYS.history,JSON.stringify(local.history));
+  }finally{guard=false;}
+  window.dispatchEvent(new CustomEvent("shopee-route-sync-apply",{detail:local}));
+ }
+ async function post(action,data={},token=""){
+  const headers={"Content-Type":"application/json"};
+  if(token)headers.Authorization="Bearer "+token;
+  const response=await fetch(API,{method:"POST",headers,body:JSON.stringify({action,data})});
+  const body=await response.json().catch(()=>({}));
+  if(!response.ok||body.error)throw new Error(body.error||("Servidor respondeu "+response.status+"."));
+  return body.result||{};
+ }
+ async function exchangeCustomToken(customToken){
+  const response=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key="+FIREBASE_API_KEY,{
+   method:"POST",headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({token:customToken,returnSecureToken:true})
+  });
+  const body=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(body.error?.message||"Não foi possível validar o acesso do Gama Drive.");
+  localStorage.setItem(AUTH_KEY,JSON.stringify({refreshToken:body.refreshToken,uid:body.localId}));
+  return body.idToken;
+ }
+ async function refreshToken(){
+  const saved=parse(AUTH_KEY,null);
+  if(!saved?.refreshToken)throw new Error("Abra o Shopee Route pelo menu Mais do Gama Drive para conectar sua conta.");
+  const response=await fetch("https://securetoken.googleapis.com/v1/token?key="+FIREBASE_API_KEY,{
+   method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+   body:"grant_type=refresh_token&refresh_token="+encodeURIComponent(saved.refreshToken)
+  });
+  const body=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error("Sua sessão expirou. Abra novamente pelo Gama Drive.");
+  localStorage.setItem(AUTH_KEY,JSON.stringify({refreshToken:body.refresh_token||saved.refreshToken,uid:body.user_id||saved.uid}));
+  idToken=body.id_token;return idToken;
+ }
+ async function api(action,data={}){
+  if(!idToken)await refreshToken();
+  try{return await post(action,{...data,licenseKey},idToken);}
+  catch(error){
+   if(/401|autenticação|token|sessão/i.test(error.message)){
+    await refreshToken();return post(action,{...data,licenseKey},idToken);
+   }
+   throw error;
   }
  }
- async function init(c){
-  if(ready)return;if(!c?.apiKey||!c?.databaseURL||!c?.projectId||!c?.appId)throw Error("Configuração incompleta: confira apiKey, databaseURL, projectId e appId.");
-  status("Conectando...","Autenticando este aparelho no Firebase.");await sdk();if(!firebase.apps.length)firebase.initializeApp(c);
-  const auth=firebase.auth();await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);if(!auth.currentUser)await auth.signInAnonymously();
-  uid=auth.currentUser.uid;db=firebase.database();ready=true;
+ async function redeemHandoff(){
+  const params=new URLSearchParams(location.hash.replace(/^#/,""));
+  const code=params.get("gama");
+  if(!code)return false;
+  status("Conectando...","Validando o acesso enviado pelo Gama Drive.");
+  const result=await post("redeemShopeeRouteHandoff",{code});
+  if(!result.customToken||!result.licenseKey)throw new Error("O Gama Drive não confirmou o acesso.");
+  licenseKey=result.licenseKey;localStorage.setItem(LICENSE_KEY,licenseKey);
+  idToken=await exchangeCustomToken(result.customToken);
+  history.replaceState(null,"",location.pathname+location.search);
+  return true;
  }
- function listen(k){
-  if(listener&&ref)ref.off("value",listener);localStorage.setItem(SHARE,k);ref=db.ref("sharedRoutes/"+k);
-  listener=snap=>{const v=snap.val();if(!v){status("Link inválido","A rota compartilhada não existe ou foi removida.",true);return;}const remote=v.state||pack({stops:[],activeRoute:null,history:[]});if(!last||!eq(last,remote)){apply(remote);status("Sincronizado","Alterações dos outros aparelhos recebidas.");}};
-  ref.on("value",listener,e=>status("Erro de sincronização",e.message||String(e),true));
+ async function authenticate(){
+  const hasHandoff=await redeemHandoff();
+  if(!hasHandoff){
+   licenseKey=localStorage.getItem(LICENSE_KEY)||"";
+   await refreshToken();
+  }
+  if(!licenseKey)throw new Error("Abra o Shopee Route pelo menu Mais do Gama Drive para conectar sua licença.");
+  ready=true;
+ }
+ async function getRemote(){
+  const result=await api("syncShopeeRoute",{operation:"get"});
+  return {state:result.state||empty(),version:Number(result.version)||0};
+ }
+ async function pushState(state,baseVersion){
+  return api("syncShopeeRoute",{operation:"put",state,baseVersion});
  }
  async function push(){
-  if(!ready||!ref||guard)return;const mine=pack(local()),base=last||pack({stops:[],activeRoute:null,history:[]});
-  try{const r=await ref.child("state").transaction(cur=>merge(base,mine,cur||{}),undefined,false);if(r.committed)apply(r.snapshot.val());}
-  catch(e){status("Sincronização pendente",e.message||String(e),true);}
+  if(!ready||busy||!navigator.onLine)return;
+  busy=true;
+  try{
+   let mine=pack();
+   for(let attempt=0;attempt<4;attempt++){
+    const result=await pushState(mine,version);
+    if(result.conflict){
+     const remote=result.state||empty();
+     const merged=merge(baseState||empty(),mine,remote);
+     baseState=remote;version=Number(result.version)||0;mine=merged;
+     continue;
+    }
+    version=Number(result.version)||version+1;
+    baseState=copy(mine);
+    if(!equal(pack(),mine))apply(mine);
+    status("Sincronizado","Rotas, pacotes e progresso salvos na sua conta Gama Drive.");
+    return;
+   }
+   status("Sincronização pendente","Houve muitas alterações simultâneas. Tente novamente em alguns segundos.",true);
+  }catch(error){status("Falha na sincronização",error.message||String(error),true);}
+  finally{busy=false;}
  }
- function queue(){if(guard||!ref)return;clearTimeout(timer);timer=setTimeout(push,250);}
- async function create(){
-  const c=parse(CONFIG,null);await init(c);const k=key(),state=pack(local());status("Criando link...","Preparando a rota compartilhada.");
-  await db.ref("sharedRoutes/"+k).set({createdAt:Date.now(),ownerUid:uid,state});last=copy(state);listen(k);
-  const u=new URL(location.href);u.hash="sr-share="+k+"&sr-config="+enc(c);$("shareLinkOutput").value=u.toString();$("shareLinkArea").classList.remove("hidden");
-  status("Compartilhado","Envie o link ao segundo celular. As alterações serão sincronizadas automaticamente.");
+ async function pull(){
+  if(!ready||busy||!navigator.onLine)return;
+  busy=true;
+  try{
+   const remote=await getRemote();
+   if(remote.version!==version){
+    const mine=pack(),merged=merge(baseState||empty(),mine,remote.state||empty());
+    baseState=copy(remote.state||empty());version=remote.version;
+    if(!equal(merged,mine))apply(merged);
+    if(!equal(merged,remote.state||empty()))await pushStateLoop(merged);
+    else status("Sincronizado","Atualizações recebidas do outro celular.");
+   }
+  }catch(error){status("Reconectando...",error.message||String(error),true);}
+  finally{busy=false;}
  }
- async function join(k,c){await init(c||parse(CONFIG,null));const s=await db.ref("sharedRoutes/"+k).once("value");if(!s.exists())throw Error("Rota não encontrada. Confira se o link está completo.");last=copy(s.val().state||pack({stops:[],activeRoute:null,history:[]}));apply(last);listen(k);status("Entrando...","Rota compartilhada carregada neste aparelho.");}
- function link(){const p=new URLSearchParams(location.hash.replace(/^#/,""));return {key:p.get("sr-share"),config:p.get("sr-config")?dec(p.get("sr-config")):null};}
- function bind(){
-  const c=parse(CONFIG,null);if(c&&$("firebaseConfigInput"))$("firebaseConfigInput").value=JSON.stringify(c,null,2);
-  $("saveSyncConfig")?.addEventListener("click",()=>{try{const v=JSON.parse($("firebaseConfigInput").value);if(!v.apiKey||!v.databaseURL||!v.projectId||!v.appId)throw Error("Confira apiKey, databaseURL, projectId e appId.");localStorage.setItem(CONFIG,JSON.stringify(v));status("Configuração salva","Agora gere o link para compartilhar a rota.");}catch(e){status("Configuração inválida",e.message,true);}});
-  $("createShareButton")?.addEventListener("click",async()=>{const b=$("createShareButton");b.disabled=true;try{await create();}catch(e){status("Falha ao compartilhar",e.message||String(e),true);}finally{b.disabled=false;}});
-  $("copyShareLink")?.addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("shareLinkOutput").value);status("Link copiado","Envie o link ao segundo celular.");}catch(_){ $("shareLinkOutput").focus();$("shareLinkOutput").select();status("Copie o link","Selecione e copie o endereço.");}});
+ async function pushStateLoop(state){
+  let mine=state;
+  for(let attempt=0;attempt<4;attempt++){
+   const result=await pushState(mine,version);
+   if(result.conflict){
+    const remote=result.state||empty();
+    mine=merge(baseState||empty(),mine,remote);
+    baseState=remote;version=Number(result.version)||0;continue;
+   }
+   version=Number(result.version)||version+1;baseState=copy(mine);
+   if(!equal(pack(),mine))apply(mine);
+   status("Sincronizado","Alterações dos dois celulares foram mescladas.");
+   return;
+  }
+  throw new Error("Muitas alterações simultâneas. Tente novamente.");
  }
- function hook(){
-  const set=Storage.prototype.setItem,remove=Storage.prototype.removeItem;
-  Storage.prototype.setItem=function(k,v){set.call(this,k,v);if(this===localStorage&&Object.values(K).includes(k))queue();};
-  Storage.prototype.removeItem=function(k){remove.call(this,k);if(this===localStorage&&Object.values(K).includes(k))queue();};
-  addEventListener("online",queue);
+ function queue(){
+  if(!ready||guard)return;
+  clearTimeout(timer);timer=setTimeout(push,450);
+ }
+ function hookStorage(){
+  const originalSet=Storage.prototype.setItem,originalRemove=Storage.prototype.removeItem;
+  Storage.prototype.setItem=function(key,value){
+   originalSet.call(this,key,value);
+   if(this===localStorage&&Object.values(KEYS).includes(key))queue();
+  };
+  Storage.prototype.removeItem=function(key){
+   originalRemove.call(this,key);
+   if(this===localStorage&&Object.values(KEYS).includes(key))queue();
+  };
+  addEventListener("online",()=>{status("Reconectando...","Internet voltou. Atualizando a rota.");pull();});
+  addEventListener("offline",()=>status("Offline","As alterações ficam salvas neste aparelho e serão sincronizadas quando a internet voltar."));
  }
  async function boot(){
-  bind();hook();const l=link();
-  if(l.key){try{if(l.config)localStorage.setItem(CONFIG,JSON.stringify(l.config));await join(l.key,l.config);}catch(e){status("Não foi possível entrar",e.message||String(e),true);}}
-  else{const k=localStorage.getItem(SHARE),c=parse(CONFIG,null);if(k&&c){try{await init(c);const s=await db.ref("sharedRoutes/"+k).once("value");if(!s.exists())throw Error("O compartilhamento salvo não existe mais.");last=copy(s.val().state||pack({stops:[],activeRoute:null,history:[]}));apply(last);listen(k);}catch(e){status("Sincronização indisponível",e.message||String(e),true);}}else status("Não configurado","Configure o Firebase e gere um link para usar a mesma rota em dois celulares.");}
+  hookStorage();
+  try{
+   await authenticate();
+   const local=pack(),remote=await getRemote();
+   baseState=copy(remote.state||empty());version=remote.version;
+   const merged=merge(empty(),local,remote.state||empty());
+   if(!equal(merged,remote.state||empty()))apply(merged);
+   if(!equal(merged,remote.state||empty()))await pushStateLoop(merged);
+   else status("Sincronizado","Conta Gama Drive conectada. A rota será atualizada nos dois celulares.");
+   pollTimer=setInterval(pull,4500);
+  }catch(error){
+   status("Aguardando conexão",error.message||"Abra o Shopee Route pelo Gama Drive.",true);
+  }
  }
- if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);
+ else boot();
 })();
