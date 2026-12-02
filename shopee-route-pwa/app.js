@@ -573,21 +573,76 @@ $("importButton").onclick=async()=>{
   }catch(err){showImportStatus("bad","Falha ao importar planilhas",err.message||"Não foi possível ler os arquivos.");}
   finally{btn.disabled=false;btn.textContent="Importar e agrupar pacotes";}
 };
-function startEditingGroup(group){
-  editingItems=[...group.items];
-  const first=group.items[0];
-  $("stopNumber").value=first.stop||"";
-  $("stopNumber").disabled=true;
-  $("address").value=group.address||first.address||"";
-  $("neighborhood").value=group.neighborhood||first.neighborhood||"";
-  $("observation").value=[...new Set(group.items.map(item=>String(item.observation||"").trim()).filter(Boolean))].join(" / ");
-  selectedAddressCandidate=null;
-  $("formTitle").textContent=group.items.length>1?"Editar endereço (todos os pacotes agrupados)":"Editar endereço";
-  $("validateButton").textContent="Salvar alterações";
-  $("cancelEditButton").classList.remove("hidden");
-  $("validationBox").classList.add("hidden");
-  $("stopForm").scrollIntoView({behavior:"smooth",block:"start"});
+let groupEditItems=null;
+let groupEditCandidate=null;
+function closeGroupEditor(){
+  $("groupEditModal").classList.add("hidden");
+  groupEditItems=null;groupEditCandidate=null;
 }
+function startEditingGroup(group){
+  groupEditItems=[...group.items];groupEditCandidate=null;
+  const first=group.items[0];
+  $("groupEditStopNumber").textContent=[...new Set(group.items.map(item=>String(item.stop||"").trim()).filter(Boolean))].join(" / ")||"Não informado";
+  $("groupEditPackages").textContent=String(group.items.length);
+  $("groupEditAddressSearch").value="";
+  $("groupEditAddress").value=group.address||first.address||"";
+  $("groupEditNeighborhood").value=group.neighborhood||first.neighborhood||"";
+  $("groupEditObservation").value=[...new Set(group.items.map(item=>String(item.observation||"").trim()).filter(Boolean))].join(" / ");
+  $("groupEditAddressResults").replaceChildren();
+  $("groupEditStatus").textContent="Endereço atual carregado. Pesquise outro endereço ou mantenha este.";
+  $("groupEditModal").classList.remove("hidden");
+}
+$("groupEditClose").addEventListener("click",closeGroupEditor);
+$("groupEditCancel").addEventListener("click",closeGroupEditor);
+$("groupEditModal").addEventListener("click",e=>{if(e.target===$("groupEditModal"))closeGroupEditor();});
+$("groupEditAddressSearch").addEventListener("input",()=>{
+  const input=$("groupEditAddressSearch"),results=$("groupEditAddressResults"),query=input.value.trim();
+  groupEditCandidate=null;results.replaceChildren();
+  if(query.length<3){$("groupEditStatus").textContent="Digite pelo menos 3 caracteres para buscar sugestões.";return;}
+  clearTimeout(window.groupEditSearchTimer);
+  window.groupEditSearchTimer=setTimeout(async()=>{
+    try{
+      $("groupEditStatus").textContent="Buscando endereços...";
+      const params=new URLSearchParams({text:query,format:"json",lang:"pt",limit:"6",filter:"countrycode:br",bias:"proximity:-48.9530,-16.3281"});
+      const response=await geoapifyRequest("autocomplete",params);
+      if(!response.ok)throw new Error("Falha ao consultar a Geoapify.");
+      const data=await response.json(),items=Array.isArray(data.results)?data.results:[];
+      if(!items.length){$("groupEditStatus").textContent="Nenhuma sugestão encontrada. Você também pode manter ou editar o endereço manualmente.";return;}
+      items.forEach(properties=>{
+        const option=document.createElement("button");option.type="button";option.className="group-edit-suggestion";
+        option.textContent=properties.formatted||properties.address_line1||"Endereço sugerido";
+        option.addEventListener("click",()=>{
+          const d=geoapifyAddressData(properties),formatted=properties.formatted||option.textContent;
+          $("groupEditAddress").value=formatted;
+          if(d.neighborhood)$("groupEditNeighborhood").value=d.neighborhood;
+          groupEditCandidate={address:formatted,postal:d.postal,lat:properties.lat??"",lng:properties.lon??"",neighborhood:d.neighborhood,city:d.city};
+          results.replaceChildren();$("groupEditStatus").textContent="Sugestão selecionada. Confira os dados e salve.";
+        });
+        results.append(option);
+      });
+      $("groupEditStatus").textContent="Selecione o endereço correto na lista.";
+    }catch(error){$("groupEditStatus").textContent=error.message||"Não foi possível buscar sugestões.";}
+  },300);
+});
+$("groupEditForm").addEventListener("submit",e=>{
+  e.preventDefault();if(!groupEditItems?.length)return;
+  const address=$("groupEditAddress").value.trim(),neighborhood=$("groupEditNeighborhood").value.trim(),observation=$("groupEditObservation").value.trim();
+  if(!address){$("groupEditStatus").textContent="Informe o endereço da parada.";return;}
+  const addressChanged=groupEditItems.some(item=>normalizeAddress(item.address)!==normalizeAddress(address));
+  groupEditItems.forEach(item=>{
+    item.address=address;item.neighborhood=neighborhood;item.observation=observation;
+    if(!Array.isArray(item.values))item.values=[];
+    while(item.values.length<10)item.values.push("");
+    item.values[4]=address;item.values[5]=neighborhood;
+    if(groupEditCandidate){
+      item.city=groupEditCandidate.city||item.city||"";
+      item.values[6]=item.city;item.values[7]=groupEditCandidate.postal||"";
+      item.values[8]=groupEditCandidate.lat??"";item.values[9]=groupEditCandidate.lng??"";
+      item._lat=groupEditCandidate.lat;item._lng=groupEditCandidate.lng;
+    }else if(addressChanged){item.values[8]="";item.values[9]="";delete item._lat;delete item._lng;}
+  });
+  closeGroupEditor();save();render();
+});
 function cancelEditing(){
   editingItems=null;
   $("stopForm").reset();
