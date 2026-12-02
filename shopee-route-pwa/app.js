@@ -802,7 +802,8 @@ async function routePrepare(){
 async function routeInitMap(){
  const L=await loadLeaflet();if(!routeMap){
   routeMap=L.map("routeMapCanvas",{zoomControl:true,scrollWheelZoom:true,rotate:!!L.Map.prototype.setBearing,bearing:0,rotateControl:false}).setView([activeRoute.start.lat,activeRoute.start.lng],13);
-  routeMapTileLayer=L.tileLayer(routeMapDark?"https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png":"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:routeMapDark?"© OpenStreetMap © CARTO":"© OpenStreetMap contributors",maxZoom:19,subdomains:"abcd"}).addTo(routeMap);
+  routeMapTileLayer=L.tileLayer(routeMapDark?"https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png":"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:routeMapDark?"© OpenStreetMap © CARTO":"© OpenStreetMap contributors",maxZoom:19,subdomains:"abcd"}).addTo(routeMap);
+  routeMap.getContainer().classList.toggle("route-map-dark",routeMapDark);
   routePastLine=L.polyline([],{color:"#8b98a8",weight:6,opacity:.38,lineCap:"round",lineJoin:"round"}).addTo(routeMap);
   routeLine=L.geoJSON(null,{style:{color:"#1688ff",weight:7,opacity:.96,lineCap:"round",lineJoin:"round"}}).addTo(routeMap);
   routeStopsLayer=L.layerGroup().addTo(routeMap);
@@ -824,7 +825,8 @@ async function routeInitMap(){
   addRouteMapToggle(()=>routeMapDark?"Mapa: escuro":"Mapa: claro",()=>{
    routeMapDark=!routeMapDark;localStorage.setItem("shopeeRouteMapDark",String(routeMapDark));
    if(routeMapTileLayer)routeMap.removeLayer(routeMapTileLayer);
-   routeMapTileLayer=L.tileLayer(routeMapDark?"https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png":"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:routeMapDark?"© OpenStreetMap © CARTO":"© OpenStreetMap contributors",maxZoom:19,subdomains:"abcd"}).addTo(routeMap);
+   routeMapTileLayer=L.tileLayer(routeMapDark?"https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png":"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:routeMapDark?"© OpenStreetMap © CARTO":"© OpenStreetMap contributors",maxZoom:19,subdomains:"abcd"}).addTo(routeMap);
+   routeMap.getContainer().classList.toggle("route-map-dark",routeMapDark);
    routeDraw();
   });
  }
