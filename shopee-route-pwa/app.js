@@ -737,7 +737,7 @@ function routeRender(){
   const actions=document.createElement("div");actions.className="route-row-actions";
   const select=document.createElement("button");select.type="button";select.className="edit";select.textContent="Ir até";select.onclick=()=>routeSelectStop(stop);
   const edit=document.createElement("button");edit.type="button";edit.className="edit";edit.textContent="Editar";edit.onclick=()=>routeEditStop(stop);
-  const adjust=document.createElement("button");adjust.type="button";adjust.className="edit";adjust.textContent="Ajustar no mapa";adjust.onclick=()=>routeAdjustStopOnMap(stop);
+  const adjust=document.createElement("button");adjust.type="button";adjust.className="edit";adjust.textContent="Ajustar no mapa";adjust.onclick=()=>routeBeginStopMapAdjustment(stop);
   const up=document.createElement("button");up.type="button";up.className="edit";up.textContent="↑";up.disabled=index===0;up.onclick=()=>routeMoveStop(index,-1);
   const down=document.createElement("button");down.type="button";down.className="edit";down.textContent="↓";down.disabled=index===activeRoute.stops.length-1;down.onclick=()=>routeMoveStop(index,1);
   if(stop.status==="delivered"){const undo=document.createElement("button");undo.type="button";undo.className="edit";undo.textContent="Desfazer entrega";undo.onclick=()=>routeUndoDelivered(stop);actions.append(undo);}actions.append(select,edit,adjust,up,down);card.append(badge,info,actions);list.append(card);
@@ -861,6 +861,10 @@ function routeMarkerAddressLabel(stop){
 }
 function routeStartInlineStopMove(stop,marker,displayStop){
  if(!navigator.onLine){alert("Conecte-se à internet para atualizar o endereço do ponto.");return;}
+ if(!marker||!marker.dragging){alert("Não foi possível ativar o ajuste deste marcador. Feche e abra o mapa novamente.");return;}
+ routeFollowMap=false;
+ if(routeMap&&typeof routeMap.setBearing==="function")routeMap.setBearing(0);
+ if(routeMap)routeMap.setView([stop.lat,stop.lng],18,{animate:true});
  const original={lat:stop.lat,lng:stop.lng};marker.dragging.enable();marker.closePopup();
  const panel=document.createElement("div");panel.className="route-marker-popup";
  const message=document.createElement("p");message.textContent="Arraste o marcador até o local correto. Solte para consultar o endereço.";
@@ -882,7 +886,7 @@ function routeStartInlineStopMove(stop,marker,displayStop){
   activeRoute.geometry=[];activeRoute.currentLeg=null;activeRoute.currentLegFor=null;activeRoute.currentLegGeometry=null;activeRoute.instructions=[];
   marker.dragging.disable();routeSave();routeMap.closePopup();routeRender();routeDraw();await routeReoptimize();
  };
- cancel.onclick=()=>{request++;marker.dragging.disable();marker.setLatLng([original.lat,original.lng]);routeMap.closePopup();};
+ cancel.onclick=()=>{request++;marker.dragging.disable();marker.setLatLng([original.lat,original.lng]);routeMap.closePopup();routeDraw();};
 }
 function routeDraw(){
  if(!routeMap||!activeRoute)return;
@@ -891,7 +895,7 @@ function routeDraw(){
  const bounds=[];
  activeRoute.stops.forEach((s,i)=>{
   const displayStop=s.stopNumber||String(i+1);const markerStateClass=s.status==="delivered"?" delivered":"";const numberIcon=window.L.divIcon({className:"route-number-marker-wrap",html:'<span class="route-number-marker'+markerStateClass+'">'+displayStop+'</span>',iconSize:[34,34],iconAnchor:[17,17]});
-  const popup=document.createElement("div");popup.className="route-marker-popup";const title=document.createElement("strong");title.textContent="Parada "+displayStop+" • Ordem "+(i+1)+" — "+s.address;const meta=document.createElement("p");meta.textContent=s.packages+" pacote(s) • "+(s.status==="pending"?"Pendente":s.status==="delivered"?"Entregue":"Não entregue");const actions=document.createElement("div");actions.className="route-marker-actions";const go=document.createElement("button");go.type="button";go.textContent="Ir até";go.onclick=()=>{routeSelectStop(s);routeMap.closePopup();};const edit=document.createElement("button");edit.type="button";edit.textContent="Editar parada";edit.onclick=()=>{routeMap.closePopup();routeEditStop(s);};const move=document.createElement("button");move.type="button";move.textContent="Mover localização";move.onclick=()=>routeStartInlineStopMove(s,marker,displayStop);actions.append(go,edit,move);if(s.status==="delivered"){const undo=document.createElement("button");undo.type="button";undo.textContent="Desfazer entrega";undo.onclick=()=>{routeMap.closePopup();routeUndoDelivered(s);};actions.append(undo);}popup.append(title,meta,actions);const marker=window.L.marker([s.lat,s.lng],{icon:numberIcon}).addTo(routeStopsLayer||routeMap).bindPopup(popup);
+  const popup=document.createElement("div");popup.className="route-marker-popup";const title=document.createElement("strong");title.textContent="Parada "+displayStop+" • Ordem "+(i+1)+" — "+s.address;const meta=document.createElement("p");meta.textContent=s.packages+" pacote(s) • "+(s.status==="pending"?"Pendente":s.status==="delivered"?"Entregue":"Não entregue");const actions=document.createElement("div");actions.className="route-marker-actions";const go=document.createElement("button");go.type="button";go.textContent="Ir até";go.onclick=()=>{routeSelectStop(s);routeMap.closePopup();};const edit=document.createElement("button");edit.type="button";edit.textContent="Editar parada";edit.onclick=()=>{routeMap.closePopup();routeEditStop(s);};const move=document.createElement("button");move.type="button";move.textContent="Mover localização";move.onclick=()=>routeStartInlineStopMove(s,marker,displayStop);actions.append(go,edit,move);if(s.status==="delivered"){const undo=document.createElement("button");undo.type="button";undo.textContent="Desfazer entrega";undo.onclick=()=>{routeMap.closePopup();routeUndoDelivered(s);};actions.append(undo);}popup.append(title,meta,actions);const marker=window.L.marker([s.lat,s.lng],{icon:numberIcon,draggable:true}).addTo(routeStopsLayer||routeMap).bindPopup(popup);marker.dragging.disable();marker.__routeStopId=s.id;
   if(routeAddressLabelsVisible){
    const addressLabel=document.createElement("span");addressLabel.className="route-address-label";addressLabel.textContent=routeMarkerAddressLabel(s);
    if(addressLabel.textContent)marker.bindTooltip(addressLabel,{permanent:true,direction:"right",offset:[18,0],opacity:1,className:"route-address-tooltip"+(routeAddressBold?" route-address-bold":"")+(routeMapDark?" route-address-dark":""),pane:"tooltipPane"});
@@ -903,6 +907,13 @@ function routeDraw(){
 }
 function routeFocusStop(stop){
  if(routeMap){routeMap.setView([stop.lat,stop.lng],17,{animate:true});}
+}
+function routeBeginStopMapAdjustment(stop){
+ if(!routeMap||!routeStopsLayer){alert("O mapa ainda não está pronto. Aguarde carregar e tente novamente.");return;}
+ let targetMarker=null;routeStopsLayer.eachLayer(marker=>{if(marker.__routeStopId===stop.id)targetMarker=marker;});
+ if(!targetMarker){routeDraw();routeStopsLayer.eachLayer(marker=>{if(marker.__routeStopId===stop.id)targetMarker=marker;});}
+ if(!targetMarker){alert("Não encontrei o marcador desta parada no mapa.");return;}
+ routeFocusStop(stop);routeStartInlineStopMove(stop,targetMarker,stop.stopNumber||String(activeRoute.stops.indexOf(stop)+1));
 }
 function routeStartGPS(){
  if(routeMap&&!routeMap.__manualPanBound){routeMap.on("dragstart",()=>{routeFollowMap=false;});routeMap.__manualPanBound=true;}
