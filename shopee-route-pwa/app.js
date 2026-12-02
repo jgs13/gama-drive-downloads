@@ -277,9 +277,12 @@ async function openGeoapifyMap(){
   const tileUrl=key?"https://maps.geoapify.com/v1/tile/osm-carto/{z}/{x}/{y}.png?apiKey="+encodeURIComponent(key):await window.shopeeRouteGeoapifyTileUrl();
   if(!geoapifyLeafletMap){
    geoapifyLeafletMap=L.map("addressMapCanvas",{zoomControl:true,scrollWheelZoom:true}).setView([mapStartCenter.lat,mapStartCenter.lng],17);
-   L.tileLayer(tileUrl,{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://www.geoapify.com/">Geoapify</a>',maxZoom:20}).addTo(geoapifyLeafletMap);
    geoapifyLeafletMap.on("moveend",()=>{const p=geoapifyLeafletMap.getCenter();mapSelectedPoint={lat:p.lat,lng:p.lng};updateMapAddressPreview(mapSelectedPoint);});
-  }else{geoapifyLeafletMap.setView([mapStartCenter.lat,mapStartCenter.lng],17);}
+  }else{
+   geoapifyLeafletMap.eachLayer(layer=>{if(layer instanceof L.TileLayer)geoapifyLeafletMap.removeLayer(layer);});
+   geoapifyLeafletMap.setView([mapStartCenter.lat,mapStartCenter.lng],17);
+  }
+  L.tileLayer(tileUrl,{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://www.geoapify.com/">Geoapify</a>',maxZoom:20}).addTo(geoapifyLeafletMap);
   setTimeout(()=>geoapifyLeafletMap.invalidateSize(),180);
   setMapStatus("Mapa Geoapify carregado. Mova o mapa até o imóvel; o marcador fica no centro.");
   updateMapAddressPreview(mapSelectedPoint);
