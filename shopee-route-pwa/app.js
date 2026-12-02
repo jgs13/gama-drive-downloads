@@ -803,7 +803,6 @@ async function routePrepare(){
  }catch(error){showValidation("bad","Não foi possível preparar a rota",error.message||String(error));}
  finally{button.disabled=stops.length===0;button.textContent="Preparar e iniciar rota";}
 }
-async 
 function routeParcelLabel(tags){
  const parts=[];
  if(tags["addr:housenumber"])parts.push(tags["addr:housenumber"]);
@@ -842,7 +841,7 @@ function routeScheduleParcelLabels(){
  if(!routeMap||!routeParcelEnabled)return;
  clearTimeout(routeParcelTimer);routeParcelTimer=setTimeout(()=>routeLoadParcelLabels(),650);
 }
-function routeInitMap(){
+async function routeInitMap(){
  const L=await loadLeaflet();if(!routeMap){
   routeMap=L.map("routeMapCanvas",{zoomControl:true,scrollWheelZoom:true,rotate:!!L.Map.prototype.setBearing,bearing:0,rotateControl:false}).setView([activeRoute.start.lat,activeRoute.start.lng],13);
   routeMapTileLayer=L.tileLayer(routeMapDark?"https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png":"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:routeMapDark?"© OpenStreetMap © CARTO":"© OpenStreetMap contributors",maxZoom:19,subdomains:"abcd"}).addTo(routeMap);
