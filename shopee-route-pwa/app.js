@@ -12,6 +12,17 @@ let autocompleteController=null;
 const autocompleteCache=new Map();
 
 function geoapifyKey(){return localStorage.getItem(GEOAPIFY_KEY_STORAGE)||"";}
+function geoapifyAvailable(){return !!geoapifyKey()||typeof window.shopeeRouteGeoapifyRequest==="function";}
+async function geoapifyRequest(operation,params){
+ const values=params instanceof URLSearchParams?new URLSearchParams(params):new URLSearchParams(params||{});
+ const key=geoapifyKey();
+ const endpoints={autocomplete:"https://api.geoapify.com/v1/geocode/autocomplete",reverse:"https://api.geoapify.com/v1/geocode/reverse",search:"https://api.geoapify.com/v1/geocode/search",routing:"https://api.geoapify.com/v1/routing"};
+ const endpoint=endpoints[operation];if(!endpoint)throw new Error("Operação Geoapify inválida.");
+ if(key){values.set("apiKey",key);return fetch(endpoint+"?"+values.toString());}
+ if(typeof window.shopeeRouteGeoapifyRequest!=="function")throw new Error("Abra o Shopee Route pelo menu Mais do Gama Drive para ativar a Geoapify padrão.");
+ const result=await window.shopeeRouteGeoapifyRequest({operation,params:Object.fromEntries(values.entries())});
+ return {ok:true,status:200,json:async()=>result.data};
+}
 function setGeoapifyStatus(message,bad=false){
   const el=$("geoapifyKeyStatus");if(!el)return;
   el.textContent=message;el.classList.toggle("bad",bad);
@@ -37,7 +48,7 @@ async function fetchGeoapifySuggestions(query,key,signal){
     text:query,format:"json",lang:"pt",limit:"6",
     filter:"countrycode:br",bias:"proximity:-48.9530,-16.3281",apiKey:key
   });
-  const response=await fetch("https://api.geoapify.com/v1/geocode/autocomplete?"+params.toString(),{signal});
+  const response=await geoapifyRequest("autocomplete",params);
   if(!response.ok){
     if(response.status===401||response.status===403)throw new Error("Chave Geoapify inválida ou sem autorização. Confira a chave e as restrições do projeto.");
     if(response.status===429)throw new Error("Limite diário ou de velocidade da Geoapify atingido. Aguarde a renovação da cota.");
@@ -50,12 +61,12 @@ async function fetchGeoapifySuggestions(query,key,signal){
   return items;
 }
 function initializeGeoapifyAutocomplete(){
- const key=geoapifyKey(),input=$("geoapifyAddressSearch"),results=$("geoapifyAddressResults"),voiceButton=$("voiceGeoapifySearch");
+ const key=geoapifyKey(),available=geoapifyAvailable(),input=$("geoapifyAddressSearch"),results=$("geoapifyAddressResults"),voiceButton=$("voiceGeoapifySearch");
  if(!input||!results)return;
- input.disabled=!key;if(voiceButton)voiceButton.disabled=!key;
- input.placeholder=key?"Digite rua, número, bairro ou CEP em Anápolis":"Salve primeiro sua chave Geoapify acima";
+ input.disabled=!available;if(voiceButton)voiceButton.disabled=!available;
+ input.placeholder=available?"Digite rua, número, bairro ou CEP em Anápolis":"Conecte o Shopee Route pelo Gama Drive para ativar a Geoapify";
  results.replaceChildren();
- if(!key){setGeoapifyStatus("A chave ainda não está salva neste aparelho. Cole a chave acima e toque em Salvar.");return;}
+ if(!available){setGeoapifyStatus("A configuração padrão será ativada ao conectar sua conta pelo Gama Drive.");return;}
  if(input.dataset.geoapifyBound==="true"){setGeoapifyStatus("Geoapify pronta. Digite pelo menos 3 caracteres para buscar.");return;}
  input.dataset.geoapifyBound="true";
  input.addEventListener("input",()=>{
@@ -103,6 +114,7 @@ $("saveGeoapifyKey")?.addEventListener("click",()=>{
 });
 if($("geoapifyApiKey"))$("geoapifyApiKey").value=geoapifyKey();
 initializeGeoapifyAutocomplete();
+window.addEventListener("shopee-route-auth-ready",initializeGeoapifyAutocomplete);
 
 // Se o usuário editar manualmente os campos após escolher uma sugestão,
 // descarta os dados vinculados à seleção para evitar CEP/coordenadas desatualizados.
@@ -235,12 +247,13 @@ initializeGoogleMapsAutocomplete();
 /* Seletor de ponto no mapa: Geoapify para a primeira opção; Google independente na segunda. */
 let addressMap=null,mapMarker=null,mapGeocoder=null,geoapifyLeafletMap=null,geoapifyMapSource=false,mapSource="google",mapStartCenter={lat:-16.3281,lng:-48.9530},mapSelectedPoint=null,mapAddressTimer=null,mapAddressRequest=0;
 function setMapAddressPreview(value){const el=$("mapAddressPreviewText");if(el)el.textContent=value;}
-function geoapifyReverse(point){
- const key=geoapifyKey();if(!key)throw new Error("Chave Geoapify não salva neste aparelho.");
- const url=new URL("https://api.geoapify.com/v1/geocode/reverse");
- url.search=new URLSearchParams({lat:String(point.lat),lon:String(point.lng),format:"json",lang:"pt",apiKey:key}).toString();
- return fetch(url).then(async response=>{if(!response.ok)throw new Error("Geoapify respondeu HTTP "+response.status);const data=await response.json();const p=data.results?.[0];if(!p)throw new Error("Nenhum endereço encontrado neste ponto.");
- const d=geoapifyAddressData(p);return {address:p.formatted||[d.street,d.number,d.city,d.state].filter(Boolean).join(", "),neighborhood:d.neighborhood,city:d.city||"Anápolis",postal:d.postal,houseNumber:d.number};});
+async function geoapifyReverse(point){
+ if(!geoapifyAvailable())throw new Error("Conecte o Shopee Route pelo Gama Drive para ativar a Geoapify.");
+ const params=new URLSearchParams({lat:String(point.lat),lon:String(point.lng),format:"json",lang:"pt"});
+ const response=await geoapifyRequest("reverse",params);
+ if(!response.ok)throw new Error("Geoapify respondeu HTTP "+response.status);
+ const data=await response.json(),p=data.results?.[0];if(!p)throw new Error("Nenhum endereço encontrado neste ponto.");
+ const d=geoapifyAddressData(p);return {address:p.formatted||[d.street,d.number,d.city,d.state].filter(Boolean).join(", "),neighborhood:d.neighborhood,city:d.city||"Anápolis",postal:d.postal,houseNumber:d.number};
 }
 function updateMapAddressPreview(point){
  const request=++mapAddressRequest;clearTimeout(mapAddressTimer);setMapAddressPreview("Atualizando endereço...");
@@ -255,15 +268,16 @@ function loadLeaflet(){
 }
 async function openGeoapifyMap(){
  if(addressMap){addressMap=null;mapMarker=null;$("addressMapCanvas").innerHTML="";}
- if(!geoapifyKey()){setMapStatus("Salve primeiro sua chave Geoapify nas configurações.",true);return;}
+ if(!geoapifyAvailable()){setMapStatus("Abra o Shopee Route pelo Gama Drive para ativar a Geoapify padrão.",true);return;}
  geoapifyMapSource=true;showAddressMap();setMapStatus("Carregando mapa Geoapify...");
  const candidate=selectedAddressCandidate,lat=Number(candidate?._lat),lng=Number(candidate?._lng);
  mapStartCenter=Number.isFinite(lat)&&Number.isFinite(lng)&&lat!==0&&lng!==0?{lat,lng}:{lat:-16.3281,lng:-48.9530};mapSelectedPoint={...mapStartCenter};
  try{
   const L=await loadLeaflet(),key=geoapifyKey();
+  const tileUrl=key?"https://maps.geoapify.com/v1/tile/osm-carto/{z}/{x}/{y}.png?apiKey="+encodeURIComponent(key):await window.shopeeRouteGeoapifyTileUrl();
   if(!geoapifyLeafletMap){
    geoapifyLeafletMap=L.map("addressMapCanvas",{zoomControl:true,scrollWheelZoom:true}).setView([mapStartCenter.lat,mapStartCenter.lng],17);
-   L.tileLayer("https://maps.geoapify.com/v1/tile/osm-carto/{z}/{x}/{y}.png?apiKey="+encodeURIComponent(key),{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://www.geoapify.com/">Geoapify</a>',maxZoom:20}).addTo(geoapifyLeafletMap);
+   L.tileLayer(tileUrl,{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://www.geoapify.com/">Geoapify</a>',maxZoom:20}).addTo(geoapifyLeafletMap);
    geoapifyLeafletMap.on("moveend",()=>{const p=geoapifyLeafletMap.getCenter();mapSelectedPoint={lat:p.lat,lng:p.lng};updateMapAddressPreview(mapSelectedPoint);});
   }else{geoapifyLeafletMap.setView([mapStartCenter.lat,mapStartCenter.lng],17);}
   setTimeout(()=>geoapifyLeafletMap.invalidateSize(),180);
@@ -751,9 +765,9 @@ async function routeGetPosition(){
  return new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(p=>resolve({lat:p.coords.latitude,lng:p.coords.longitude}),e=>reject(new Error(e.code===1?"Permita o acesso à localização para iniciar a rota.":"Não consegui obter sua localização GPS. Ative a localização e tente novamente.")),{enableHighAccuracy:true,timeout:15000,maximumAge:10000}));
 }
 async function routeGeocode(address,neighborhood){
- const key=geoapifyKey();if(!key)throw new Error("Salve a chave Geoapify para localizar os endereços sem coordenadas.");
- const params=new URLSearchParams({text:[address,neighborhood,"Anápolis","Goiás","Brasil"].filter(Boolean).join(", "),format:"json",lang:"pt",limit:"1",filter:"countrycode:br",apiKey:key});
- const response=await fetch("https://api.geoapify.com/v1/geocode/search?"+params.toString());
+ if(!geoapifyAvailable())throw new Error("Abra o Shopee Route pelo Gama Drive para ativar a Geoapify padrão.");
+ const params=new URLSearchParams({text:[address,neighborhood,"Anápolis","Goiás","Brasil"].filter(Boolean).join(", "),format:"json",lang:"pt",limit:"1",filter:"countrycode:br"});
+ const response=await geoapifyRequest("search",params);
  if(!response.ok)throw new Error("Geoapify não conseguiu localizar: "+address);
  const data=await response.json(),p=data.results?.[0];if(!p||!Number.isFinite(Number(p.lat))||!Number.isFinite(Number(p.lon)))throw new Error("Não encontrei coordenadas para: "+address);
  return {lat:Number(p.lat),lng:Number(p.lon)};
@@ -924,7 +938,7 @@ function routeStartInlineStopMove(stop,marker,displayStop){
  marker.off("dragend");
  marker.on("dragend",async()=>{
   const id=++request,p=marker.getLatLng();pendingPoint={lat:p.lat,lng:p.lng};pendingAddress=null;preview.textContent="Consultando endereço do novo local...";save.disabled=true;marker.openPopup();
-  try{const source=geoapifyKey()?"geoapify":googleMapsKey()?"google":null;if(!source)throw new Error("Configure Geoapify ou Google Maps para consultar o endereço.");const result=source==="geoapify"?await geoapifyReverse(pendingPoint):await reverseGeocodeMapPoint(pendingPoint);if(id!==request)return;pendingAddress=result;preview.textContent="Novo endereço: "+([result.address,result.neighborhood,result.city].filter(Boolean).join(" • ")||"Endereço não identificado");save.disabled=false;marker.openPopup();}
+  try{const source=geoapifyAvailable()?"geoapify":googleMapsKey()?"google":null;if(!source)throw new Error("Configure Geoapify ou Google Maps para consultar o endereço.");const result=source==="geoapify"?await geoapifyReverse(pendingPoint):await reverseGeocodeMapPoint(pendingPoint);if(id!==request)return;pendingAddress=result;preview.textContent="Novo endereço: "+([result.address,result.neighborhood,result.city].filter(Boolean).join(" • ")||"Endereço não identificado");save.disabled=false;marker.openPopup();}
   catch(error){if(id===request)preview.textContent="Não foi possível consultar: "+(error.message||error);}
  });
  save.onclick=async()=>{
@@ -1030,11 +1044,11 @@ function routePauseNavigation(){
  $("routeInstruction").textContent="Navegação pausada";$("routeInstructionDistance").textContent="Toque em Iniciar rota para continuar";routeFollowMap=true;
 }
 async function routeFetchNavigationLeg(stop){
- const key=geoapifyKey();if(!key)throw new Error("A navegação interna precisa da chave Geoapify salva nas configurações.");
+ if(!geoapifyAvailable())throw new Error("Abra o Shopee Route pelo Gama Drive para ativar a Geoapify padrão.");
  if(!navigator.onLine)throw new Error("Conecte-se à internet para calcular a rota pelas ruas.");
  const from=routeCurrentPosition||activeRoute.start;
- const params=new URLSearchParams({waypoints:from.lat+","+from.lng+"|"+stop.lat+","+stop.lng,mode:"drive",details:"instruction_details",lang:"pt-BR",apiKey:key});
- const response=await fetch("https://api.geoapify.com/v1/routing?"+params);
+ const params=new URLSearchParams({waypoints:from.lat+","+from.lng+"|"+stop.lat+","+stop.lng,mode:"drive",details:"instruction_details",lang:"pt-BR"});
+ const response=await geoapifyRequest("routing",params);
  if(!response.ok){let detail="";try{const e=await response.json();detail=e.message||e.error||"";}catch(_){}throw new Error(detail||"Geoapify não conseguiu calcular o caminho (HTTP "+response.status+").");}
  const data=await response.json(),feature=data.features?.[0];
  if(!feature)throw new Error("O serviço não retornou um caminho para esta parada.");
@@ -1155,7 +1169,7 @@ function routeAdjustStopOnMap(stop){
  if(!navigator.onLine){alert("Conecte-se à internet para localizar o endereço no mapa.");return;}
  editingRouteStopOnMap=stop;
  selectedAddressCandidate={_mapSelected:true,display_name:stop.address,_lat:stop.lat,_lng:stop.lng,_neighborhood:stop.neighborhood||"",_city:"Anápolis"};
- const source=geoapifyKey()?"geoapify":googleMapsKey()?"google":null;
+ const source=geoapifyAvailable()?"geoapify":googleMapsKey()?"google":null;
  if(!source){editingRouteStopOnMap=null;alert("Configure a chave Geoapify ou Google Maps para ajustar a parada no mapa.");return;}
  openAddressMap(source);
 }
