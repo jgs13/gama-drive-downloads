@@ -24,17 +24,8 @@
       <p>Importe a planilha Shopee, agrupe os endereços repetidos e veja quantos pacotes e paradas reais existem.</p>
     </section>
     <section class="panel" id="syncPanel">
-      <div class="section-head"><div><h2>Trabalhar em dois celulares</h2><p>Compartilhe esta rota por um link privado. Entregas e alterações serão sincronizadas automaticamente.</p></div><span class="counter" id="syncStatus">Não configurado</span></div>
-      <details id="syncSetup"><summary>Configurar conexão Firebase (primeira utilização)</summary>
-        <label for="firebaseConfigInput">Configuração do aplicativo Web Firebase (JSON)</label>
-        <textarea id="firebaseConfigInput" rows="6" spellcheck="false" placeholder='{"apiKey":"...","authDomain":"...","databaseURL":"https://...firebasedatabase.app","projectId":"...","appId":"..."}'></textarea>
-        <p class="hint">Cole a configuração do app Web Firebase. A configuração é pública; a proteção depende das regras do Realtime Database e do link secreto.</p>
-        <button class="secondary" id="saveSyncConfig" type="button">Salvar configuração</button>
-        <p class="hint">Ative Authentication → Anonymous e crie um Realtime Database. Depois publique as regras do arquivo <strong>database.rules.json</strong> desta pasta.</p>
-      </details>
-      <button class="primary" id="createShareButton" type="button">Gerar link para compartilhar esta rota</button>
-      <div id="shareLinkArea" class="hidden"><label for="shareLinkOutput">Link privado da rota</label><input id="shareLinkOutput" type="text" readonly><button class="secondary" id="copyShareLink" type="button">Copiar link</button></div>
-      <p class="hint" id="syncMessage" aria-live="polite">Configure o Firebase para ativar a sincronização entre aparelhos.</p>
+      <div class="section-head"><div><h2>Sincronização Gama Drive</h2><p>Esta rota usa a mesma conta e licença do Gama Drive. Abra este módulo pelo menu <strong>Mais → Shopee Route</strong> do Gama Drive para conectar o celular.</p></div><span class="counter" id="syncStatus">Aguardando conta</span></div>
+      <p class="hint" id="syncMessage" aria-live="polite">A autenticação é feita pelo Gama Drive. Depois da primeira conexão, as rotas, os pacotes e o progresso serão sincronizados automaticamente entre os aparelhos conectados à mesma conta.</p>
     </section>
     <section class="panel">
       <div class="section-head"><div><h2>Importar planilha Shopee</h2><p>Selecione uma ou mais planilhas e reúna os pacotes em uma única rota.</p></div></div>
