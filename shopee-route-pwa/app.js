@@ -944,11 +944,17 @@ function routeStartInlineStopMove(stop,marker,displayStop){
   try{const source=geoapifyAvailable()?"geoapify":googleMapsKey()?"google":null;if(!source)throw new Error("Configure Geoapify ou Google Maps para consultar o endereço.");const result=source==="geoapify"?await geoapifyReverse(pendingPoint):await reverseGeocodeMapPoint(pendingPoint);if(id!==request)return;pendingAddress=result;preview.textContent="Novo endereço: "+([result.address,result.neighborhood,result.city].filter(Boolean).join(" • ")||"Endereço não identificado");save.disabled=false;marker.openPopup();}
   catch(error){if(id===request)preview.textContent="Não foi possível consultar: "+(error.message||error);}
  });
- save.onclick=async()=>{
-  if(!pendingPoint||!pendingAddress)return;save.disabled=true;save.textContent="Salvando...";
-  stop.lat=pendingPoint.lat;stop.lng=pendingPoint.lng;if(pendingAddress.address)stop.address=pendingAddress.address;if(pendingAddress.neighborhood)stop.neighborhood=pendingAddress.neighborhood;
+ save.onclick=()=>{
+  if(!pendingPoint||!pendingAddress)return;
+  const lat=Number(pendingPoint.lat),lng=Number(pendingPoint.lng);
+  if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){preview.textContent="A posição selecionada é inválida. Arraste o marcador novamente.";return;}
+  save.disabled=true;save.textContent="Salvando...";
+  stop.lat=lat;stop.lng=lng;
+  if(pendingAddress.address)stop.address=pendingAddress.address;
+  if(pendingAddress.neighborhood)stop.neighborhood=pendingAddress.neighborhood;
   activeRoute.geometry=[];activeRoute.currentLeg=null;activeRoute.currentLegFor=null;activeRoute.currentLegGeometry=null;activeRoute.instructions=[];
-  marker.dragging.disable();routeSave();routeMap.closePopup();routeRender();routeDraw();await routeReoptimize();
+  marker.dragging.disable();routeSave();routeMap.closePopup();routeRender();routeDraw();
+  alert("Localização da parada atualizada e salva. A ordem das paradas foi mantida. Toque em Iniciar rota para calcular o novo caminho.");
  };
  cancel.onclick=()=>{request++;marker.dragging.disable();marker.setLatLng([original.lat,original.lng]);routeMap.closePopup();routeDraw();};
 }
