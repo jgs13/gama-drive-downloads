@@ -220,3 +220,12 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 #routeMapCanvas .leaflet-tooltip.route-address-tooltip:before,
 #routeMapCanvas .leaflet-tooltip.route-address-tooltip:after{display:none!important;content:none!important}
 #routeMapCanvas .route-address-label{display:inline!important;white-space:nowrap!important;overflow:visible!important;max-width:none!important}
+
+/* Controles exclusivos do mapa e etiquetas laterais. */
+.route-address-toggle{display:block;white-space:nowrap;margin-bottom:6px}
+#routeMapCanvas .leaflet-tooltip.route-address-tooltip{margin-left:0!important;white-space:nowrap!important;width:max-content!important;max-width:none!important;background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important}
+#routeMapCanvas .route-address-label{white-space:nowrap!important;display:inline!important}
+#routeMapCanvas .route-address-tooltip{color:#17212b!important;font-weight:500!important}
+#routeMapCanvas .route-address-tooltip.route-address-bold{font-weight:800!important}
+#routeMapCanvas .route-address-tooltip.route-address-dark{color:#fff!important}
+#routeMapCanvas .route-address-tooltip.route-address-bold.route-address-dark{color:#fff!important;font-weight:800!important}
