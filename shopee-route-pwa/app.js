@@ -818,6 +818,14 @@ function routeDrawProgress(){
  }else if(activeRoute.geometry?.length)activeRoute.geometry.forEach(f=>routeLine.addData(f));
  else{const coords=[activeRoute.start,...activeRoute.stops.filter(s=>s.status==="pending").map(s=>({lat:s.lat,lng:s.lng}))].map(p=>[p.lng,p.lat]);if(coords.length>1)routeLine.addData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:coords}});}
 }
+function routeMarkerAddressLabel(stop){
+ const parts=addressParts(stop.address||"");
+ const observation=String(stop.observation||"").trim();
+ const pieces=[];
+ if(parts.number)pieces.push("Nº "+parts.number);
+ if(observation)pieces.push(observation);
+ return pieces.join(" • ")||String(stop.address||"").trim();
+}
 function routeDraw(){
  if(!routeMap||!activeRoute)return;
  routeDrawProgress();
@@ -826,6 +834,8 @@ function routeDraw(){
  activeRoute.stops.forEach((s,i)=>{
   const displayStop=s.stopNumber||String(i+1);const markerStateClass=s.status==="delivered"?" delivered":"";const numberIcon=window.L.divIcon({className:"route-number-marker-wrap",html:'<span class="route-number-marker'+markerStateClass+'">'+displayStop+'</span>',iconSize:[34,34],iconAnchor:[17,17]});
   const popup=document.createElement("div");popup.className="route-marker-popup";const title=document.createElement("strong");title.textContent="Parada "+displayStop+" • Ordem "+(i+1)+" — "+s.address;const meta=document.createElement("p");meta.textContent=s.packages+" pacote(s) • "+(s.status==="pending"?"Pendente":s.status==="delivered"?"Entregue":"Não entregue");const actions=document.createElement("div");actions.className="route-marker-actions";const go=document.createElement("button");go.type="button";go.textContent="Ir até";go.onclick=()=>{routeSelectStop(s);routeMap.closePopup();};const edit=document.createElement("button");edit.type="button";edit.textContent="Editar parada";edit.onclick=()=>{routeMap.closePopup();routeEditStop(s);};actions.append(go,edit);if(s.status==="delivered"){const undo=document.createElement("button");undo.type="button";undo.textContent="Desfazer entrega";undo.onclick=()=>{routeMap.closePopup();routeUndoDelivered(s);};actions.append(undo);}popup.append(title,meta,actions);const marker=window.L.marker([s.lat,s.lng],{icon:numberIcon}).addTo(routeStopsLayer||routeMap).bindPopup(popup);
+  const addressLabel=document.createElement("span");addressLabel.className="route-address-label";addressLabel.textContent=routeMarkerAddressLabel(s);
+  if(addressLabel.textContent)marker.bindTooltip(addressLabel,{permanent:true,direction:"right",offset:[13,0],opacity:1,className:"route-address-tooltip"});
   bounds.push([s.lat,s.lng]);
  });
  if(routeCurrentPosition)bounds.push([routeCurrentPosition.lat,routeCurrentPosition.lng]);
