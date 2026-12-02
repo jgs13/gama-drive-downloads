@@ -821,22 +821,10 @@ function routeDrawProgress(){
 function routeMarkerAddressLabel(stop){
  const raw=String(stop.address||"").trim();
  const observation=String(stop.observation||"").trim();
- const fields=[...raw.split(","),...observation.split(",")].map(v=>v.trim()).filter(Boolean);
- const street=fields[0]||raw;
- const all=[raw,observation].filter(Boolean).join(" ");
- const quadra=all.match(/\b(?:quadra|qd\.?|q\.?)[\s:-]*([\p{L}\d-]+)/iu);
- const lote=all.match(/\b(?:lote|lt\.?)[\s:-]*([\p{L}\d-]+)/iu);
- let number="";
- for(const field of fields.slice(1)){
-  const match=field.match(/^(?:n[º°.]?\s*)?(\d+[\p{L}]?|s\s*n|sn)$/iu);
-  if(match){number=match[1].replace(/\s+/g,"").toUpperCase();break;}
- }
- if(!number){const match=all.match(/\b(?:n[º°.]?\s*)(\d+[\p{L}]?)\b/iu);if(match)number=match[1];}
- const pieces=[street];
- if(quadra)pieces.push("Quadra "+quadra[1]);
- if(lote)pieces.push("Lote "+lote[1]);
- if(number&&!/^(?:SN|0+)$/i.test(number))pieces.push("Nº "+number);
- return pieces.join(" • ");
+ const parts=[raw,observation].filter(Boolean);
+ const unique=[];
+ for(const part of parts){if(!unique.some(value=>normalizeAddress(value)===normalizeAddress(part)))unique.push(part);}
+ return unique.join(" • ");
 }
 function routeDraw(){
  if(!routeMap||!activeRoute)return;
@@ -847,7 +835,7 @@ function routeDraw(){
   const displayStop=s.stopNumber||String(i+1);const markerStateClass=s.status==="delivered"?" delivered":"";const numberIcon=window.L.divIcon({className:"route-number-marker-wrap",html:'<span class="route-number-marker'+markerStateClass+'">'+displayStop+'</span>',iconSize:[34,34],iconAnchor:[17,17]});
   const popup=document.createElement("div");popup.className="route-marker-popup";const title=document.createElement("strong");title.textContent="Parada "+displayStop+" • Ordem "+(i+1)+" — "+s.address;const meta=document.createElement("p");meta.textContent=s.packages+" pacote(s) • "+(s.status==="pending"?"Pendente":s.status==="delivered"?"Entregue":"Não entregue");const actions=document.createElement("div");actions.className="route-marker-actions";const go=document.createElement("button");go.type="button";go.textContent="Ir até";go.onclick=()=>{routeSelectStop(s);routeMap.closePopup();};const edit=document.createElement("button");edit.type="button";edit.textContent="Editar parada";edit.onclick=()=>{routeMap.closePopup();routeEditStop(s);};actions.append(go,edit);if(s.status==="delivered"){const undo=document.createElement("button");undo.type="button";undo.textContent="Desfazer entrega";undo.onclick=()=>{routeMap.closePopup();routeUndoDelivered(s);};actions.append(undo);}popup.append(title,meta,actions);const marker=window.L.marker([s.lat,s.lng],{icon:numberIcon}).addTo(routeStopsLayer||routeMap).bindPopup(popup);
   const addressLabel=document.createElement("span");addressLabel.className="route-address-label";addressLabel.textContent=routeMarkerAddressLabel(s);
-  if(addressLabel.textContent)marker.bindTooltip(addressLabel,{permanent:true,direction:"right",offset:[13,0],opacity:1,className:"route-address-tooltip"});
+  if(addressLabel.textContent)marker.bindTooltip(addressLabel,{permanent:true,direction:"top",offset:[0,-17],opacity:1,className:"route-address-tooltip",pane:"tooltipPane"});
   bounds.push([s.lat,s.lng]);
  });
  if(routeCurrentPosition)bounds.push([routeCurrentPosition.lat,routeCurrentPosition.lng]);
