@@ -152,3 +152,43 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 .route-current:not(.is-collapsed) .route-sheet-handle{display:flex}
 .route-screen.navigation-fullscreen .route-current.is-collapsed{display:none}
 @media(max-width:480px){.route-current.is-collapsed{left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px))}}
+
+/* Navegação em tela cheia: composição inspirada nas telas de referência. */
+.navigation-fullscreen{background:#f5f5f0!important;color:#17212b!important}
+.navigation-fullscreen .route-topline{top:0!important;padding:calc(7px + env(safe-area-inset-top,0px)) 12px 8px!important;background:#252525!important;min-height:54px;align-items:center}
+.navigation-fullscreen .route-topline #closeRouteScreen{font-size:11px;min-height:34px;padding:0 9px}
+.navigation-fullscreen .route-live-status{color:#fff!important;background:transparent!important;font-size:11px}
+.navigation-fullscreen .route-guidance{top:calc(54px + env(safe-area-inset-top,0px))!important;left:0!important;right:0!important;width:100%!important;max-width:none!important;margin:0!important;padding:12px 18px 14px!important;border-radius:0 0 0 0!important;background:#292929!important;color:#fff!important;box-shadow:0 3px 12px #0003!important;min-height:78px}
+.navigation-fullscreen .route-guidance-label{color:#d7e4ee!important}
+.navigation-fullscreen .route-guidance strong{color:#fff!important;font-size:20px!important;line-height:1.2!important}
+.navigation-fullscreen .route-guidance small{color:#d1d5db!important;font-size:12px!important}
+.navigation-fullscreen #routeMapCanvas .leaflet-tile{filter:saturate(.62) brightness(1.08) contrast(.94)}
+.navigation-fullscreen .route-current{left:0!important;right:0!important;bottom:0!important;border-radius:18px 18px 0 0!important;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px))!important;background:#fff!important;color:#17212b!important;box-shadow:0 -4px 18px #0002!important}
+.navigation-fullscreen .route-sheet-handle{min-height:25px!important;margin:-4px 0 6px!important;padding:0!important}
+.navigation-fullscreen .route-sheet-handle>span{background:#b7bdc4!important;width:42px!important}
+.navigation-fullscreen .route-sheet-handle small{display:none}
+.navigation-fullscreen .route-current-head{font-size:11px!important;color:#647384!important}
+.navigation-fullscreen .route-current h2{font-size:16px!important;margin:5px 0 3px!important;color:#17212b!important}
+.navigation-fullscreen .route-current p{font-size:12px!important;color:#647384!important}
+.navigation-fullscreen .route-distance{font-size:12px!important;color:#1676d2!important;margin-top:4px!important}
+.navigation-fullscreen .route-nav-controls{position:static!important;display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important;margin:10px 0 4px!important}
+.navigation-fullscreen .route-nav-controls button{min-height:43px!important;margin:0!important;border-radius:10px!important;font-size:13px!important}
+.navigation-fullscreen .route-nav-controls .primary{background:#087da5!important;color:#fff!important}
+.navigation-fullscreen .route-nav-controls .secondary{background:#fff!important;color:#183448!important;border:1px solid #b8c6d1!important}
+.navigation-fullscreen .route-actions{display:grid!important;grid-template-columns:1fr 1fr 1fr!important;gap:6px!important;margin-top:8px!important}
+.navigation-fullscreen .route-actions button{min-height:38px!important;font-size:10px!important;padding:0 5px!important}
+.navigation-fullscreen .route-actions .primary{background:#087da5!important;color:#fff!important}
+.navigation-fullscreen .route-current.is-collapsed{bottom:calc(6px + env(safe-area-inset-bottom,0px))!important;max-height:60px!important;padding:7px 14px 5px!important;border-radius:16px!important}
+.navigation-fullscreen .route-current.is-collapsed .route-sheet-handle{min-height:44px!important}
+.navigation-fullscreen .route-current.is-collapsed .route-sheet-handle small{display:block!important;color:#1676d2!important}
+.navigation-fullscreen .route-current.is-collapsed .route-nav-controls{display:none!important}
+.navigation-fullscreen .route-current.is-collapsed .route-actions{display:none!important}
+.navigation-fullscreen .route-current.is-collapsed .route-current-head,.navigation-fullscreen .route-current.is-collapsed h2,.navigation-fullscreen .route-current.is-collapsed p,.navigation-fullscreen .route-current.is-collapsed .route-distance{display:none!important}
+.navigation-fullscreen .route-list-panel{background:#fff!important;color:#17212b!important}
+.navigation-fullscreen .route-stop-row{background:#f4f6f8!important}
+@media(max-width:480px){
+ .navigation-fullscreen .route-guidance{top:calc(50px + env(safe-area-inset-top,0px))!important;padding:10px 15px 12px!important;min-height:76px}
+ .navigation-fullscreen .route-guidance strong{font-size:18px!important}
+ .navigation-fullscreen .route-current{padding-left:14px!important;padding-right:14px!important}
+ .navigation-fullscreen .route-current h2{font-size:15px!important}
+}
