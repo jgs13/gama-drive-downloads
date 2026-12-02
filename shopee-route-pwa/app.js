@@ -369,6 +369,47 @@ function save(){ localStorage.setItem("shopeeRouteStops", JSON.stringify(stops))
 
 
 render(); const b=$("openRoutePlanner");if(b)b.disabled=stops.length===0; }
+function routeSaveLibraryHook(){routeRenderSavedPlans();}
+
+const SAVED_ROUTES_KEY="shopeeRouteSavedPlans";
+function routeSavedPlans(){
+ let plans=[];try{plans=JSON.parse(localStorage.getItem(SAVED_ROUTES_KEY)||"[]");}catch(_){}
+ const cutoff=Date.now()-30*24*60*60*1000;
+ plans=(Array.isArray(plans)?plans:[]).filter(plan=>plan&&plan.id&&Date.parse(plan.savedAt||0)>=cutoff);
+ localStorage.setItem(SAVED_ROUTES_KEY,JSON.stringify(plans));return plans;
+}
+function routeRenderSavedPlans(){
+ const list=$("savedRoutesList");if(!list)return;const plans=routeSavedPlans();list.replaceChildren();
+ if(!plans.length){const empty=document.createElement("p");empty.className="hint";empty.textContent="Nenhuma rota salva nos últimos 30 dias.";list.append(empty);return;}
+ plans.sort((a,b)=>String(b.savedAt).localeCompare(String(a.savedAt))).forEach(plan=>{
+  const row=document.createElement("button");row.type="button";row.className="saved-route-row";
+  const date=document.createElement("span");date.textContent=plan.date||"Data não informada";
+  const name=document.createElement("strong");name.textContent=plan.name||"Rota sem nome";
+  const total=document.createElement("span");total.textContent=(plan.totalDeliveries||0)+" entregas";
+  row.append(date,name,total);row.addEventListener("click",()=>routeRestoreSavedPlan(plan.id));list.append(row);
+ });
+}
+function routeSaveCurrentPlan(){
+ if(!stops.length&&!activeRoute?.stops?.length){alert("Não há entregas para salvar.");return;}
+ const suggested=new Date().toLocaleDateString("pt-BR");
+ const name=prompt("Nome do plano (ou informe uma identificação):","Plano "+suggested);if(name===null)return;
+ const plans=routeSavedPlans(),snapshot=JSON.parse(JSON.stringify(stops));
+ const routeSnapshot=activeRoute?JSON.parse(JSON.stringify(activeRoute)):null;
+ const totalDeliveries=routeSnapshot?.stops?.length
+  ?routeSnapshot.stops.reduce((sum,stop)=>sum+Math.max(1,Number(stop.packages)||1),0)
+  :snapshot.length;
+ const plan={id:"plan-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),name:name.trim()||"Plano "+suggested,date:new Date().toLocaleDateString("sv-SE"),savedAt:new Date().toISOString(),stops:snapshot,activeRoute:routeSnapshot,totalDeliveries};
+ plans.unshift(plan);localStorage.setItem(SAVED_ROUTES_KEY,JSON.stringify(plans));routeRenderSavedPlans();alert("Rota salva. Ela ficará disponível por 30 dias e será sincronizada quando houver internet.");
+}
+function routeRestoreSavedPlan(id){
+ const plan=routeSavedPlans().find(item=>item.id===id);if(!plan)return;
+ if((stops.length||activeRoute?.stops?.length)&&!confirm("Restaurar este plano substituirá a lista de pacotes e a rota atual deste aparelho. Deseja continuar?"))return;
+ stops=JSON.parse(JSON.stringify(plan.stops||[]));save();
+ if(plan.activeRoute){activeRoute=JSON.parse(JSON.stringify(plan.activeRoute));localStorage.setItem(ACTIVE_ROUTE_KEY,JSON.stringify(activeRoute));routeSelectedId=activeRoute.stops?.find(s=>s.status==="pending")?.id||null;}
+ else{activeRoute=null;localStorage.removeItem(ACTIVE_ROUTE_KEY);}
+ routeRenderSavedPlans();alert("Plano restaurado: "+(plan.name||"Rota")+". Toque em Preparar e iniciar rota para continuar.");
+}
+
 function normalizeAddress(value){
   return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
     .replace(/[^\p{L}\p{N}\s]/gu," ").replace(/\s+/g," ").trim();
@@ -1176,6 +1217,7 @@ async function routeReoptimize(){
 $("openRoutePlanner")?.addEventListener("click",routePrepare);
 $("closeRouteScreen")?.addEventListener("click",()=>{routePauseNavigation();routeExitFullscreen();routeStopGPS();$("routeScreen").classList.add("hidden");document.querySelector("main").classList.remove("hidden");});
 $("routeStartNavigation")?.addEventListener("click",routeStartNavigation);
+document.getElementById("saveCurrentRoute")?.addEventListener("click",routeSaveCurrentPlan);
 routeInstallMapControls();
 routeInstallStopCardSheet();
 $("routeStopNavigation")?.addEventListener("click",routePauseNavigation);
@@ -1188,13 +1230,13 @@ window.addEventListener("online",()=>{if(activeRoute){$("routeConnection").textC
 window.addEventListener("offline",()=>{if(activeRoute)$("routeConnection").textContent="Offline — dados salvos";});
 $("openRoutePlanner")?.toggleAttribute("disabled",stops.length===0);
 
-render();
+render();routeRenderSavedPlans();
 // Atualiza a interface quando outro celular altera a rota compartilhada.
 window.addEventListener("shopee-route-sync-apply",event=>{
  const data=event.detail||{};
  if(Array.isArray(data.stops))stops=data.stops;
  activeRoute=data.activeRoute||null;
  routeSelectedId=activeRoute?.stops?.find(s=>s.status==="pending")?.id||null;
- render();
+ render();routeRenderSavedPlans();
  if(activeRoute){routeRender();if(routeMap)routeDraw();}
 });

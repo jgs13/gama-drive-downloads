@@ -1,0 +1,26 @@
+name: Validate Shopee Route
+
+on:
+  pull_request:
+    paths:
+      - "shopee-route-pwa/**"
+      - ".github/workflows/validate-shopee-route.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "shopee-route-pwa/**"
+      - ".github/workflows/validate-shopee-route.yml"
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check Shopee Route JavaScript syntax
+        run: |
+          node --check shopee-route-pwa/app.js
+          node --check shopee-route-pwa/sync.js
