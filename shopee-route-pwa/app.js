@@ -698,6 +698,7 @@ window.addEventListener("offline",()=>$("connectionStatus").textContent="Sem int
 /* Roteirizador interno: execução, status e progresso persistidos neste aparelho. */
 const ACTIVE_ROUTE_KEY="shopeeRouteActivePlan";const ROUTE_HISTORY_KEY="shopeeRouteHistory";
 let activeRoute=null,routeMap=null,routeLine=null,routePastLine=null,routeStopsLayer=null,routeUserMarker=null,routeWatchId=null,routeCurrentPosition=null,routeSelectedId=null,routeNavigating=false,routeLastInstruction=-1,routeNavLeg=null,routeFollowMap=true,routeBackState=null,routeLastSpokenText='',routeLastRerouteAt=0,routeInstructionRerouting=false,routeHeading=0,routeLastGpsPoint=null,routeLastGpsAt=0;
+let routeAddressLabelsVisible=localStorage.getItem('shopeeRouteAddressLabels')!=='false',routeAddressLabelsControl=null;
 try{activeRoute=JSON.parse(localStorage.getItem(ACTIVE_ROUTE_KEY)||"null");if(activeRoute?.finishedAt)activeRoute=null;routeSelectedId=activeRoute?.stops?.find(s=>s.status==="pending")?.id||null;}catch(error){activeRoute=null;}
 function routeSave(){if(activeRoute)localStorage.setItem(ACTIVE_ROUTE_KEY,JSON.stringify(activeRoute));}
 function routeDistance(a,b){return distanceMeters(a,b);}
@@ -806,6 +807,16 @@ async function routeInitMap(){
   routeLine=L.geoJSON(null,{style:{color:"#1688ff",weight:7,opacity:.96,lineCap:"round",lineJoin:"round"}}).addTo(routeMap);
   routeStopsLayer=L.layerGroup().addTo(routeMap);
   routeUserMarker=L.marker([activeRoute.start.lat,activeRoute.start.lng],{icon:L.divIcon({className:"route-user-arrow-wrap",html:'<span class="route-user-arrow"></span>',iconSize:[34,34],iconAnchor:[17,17]}) ,zIndexOffset:1000}).addTo(routeMap).bindPopup("Sua localização");
+  routeAddressLabelsControl=L.control({position:"topright"});
+  routeAddressLabelsControl.onAdd=function(){
+   const button=L.DomUtil.create("button","route-address-toggle");
+   button.type="button";button.setAttribute("aria-label","Mostrar ou ocultar endereços das paradas");
+   const update=()=>{button.textContent=routeAddressLabelsVisible?"Endereços: ligados":"Endereços: desligados";button.setAttribute("aria-pressed",String(routeAddressLabelsVisible));};
+   update();L.DomEvent.disableClickPropagation(button);L.DomEvent.disableScrollPropagation(button);
+   L.DomEvent.on(button,"click",()=>{routeAddressLabelsVisible=!routeAddressLabelsVisible;localStorage.setItem("shopeeRouteAddressLabels",String(routeAddressLabelsVisible));update();routeDraw();});
+   return button;
+  };
+  routeAddressLabelsControl.addTo(routeMap);
  }
  routeDraw();setTimeout(()=>routeMap.invalidateSize(),150);
 }
@@ -846,8 +857,10 @@ function routeDraw(){
  activeRoute.stops.forEach((s,i)=>{
   const displayStop=s.stopNumber||String(i+1);const markerStateClass=s.status==="delivered"?" delivered":"";const numberIcon=window.L.divIcon({className:"route-number-marker-wrap",html:'<span class="route-number-marker'+markerStateClass+'">'+displayStop+'</span>',iconSize:[34,34],iconAnchor:[17,17]});
   const popup=document.createElement("div");popup.className="route-marker-popup";const title=document.createElement("strong");title.textContent="Parada "+displayStop+" • Ordem "+(i+1)+" — "+s.address;const meta=document.createElement("p");meta.textContent=s.packages+" pacote(s) • "+(s.status==="pending"?"Pendente":s.status==="delivered"?"Entregue":"Não entregue");const actions=document.createElement("div");actions.className="route-marker-actions";const go=document.createElement("button");go.type="button";go.textContent="Ir até";go.onclick=()=>{routeSelectStop(s);routeMap.closePopup();};const edit=document.createElement("button");edit.type="button";edit.textContent="Editar parada";edit.onclick=()=>{routeMap.closePopup();routeEditStop(s);};actions.append(go,edit);if(s.status==="delivered"){const undo=document.createElement("button");undo.type="button";undo.textContent="Desfazer entrega";undo.onclick=()=>{routeMap.closePopup();routeUndoDelivered(s);};actions.append(undo);}popup.append(title,meta,actions);const marker=window.L.marker([s.lat,s.lng],{icon:numberIcon}).addTo(routeStopsLayer||routeMap).bindPopup(popup);
-  const addressLabel=document.createElement("span");addressLabel.className="route-address-label";addressLabel.textContent=routeMarkerAddressLabel(s);
-  if(addressLabel.textContent)marker.bindTooltip(addressLabel,{permanent:true,direction:"top",offset:[0,-17],opacity:1,className:"route-address-tooltip",pane:"tooltipPane"});
+  if(routeAddressLabelsVisible){
+   const addressLabel=document.createElement("span");addressLabel.className="route-address-label";addressLabel.textContent=routeMarkerAddressLabel(s);
+   if(addressLabel.textContent)marker.bindTooltip(addressLabel,{permanent:true,direction:"top",offset:[0,-17],opacity:1,className:"route-address-tooltip",pane:"tooltipPane"});
+  }
   bounds.push([s.lat,s.lng]);
  });
  if(routeCurrentPosition)bounds.push([routeCurrentPosition.lat,routeCurrentPosition.lng]);
