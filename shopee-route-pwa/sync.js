@@ -68,7 +68,7 @@
  }
  async function push(){
   if(!ready||!ref||guard)return;const mine=pack(local()),base=last||pack({stops:[],activeRoute:null,history:[]});
-  try{const r=await ref.child("state").transaction(cur=>merge(base,mine,cur||{}),undefined,false);if(r.committed)last=copy(r.snapshot.val());}
+  try{const r=await ref.child("state").transaction(cur=>merge(base,mine,cur||{}),undefined,false);if(r.committed)apply(r.snapshot.val());}
   catch(e){status("Sincronização pendente",e.message||String(e),true);}
  }
  function queue(){if(guard||!ref)return;clearTimeout(timer);timer=setTimeout(push,250);}
