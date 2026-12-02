@@ -1189,3 +1189,12 @@ window.addEventListener("offline",()=>{if(activeRoute)$("routeConnection").textC
 $("openRoutePlanner")?.toggleAttribute("disabled",stops.length===0);
 
 render();
+// Atualiza a interface quando outro celular altera a rota compartilhada.
+window.addEventListener("shopee-route-sync-apply",event=>{
+ const data=event.detail||{};
+ if(Array.isArray(data.stops))stops=data.stops;
+ activeRoute=data.activeRoute||null;
+ routeSelectedId=activeRoute?.stops?.find(s=>s.status==="pending")?.id||null;
+ render();
+ if(activeRoute){routeRender();if(routeMap)routeDraw();}
+});
