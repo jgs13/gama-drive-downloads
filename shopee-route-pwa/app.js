@@ -382,10 +382,13 @@ $("confirmMapAddress")?.addEventListener("click",async()=>{
  finally{button.disabled=false;button.textContent="Confirmar este ponto";}
 });
 
-function save(){ localStorage.setItem("shopeeRouteStops", JSON.stringify(stops)); 
-
-
-render(); const b=$("openRoutePlanner");if(b)b.disabled=stops.length===0; }
+function save(){
+  // Mantém um identificador estável por pacote para a sincronização não interpretar
+  // os pacotes antigos como removidos ao adicionar uma nova parada manualmente.
+  stops=stops.map(stop=>stop&&stop._syncId?stop:{...stop,_syncId:(()=>{const bytes=new Uint8Array(18);crypto.getRandomValues(bytes);return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");})()});
+  localStorage.setItem("shopeeRouteStops", JSON.stringify(stops));
+  render(); const b=$("openRoutePlanner");if(b)b.disabled=stops.length===0;
+}
 function normalizeAddress(value){
   return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()
     .replace(/[^\p{L}\p{N}\s]/gu," ").replace(/\s+/g," ").trim();
