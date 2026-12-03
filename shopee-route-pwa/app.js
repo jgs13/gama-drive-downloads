@@ -790,7 +790,22 @@ function routeCoord(item){
 }
 function routeGroupId(group,index){return "r"+index+"-"+normalizeAddress(group.address).replace(/[^a-z0-9]/g,"").slice(0,18);}
 function routeCurrentStop(){return activeRoute?.stops.find(s=>s.id===routeSelectedId&&s.status==="pending")||activeRoute?.stops.find(s=>s.status==="pending")||null;}
-function routeSelectStop(stop){if(!stop||stop.status!=="pending")return;routeSelectedId=stop.id;routeRender();routeFocusStop(stop);const navigating=routeNavigating;if(navigating){routeFollowMap=true;routeLastRerouteAt=Date.now();$("routeInstruction").textContent="Calculando caminho até "+stop.address;}routeFetchNavigationLeg(stop).then(()=>{if(navigating)routeUpdateGuidance();}).catch(error=>{if(navigating)alert(error.message||String(error));});}
+async function routeSelectStop(stop){
+ if(!stop||stop.status!=="pending")return;
+ routeSelectedId=stop.id;routeFollowMap=true;routeNavigating=false;routeRender();
+ const screen=$("routeScreen");if(screen&&!screen.classList.contains("hidden"))routeEnterFullscreen();
+ $("routeGuidanceLabel").textContent="PREPARANDO DESTINO";$("routeInstruction").textContent="Localizando você e calculando o caminho...";$("routeInstructionDistance").textContent="Aguarde o cálculo da distância e do tempo até a parada.";
+ try{
+  routeCurrentPosition=await routeGetPosition();routeRender();routeFocusStop(stop);
+  await routeFetchNavigationLeg(stop);
+  const props=routeNavLeg?.properties||{},meters=Number(props.distance)||0,seconds=Number(props.time)||0;
+  const distanceLabel=meters>=1000?(meters/1000).toFixed(1).replace(".",",")+" km":Math.round(meters)+" m";
+  const minutes=Math.max(1,Math.round(seconds/60));
+  $("routeGuidanceLabel").textContent="DESTINO SELECIONADO";$("routeInstruction").textContent="Destino: "+stop.address;
+  $("routeInstructionDistance").textContent=(meters?distanceLabel:"Distância indisponível")+(seconds?" • aproximadamente "+minutes+" min":" • tempo indisponível")+" • toque em Iniciar para navegar";
+  routeMap?.setView([routeCurrentPosition.lat,routeCurrentPosition.lng],16,{animate:true});
+ }catch(error){$("routeGuidanceLabel").textContent="DESTINO SELECIONADO";$("routeInstruction").textContent="Não foi possível calcular a rota";$("routeInstructionDistance").textContent=error.message||String(error);}
+}
 function routePending(){return activeRoute?.stops.filter(s=>s.status==="pending")||[];}
 function routeStats(){
  const all=activeRoute?.stops||[],done=all.filter(s=>s.status==="delivered").length,pending=all.filter(s=>s.status==="pending").length,packages=all.reduce((n,s)=>n+s.packages,0);
@@ -813,7 +828,7 @@ function routeRender(){
   const info=document.createElement("div");info.className="route-stop-info";
   const name=document.createElement("strong");name.textContent=stop.address;
   const details=document.createElement("p");details.textContent=[stop.neighborhood,stop.packages+" pacote(s)",stop.status==="delivered"?"Entregue":stop.status==="failed"?"Não entregue":"Pendente"].filter(Boolean).join(" • ");
-  info.append(name,details);
+  info.append(name,details);card.addEventListener("click",event=>{if(!event.target.closest("button"))routeSelectStop(stop);});
   if(stop.observation){const note=document.createElement("p");note.textContent="Obs.: "+stop.observation;info.append(note);}
   const actions=document.createElement("div");actions.className="route-row-actions";
   const select=document.createElement("button");select.type="button";select.className="edit";select.textContent="Ir até";select.onclick=()=>routeSelectStop(stop);
@@ -1070,10 +1085,6 @@ async function routeStartNavigation(){
  if(!activeRoute)return;
  try{
   const stop=routeCurrentStop();if(!stop)throw new Error("Não há paradas pendentes.");
-  const choice=prompt("Como deseja navegar?\n1 - Navegar dentro do Gama Drive\n2 - Abrir no Google Maps","1");
-  if(choice===null)return;
-  if(choice.trim()==="2"){routeOpenGoogleMaps(stop);return;}
-  if(choice.trim()!=="1")throw new Error("Escolha 1 para navegar no aplicativo ou 2 para abrir o Google Maps.");
   routeCurrentPosition=await routeGetPosition();
   routeNavigating=true;routeFollowMap=true;
   routeEnterFullscreen();
