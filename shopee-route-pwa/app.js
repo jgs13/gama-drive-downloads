@@ -274,7 +274,7 @@ async function openGeoapifyMap(){
  mapStartCenter=Number.isFinite(lat)&&Number.isFinite(lng)&&lat!==0&&lng!==0?{lat,lng}:{lat:-16.3281,lng:-48.9530};mapSelectedPoint={...mapStartCenter};
  try{
   const L=await loadLeaflet(),key=geoapifyKey();
-  const tileUrl=key?"https://maps.geoapify.com/v1/tile/osm-carto/{z}/{x}/{y}.png?apiKey="+encodeURIComponent(key):await window.shopeeRouteGeoapifyTileUrl();
+  const tileUrl=key?"https://maps.geoapify.com/v1/tile/osm-bright-smooth/{z}/{x}/{y}.png?apiKey="+encodeURIComponent(key):await window.shopeeRouteGeoapifyTileUrl("osm-bright-smooth");
   if(!geoapifyLeafletMap){
    geoapifyLeafletMap=L.map("addressMapCanvas",{zoomControl:true,scrollWheelZoom:true}).setView([mapStartCenter.lat,mapStartCenter.lng],17);
    geoapifyLeafletMap.on("moveend",()=>{const p=geoapifyLeafletMap.getCenter();mapSelectedPoint={lat:p.lat,lng:p.lng};updateMapAddressPreview(mapSelectedPoint);});
