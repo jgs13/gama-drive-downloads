@@ -335,9 +335,13 @@ window.addEventListener("popstate",event=>{
  if(mapBackHistoryActive&&!$("addressMapModal")?.classList.contains("hidden")){hideAddressMap(false);mapClosingFromBack=false;return;}
  const screen=$("routeScreen");
  if(screen&&!screen.classList.contains("hidden")){
-  if(screen.classList.contains("navigation-fullscreen")){routeExitFullscreen();routeBackState="screen";}
-  else{routePauseNavigation();routeExitFullscreen();routeStopGPS();screen.classList.add("hidden");document.querySelector("main")?.classList.remove("hidden");routeBackState=null;}
-  history.pushState({shopeeRoute:screen.classList.contains("hidden")?"guard":"screen"},"",screen.classList.contains("hidden")?"#app":"#route-screen");
+  if(screen.classList.contains("navigation-fullscreen")){
+   routeExitFullscreen();routeBackState="screen";
+   history.pushState({shopeeRoute:"screen"},"","#route-screen");
+  }else{
+   // Volta para a tela principal do Shopee Route; o próximo Voltar sai para o Gama Drive.
+   routePauseNavigation();routeExitFullscreen();routeStopGPS();screen.classList.add("hidden");document.querySelector("main")?.classList.remove("hidden");routeBackState=null;
+  }
   return;
  }
  mapClosingFromBack=false;
