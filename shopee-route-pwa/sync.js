@@ -139,10 +139,10 @@
  }
  // Ponte autenticada para usar a Geoapify sem publicar a chave no aplicativo.
  window.shopeeRouteGeoapifyRequest = data => api("geoapifyProxy", data || {});
- window.shopeeRouteGeoapifyTileUrl = async () => {
+ window.shopeeRouteGeoapifyTileUrl = async (style = "osm-bright-smooth") => {
   const result = await api("geoapifyProxyToken", {});
   if (!result.token) throw new Error("O servidor não liberou o acesso ao mapa Geoapify.");
-  return API + "?geoapifyTile=1&token=" + encodeURIComponent(result.token) + "&z={z}&x={x}&y={y}";
+  return API + "?geoapifyTile=1&style=" + encodeURIComponent(style) + "&token=" + encodeURIComponent(result.token) + "&z={z}&x={x}&y={y}";
  };
  async function redeemHandoff(){
   const params=new URLSearchParams(location.hash.replace(/^#/,""));
