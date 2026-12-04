@@ -225,9 +225,32 @@
    status("Aguardando conexão",error.message||"Abra o Shopee Route pelo Gama Drive.",true);
   }finally{booting=false;}
  }
+ let autoTimer=null,autoRunning=false,autoAgain=false;
+ async function autoSync(){
+  if(!initialized||!ready||!navigator.onLine)return;
+  if(autoRunning){autoAgain=true;return;}
+  autoRunning=true;
+  try{
+   do{
+    autoAgain=false;
+    const remote=await getRemote();
+    const merged=merge(baseState||empty(),pack(),remote.state||empty());
+    const result=await pushState(merged,remote.version);
+    version=Number(result.version)||remote.version+1;
+    baseState=copy(merged);
+    status("Sincronizado","Histórico e alterações da rota salvos automaticamente neste aparelho e na nuvem.");
+   }while(autoAgain);
+  }catch(error){
+   status("Sincronização pendente","Os dados continuam salvos neste aparelho. A nuvem será atualizada quando a conexão estiver disponível. "+(error.message||""),true);
+  }finally{autoRunning=false;}
+ }
+ window.shopeeRouteSyncNow=autoSync;
+ window.addEventListener("shopee-route-local-change",()=>{
+  clearTimeout(autoTimer);autoTimer=setTimeout(autoSync,500);
+ });
  const saveButton=$("saveCloudButton");
  if(saveButton)saveButton.addEventListener("click",saveToCloud);
- addEventListener("online",()=>{if(!initialized)boot();else if($("saveCloudButton"))$("saveCloudButton").disabled=!ready;});
+ addEventListener("online",()=>{if(!initialized)boot();else{if($("saveCloudButton"))$("saveCloudButton").disabled=!ready;autoSync();}});
  addEventListener("offline",()=>{
   if($("saveCloudButton"))$("saveCloudButton").disabled=true;
   status("Offline","As alterações ficam neste aparelho. Para enviar à nuvem, reconecte-se e toque em Salvar na nuvem.");
