@@ -935,7 +935,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
  var style=document.createElement("style");
  style.textContent=[
   ".route-number-marker.failed{background:#8b949e!important;border:3px solid #fff!important;color:#fff!important;opacity:1!important;filter:none!important}",
-  ".route-number-marker.failed .route-failed-x{display:flex!important;align-items:center;justify-content:center;color:#fff!important;font-size:25px!important;font-weight:950!important;line-height:1!important;text-shadow:0 1px 2px #0008!important}",
+  ".route-number-marker.failed .route-failed-x{display:flex!important;align-items:center;justify-content:center;color:#e53935!important;font-size:25px!important;font-weight:950!important;line-height:1!important;text-shadow:0 1px 2px #0008!important}",
   ".route-number-marker.delivered{background:#8b949e!important}",
   ".route-stop-row.failed{opacity:1!important}",
   ".route-stop-row.pending,.route-stop-row:not(.completed){opacity:1!important}"
