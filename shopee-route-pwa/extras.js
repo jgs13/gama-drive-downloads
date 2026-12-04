@@ -811,7 +811,7 @@ function makeHome(){
   const items=historyItems();
   if(!items.length){alert("O histórico já está vazio.");return;}
   if(!confirm("Apagar todas as rotas do histórico? Esta ação não pode ser desfeita."))return;
-  localStorage.setItem(H,"[]");refreshHistory();
+  localStorage.setItem(H,"[]");refreshHistory();window.dispatchEvent(new Event("shopee-route-local-change"));
  };
 $("chRecenter").onclick=()=>locateHome(true);
  refreshHistory();
@@ -1105,7 +1105,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   add("Excluir esta rota do histórico",()=>{
    if(!confirm("Apagar esta rota do histórico? Esta ação não pode ser desfeita."))return;
    const items=historyItems();const index=items.findIndex(x=>String(x.id||x.finishedAt||x.createdAt)===String(item.id||item.finishedAt||item.createdAt));
-   if(index>=0){items.splice(index,1);saveItems(items);}
+   if(index>=0){items.splice(index,1);saveItems(items);window.dispatchEvent(new Event("shopee-route-local-change"));}
   },true);
   const close=document.createElement("button");close.textContent="Cancelar";close.onclick=()=>overlay.remove();sheet.append(close);
   overlay.append(sheet);overlay.onclick=e=>{if(e.target===overlay)overlay.remove()};document.body.append(overlay);
