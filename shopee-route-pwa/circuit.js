@@ -7,7 +7,7 @@ css.textContent=`.route-eta{color:#1676d2!important;font-weight:700}.route-stop-
 .route-stop-number{cursor:grab;touch-action:none}.route-filter{margin:0 0 10px}.route-wide{grid-column:1/-1}
 .route-edit-sheet .route-edit-option{margin-top:6px;font-weight:700}#toggleManualForm{width:auto;margin:0;min-height:38px}`;
 document.head.append(css);
-document.querySelectorAll(".google-feature-hidden").forEach(n=>n.remove());
+// Google Maps permanece como provedor opcional e independente; Geoapify não é alterada.
 $("openMapGoogle")?.remove();
 (()=>{
  const form=$("stopForm");if(!form)return;
