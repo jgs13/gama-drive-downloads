@@ -49,18 +49,18 @@
           <div class="input-action"><input id="geoapifyApiKey" type="password" autocomplete="off" placeholder="Cole sua chave própria para substituir a padrão"><button type="button" class="secondary" id="saveGeoapifyKey">Salvar</button></div>
           <p class="hint" id="geoapifyKeyStatus" aria-live="polite">A configuração padrão é fornecida pelo Gama Drive. Se informar uma chave própria, ela ficará salva somente neste aparelho.</p>
           <p class="hint">A Geoapify atende à pesquisa de endereços, ao mapa de marcação e ao cálculo da navegação. A chave manual é opcional.</p>
-          <div class="google-feature-hidden" hidden><div class="provider-divider"></div>
+          <div class="google-feature-hidden"><div class="provider-divider"></div>
           <label for="googleMapsApiKey">Chave do Google Maps</label>
           <div class="input-action"><input id="googleMapsApiKey" type="password" autocomplete="off" placeholder="Cole sua chave do Google Maps aqui"><button type="button" class="secondary" id="saveGoogleMapsKey">Salvar</button></div>
           <p class="hint" id="googleMapsKeyStatus" aria-live="polite">Chave independente da Geoapify. Salva somente neste aparelho.</p>
-          <p class="hint">O Google Maps pode exigir faturamento ativo na conta Google Cloud e gerar cobranças conforme o uso. Restrinja a chave ao domínio deste aplicativo e às APIs Maps JavaScript, Places API (New) e Geocoding API.</p>
+          <p class="hint">A chave será usada somente neste aparelho. No Google Cloud, ative faturamento e as APIs Maps JavaScript API, Places API (New) e Geocoding API. Restrinja a chave ao domínio publicado deste aplicativo e somente a essas APIs.</p>
         </div>
         </details>
         <label for="geoapifyAddressSearch">Buscar endereço com sugestões automáticas</label>
         <div id="googlePlaceMount" class="google-place-mount"><div class="input-action"><input id="geoapifyAddressSearch" type="search" autocomplete="off" placeholder="Digite rua, número, bairro ou CEP em Anápolis" aria-label="Buscar endereço com sugestões automáticas"><button type="button" class="mic" id="voiceGeoapifySearch" aria-label="Falar endereço para pesquisar" title="Falar endereço para pesquisar" disabled>🎙</button></div><div id="geoapifyAddressResults" class="google-address-results"></div></div>
         <button class="secondary map-open-button" type="button" id="openMapGeoapify">Marcar endereço no mapa</button>
         <p class="hint">Digite pelo menos 3 caracteres e escolha uma sugestão. O endereço e os dados disponíveis serão preenchidos automaticamente. Depois, toque em Salvar pacote. Dados: Geoapify / © OpenStreetMap.</p>
-        <div class="google-feature-hidden" hidden>
+        <div class="google-feature-hidden">
         <label for="googleMapsAddressSearch">Buscar endereço com Google Maps</label>
         <div class="google-place-mount"><div class="input-action"><input id="googleMapsAddressSearch" type="search" autocomplete="off" placeholder="Digite rua, número, bairro ou CEP em Anápolis" aria-label="Buscar endereço com Google Maps"><button type="button" class="mic" id="voiceGoogleMapsSearch" aria-label="Falar endereço para pesquisa Google Maps" title="Falar endereço para pesquisa Google Maps" disabled>🎙</button></div><div id="googleMapsAddressResults" class="google-address-results"></div></div>
         <button class="secondary map-open-button" type="button" id="openMapGoogle">Marcar endereço no mapa</button>
