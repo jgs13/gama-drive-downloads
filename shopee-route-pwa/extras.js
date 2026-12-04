@@ -368,7 +368,8 @@
       document.body.appendChild(a);
       a.click();
       a.remove();
-      URL.revokeObjectURL(url);
+      // No Android, revogar imediatamente pode interromper o início do download.
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
     } catch (err) {
       alert("Erro ao exportar: " + (err.message || err));
     } finally {
@@ -1101,4 +1102,48 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   });
  };
  refreshHistory();
+})();
+
+
+/* ---------- proteção local contra perda acidental durante exportações ---------- */
+(function installLocalExportSafety(){
+  "use strict";
+  var BACKUP_KEY = "shopeeRouteLocalSafetyBackup";
+  function clone(value){return value==null?value:JSON.parse(JSON.stringify(value));}
+  function makeBackup(){
+    try{
+      var savedStops = typeof stops !== "undefined" && Array.isArray(stops) ? clone(stops) : [];
+      var savedRoute = typeof activeRoute !== "undefined" && activeRoute ? clone(activeRoute) : null;
+      // Nunca substitui uma cópia válida por um estado vazio.
+      if(!savedStops.length && !(savedRoute && Array.isArray(savedRoute.stops) && savedRoute.stops.length)) return;
+      localStorage.setItem(BACKUP_KEY, JSON.stringify({
+        version: 1,
+        savedAt: new Date().toISOString(),
+        stops: savedStops,
+        activeRoute: savedRoute
+      }));
+    }catch(error){console.warn("Não foi possível criar a cópia local de segurança:",error);}
+  }
+  if(typeof save === "function"){
+    var originalSave = save;
+    save = function(){
+      var result = originalSave.apply(this, arguments);
+      makeBackup();
+      return result;
+    };
+  }
+  if(typeof routeSave === "function"){
+    var originalRouteSave = routeSave;
+    routeSave = function(){
+      var result = originalRouteSave.apply(this, arguments);
+      makeBackup();
+      return result;
+    };
+  }
+  document.addEventListener("click",function(event){
+    if(event.target && event.target.closest && event.target.closest("#exportButton,#csvButton,#exExportCustom")) makeBackup();
+  },true);
+  window.addEventListener("pagehide",makeBackup);
+  // Primeira cópia dos dados que já estão salvos neste aparelho.
+  makeBackup();
 })();
