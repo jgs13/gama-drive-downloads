@@ -172,100 +172,32 @@
  async function pushState(state,baseVersion){
   return api("syncShopeeRoute",{operation:"put",state,baseVersion});
  }
- async function push(){
-  if(!ready||busy||!navigator.onLine)return;
-  busy=true;
-  try{
-   let mine=merge(baseState||empty(),pack(),baseState||empty());
-   if(equal(mine,baseState||empty())){status("Sincronizado","Não há alterações pendentes para enviar.");return;}
-   for(let attempt=0;attempt<4;attempt++){
-    const result=await pushState(mine,version);
-    if(result.conflict){
-     const remote=result.state||empty();
-     const merged=merge(baseState||empty(),mine,remote);
-     baseState=remote;version=Number(result.version)||0;mine=merged;
-     continue;
-    }
-    version=Number(result.version)||version+1;
-    baseState=copy(mine);
-    if(!equal(pack(),mine))apply(mine);
-    status("Sincronizado","Rotas, pacotes e progresso salvos na sua conta Gama Drive.");
-    return;
-   }
-   status("Sincronização pendente","Houve muitas alterações simultâneas. Tente novamente em alguns segundos.",true);
-  }catch(error){status("Falha na sincronização",error.message||String(error),true);}
-  finally{busy=false;}
- }
- async function pull(){
-  if(!ready||busy||!navigator.onLine)return;
-  busy=true;
-  try{
-   const remote=await getRemote();
-   const mine=pack();
-   if(remote.version!==version){
-    const merged=merge(baseState||empty(),mine,remote.state||empty());
-    baseState=copy(remote.state||empty());version=remote.version;
-    if(!equal(merged,mine))apply(merged);
-    if(!equal(merged,remote.state||empty()))await pushStateLoop(merged);
-    else status("Sincronizado","Atualizações recebidas do outro celular.");
-   }else{
-    const pending=merge(baseState||empty(),mine,baseState||empty());
-    if(!equal(pending,baseState||empty()))await pushStateLoop(pending);
-   }
-  }catch(error){status("Reconectando...",error.message||String(error),true);}
-  finally{busy=false;}
- }
- async function pushStateLoop(state){
-  let mine=state;
-  for(let attempt=0;attempt<4;attempt++){
-   const result=await pushState(mine,version);
-   if(result.conflict){
-    const remote=result.state||empty();
-    mine=merge(baseState||empty(),mine,remote);
-    baseState=remote;version=Number(result.version)||0;continue;
-   }
-   version=Number(result.version)||version+1;baseState=copy(mine);
-   if(!equal(pack(),mine))apply(mine);
-   status("Sincronizado","Alterações dos dois celulares foram mescladas.");
-   return;
-  }
-  throw new Error("Muitas alterações simultâneas. Tente novamente.");
- }
- function queue(){
-  if(!ready||guard)return;
-  clearTimeout(timer);timer=setTimeout(push,450);
- }
- function hookStorage(){
-  const originalSet=Storage.prototype.setItem,originalRemove=Storage.prototype.removeItem;
-  Storage.prototype.setItem=function(key,value){
-   originalSet.call(this,key,value);
-   if(this===localStorage&&Object.values(KEYS).includes(key))queue();
-  };
-  Storage.prototype.removeItem=function(key){
-   originalRemove.call(this,key);
-   if(this===localStorage&&Object.values(KEYS).includes(key))queue();
-  };
-  addEventListener("online",async()=>{status("Reconectando...","Internet voltou. Atualizando a rota.");if(initialized){await pull();await push();}else boot();});
-  addEventListener("offline",()=>status("Offline","As alterações ficam salvas neste aparelho e serão sincronizadas quando a internet voltar."));
- }
  async function boot(){
   if(booting||initialized)return;
   booting=true;
   try{
    await authenticate();
    window.dispatchEvent(new Event("shopee-route-auth-ready"));
-   const local=pack(),remote=await getRemote();
+   const remote=await getRemote();
    baseState=copy(remote.state||empty());version=remote.version;
-   const merged=merge(empty(),local,remote.state||empty());
-   if(!equal(merged,remote.state||empty()))apply(merged);
-   if(!equal(merged,remote.state||empty()))await pushStateLoop(merged);
-   else status("Sincronizado","Conta Gama Drive conectada. A rota será atualizada nos dois celulares.");
+   const cloud=remote.state||empty();
+   const hasCloudData=remote.version>0||
+    Object.keys(cloud.stops||{}).length>0||
+    Object.keys(cloud.history||{}).length>0||
+    !!cloud.activeRoute;
+   if(hasCloudData){
+    apply(cloud);
+    status("Dados da nuvem carregados","Esta é a cópia salva na sua conta Gama Drive.");
+   }else{
+    status("Conta conectada","Ainda não há dados salvos na nuvem. Os dados deste aparelho foram mantidos.");
+   }
    initialized=true;
-   if(!pollTimer)pollTimer=setInterval(pull,4500);
   }catch(error){
    status("Aguardando conexão",error.message||"Abra o Shopee Route pelo Gama Drive.",true);
   }finally{booting=false;}
  }
+ addEventListener("online",()=>{if(!initialized)boot();});
+ addEventListener("offline",()=>status("Offline","Os dados ficam salvos somente neste aparelho até uma nova entrada conectada."));
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);
  else boot();
 })();
