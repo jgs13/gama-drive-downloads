@@ -172,6 +172,34 @@
  async function pushState(state,baseVersion){
   return api("syncShopeeRoute",{operation:"put",state,baseVersion});
  }
+ async function saveToCloud(){
+  const button=$("saveCloudButton");
+  if(busy)return;
+  if(!initialized||!ready){
+   status("Aguardando conta","Entre no Shopee Route pelo Gama Drive antes de salvar.",true);
+   return;
+  }
+  if(!navigator.onLine){
+   status("Sem conexão","Conecte-se à internet para salvar a cópia na nuvem.",true);
+   return;
+  }
+  busy=true;if(button)button.disabled=true;
+  status("Salvando...","Enviando uma cópia completa deste aparelho para sua conta Gama Drive.");
+  try{
+   const state=pack();
+   const result=await pushState(state,version);
+   version=Number(result.version)||version+1;
+   baseState=copy(state);
+   status("Salvo na nuvem","Cópia atualizada. Ao entrar em outro aparelho, esta versão será carregada.");
+  }catch(error){
+   const conflict=/conflito|versão|version|alterad|desatualiz/i.test(error.message||"");
+   status(conflict?"Nuvem alterada":"Não foi possível salvar",
+    conflict?"A cópia da nuvem mudou desde seu último acesso. Entre novamente para carregar a versão atual antes de salvar. Nenhum dado foi sobrescrito.":(error.message||"Verifique a conexão e tente novamente."),
+    true);
+  }finally{
+   busy=false;if(button)button.disabled=!initialized||!navigator.onLine;
+  }
+ }
  async function boot(){
   if(booting||initialized)return;
   booting=true;
@@ -187,17 +215,23 @@
     !!cloud.activeRoute;
    if(hasCloudData){
     apply(cloud);
-    status("Dados da nuvem carregados","Esta é a cópia salva na sua conta Gama Drive.");
+    status("Dados da nuvem carregados","Esta é a cópia salva na sua conta Gama Drive. Alterações locais só vão para a nuvem quando você tocar em Salvar na nuvem.");
    }else{
-    status("Conta conectada","Ainda não há dados salvos na nuvem. Os dados deste aparelho foram mantidos.");
+    status("Conta conectada","Ainda não há dados salvos na nuvem. Os dados deste aparelho foram mantidos; toque em Salvar na nuvem para criar a primeira cópia.");
    }
    initialized=true;
+   const button=$("saveCloudButton");if(button)button.disabled=!navigator.onLine;
   }catch(error){
    status("Aguardando conexão",error.message||"Abra o Shopee Route pelo Gama Drive.",true);
   }finally{booting=false;}
  }
- addEventListener("online",()=>{if(!initialized)boot();});
- addEventListener("offline",()=>status("Offline","Os dados ficam salvos somente neste aparelho até uma nova entrada conectada."));
+ const saveButton=$("saveCloudButton");
+ if(saveButton)saveButton.addEventListener("click",saveToCloud);
+ addEventListener("online",()=>{if(!initialized)boot();else if($("saveCloudButton"))$("saveCloudButton").disabled=!ready;});
+ addEventListener("offline",()=>{
+  if($("saveCloudButton"))$("saveCloudButton").disabled=true;
+  status("Offline","As alterações ficam neste aparelho. Para enviar à nuvem, reconecte-se e toque em Salvar na nuvem.");
+ });
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);
  else boot();
 })();
