@@ -1009,3 +1009,75 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   }
  };
 })();
+
+
+/* ---------- ações do histórico: editar, excluir, copiar, compartilhar e duplicar ---------- */
+(function installHistoryActions(){
+ "use strict";
+ var pressTimer=null,longPressed=false;
+ function activeInProgress(){return typeof activeRoute!=="undefined"&&activeRoute&&!activeRoute.finishedAt&&!historyView;}
+ function saveItems(items){localStorage.setItem(H,JSON.stringify(items));refreshHistory();}
+ function routeText(item){
+  return ["Rota — "+dateLabel(item.finishedAt||item.createdAt),
+   (item.total||item.stops?.length||0)+" paradas",
+   ...(item.stops||[]).map((s,i)=>(i+1)+". "+(s.address||"Endereço")+" — "+(s.status==="delivered"?"Entregue":s.status==="failed"?"Não entregue":"Pendente"))].join("\n");
+ }
+ function actionSheet(item){
+  document.querySelector(".ch-route-actions")?.remove();
+  const overlay=document.createElement("div");overlay.className="ch-history-detail ch-route-actions";
+  const sheet=document.createElement("section");sheet.className="ch-history-sheet";
+  const title=document.createElement("h2");title.textContent="O que deseja fazer com esta rota?";
+  const sub=document.createElement("p");sub.textContent=dateLabel(item.finishedAt||item.createdAt);
+  sheet.append(title,sub);
+  const add=(label,fn,danger)=>{const b=document.createElement("button");b.type="button";b.className=danger?"ch-action danger":"ch-action";b.textContent=label;b.onclick=()=>{overlay.remove();fn()};sheet.append(b)};
+  add("✎ Editar rota novamente",()=>{
+   if(!item.routeSnapshot){alert("Esta rota antiga não tem dados completos para edição.");return;}
+   if(activeInProgress()&&!confirm("Existe outra rota em andamento. Deseja substituí-la?"))return;
+   reopenSnapshot(item);
+  });
+  add("⧉ Duplicar rota",()=>{
+   if(!item.routeSnapshot){alert("Esta rota antiga não tem dados completos para duplicação.");return;}
+   if(activeInProgress()&&!confirm("Existe outra rota em andamento. Deseja substituí-la?"))return;
+   const copy=JSON.parse(JSON.stringify(item.routeSnapshot));
+   copy.createdAt=new Date().toISOString();delete copy.finishedAt;delete copy.historyViewedAt;
+   copy.stops=(copy.stops||[]).map(s=>({...s,status:"pending",updatedAt:null,failureReason:""}));
+   activeRoute=copy;historyView=false;previousActive=null;routeSelectedId=copy.stops[0]?.id||null;
+   if(typeof routeSave==="function")routeSave();
+   overlay.remove();$("circuitHome").hidden=true;$("routeScreen").classList.remove("hidden");document.querySelector("main").classList.add("hidden");
+   routeInitMap().then(()=>{routeRender();routeDraw();}).catch(e=>alert(e.message||String(e)));
+   addHomeBack();
+  });
+  add("▤ Copiar rota",async()=>{
+   const value=routeText(item);
+   try{await navigator.clipboard.writeText(value);alert("Dados da rota copiados.");}
+   catch(_){const area=document.createElement("textarea");area.value=value;document.body.append(area);area.select();document.execCommand("copy");area.remove();alert("Dados da rota copiados.");}
+  });
+  add("↗ Compartilhar rota",async()=>{
+   const value=routeText(item);
+   try{if(navigator.share)await navigator.share({title:"Rota Shopee Route",text:value});else{await navigator.clipboard.writeText(value);alert("Compartilhamento não disponível. Dados copiados para você enviar.");}}
+   catch(e){if(e.name!=="AbortError")alert("Não foi possível compartilhar esta rota.");}
+  });
+  add("Excluir do histórico",()=>{
+   if(!confirm("Apagar esta rota do histórico? Esta ação não pode ser desfeita."))return;
+   const items=historyItems();const index=items.findIndex(x=>String(x.id||x.finishedAt||x.createdAt)===String(item.id||item.finishedAt||item.createdAt));
+   if(index>=0){items.splice(index,1);saveItems(items);}
+  },true);
+  const close=document.createElement("button");close.textContent="Cancelar";close.onclick=()=>overlay.remove();sheet.append(close);
+  overlay.append(sheet);overlay.onclick=e=>{if(e.target===overlay)overlay.remove()};document.body.append(overlay);
+ }
+ var originalRefresh=refreshHistory;
+ refreshHistory=function(){
+  originalRefresh();
+  const list=$("chHistoryList");if(!list)return;
+  Array.from(list.querySelectorAll(".ch-history-item")).forEach((b,index)=>{
+   const item=historyItems()[index];if(!item)return;
+   b.style.position="relative";b.style.paddingRight="52px";
+   const more=document.createElement("button");more.type="button";more.className="ch-history-more";more.textContent="⋮";more.setAttribute("aria-label","Ações da rota");more.onclick=e=>{e.stopPropagation();actionSheet(item);};
+   b.append(more);
+   b.addEventListener("pointerdown",()=>{longPressed=false;pressTimer=setTimeout(()=>{longPressed=true;actionSheet(item);},650);});
+   ["pointerup","pointercancel","pointerleave"].forEach(type=>b.addEventListener(type,()=>clearTimeout(pressTimer)));
+   b.addEventListener("click",e=>{if(longPressed){e.preventDefault();e.stopImmediatePropagation();longPressed=false;}},{capture:true});
+  });
+ };
+ refreshHistory();
+})();
