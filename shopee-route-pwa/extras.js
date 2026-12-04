@@ -763,3 +763,103 @@
   installUI();
   render();
 })();
+/* Circuit-style map home, drawer, route history and package outcome icons. */
+(function(){
+"use strict";
+const $=id=>document.getElementById(id),H="shopeeRouteHistory",A="shopeeRouteActivePlan";
+let homeMap=null,previousActive=null,historyView=false;
+const css=document.createElement("style");
+css.textContent=[
+"#circuitHome{position:fixed;inset:0;z-index:8800;background:#eef1f4;color:#17212b;display:flex;flex-direction:column}",
+"#circuitHome[hidden],#circuitDrawer[hidden]{display:none!important}",
+".ch-map-wrap{position:relative;flex:1;min-height:0}#circuitHomeMap{position:absolute;inset:0;background:#e8edf0}#circuitHomeMap .leaflet-container{width:100%;height:100%}",
+".ch-top{position:absolute;z-index:500;top:calc(10px + env(safe-area-inset-top,0px));left:12px;right:12px;display:flex;align-items:center;gap:12px;pointer-events:none}",
+".ch-menu{pointer-events:auto;width:48px;height:48px;border:0;border-radius:14px;background:#fff;color:#17212b;box-shadow:0 3px 14px #14202e30;font-size:25px}",
+".ch-brand{pointer-events:auto;background:#fff;border-radius:14px;padding:9px 13px;box-shadow:0 3px 14px #14202e22;font-weight:800}.ch-brand small{display:block;font-size:10px;color:#687586;font-weight:600;margin-top:2px}",
+".ch-location{position:absolute;z-index:450;right:14px;top:76px;width:46px;height:46px;border:0;border-radius:50%;background:#fff;box-shadow:0 3px 14px #14202e30;font-size:20px;color:#1874ff}",
+".ch-bottom{position:absolute;z-index:450;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center}.ch-add{width:min(100%,440px);min-height:54px;border:0;border-radius:15px;background:#1874ff;color:#fff;font-size:16px;font-weight:800;box-shadow:0 5px 18px #145acb55}",
+"#circuitDrawer{position:fixed;inset:0;z-index:10000;background:#0b142455;display:flex}.ch-drawer{width:min(86vw,370px);height:100%;background:#fff;box-shadow:8px 0 30px #0003;display:flex;flex-direction:column;padding:calc(18px + env(safe-area-inset-top,0px)) 16px calc(14px + env(safe-area-inset-bottom,0px));overflow:auto}",
+".ch-drawer-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}.ch-drawer-head strong{font-size:20px}.ch-close{width:40px;height:40px;border:0;border-radius:10px;background:#f1f3f6;font-size:22px}",
+".ch-new{width:100%;min-height:50px;border:0;border-radius:12px;background:#1874ff;color:white;font-size:15px;font-weight:800;text-align:left;padding:0 16px}.ch-history-title{font-size:12px;letter-spacing:.08em;color:#748092;font-weight:800;margin:24px 4px 10px}.ch-history-list{display:flex;flex-direction:column;gap:8px}",
+".ch-history-item{border:1px solid #e4e8ee;border-radius:12px;background:#fff;padding:12px;text-align:left;color:#17212b}.ch-history-item strong{display:block;font-size:14px}.ch-history-item span{display:block;font-size:12px;color:#6b7786;margin-top:5px}.ch-empty{padding:16px 10px;color:#7a8796;font-size:13px;line-height:1.45}",
+".ch-history-detail{position:fixed;inset:0;z-index:10100;background:#10182877;display:flex;align-items:flex-end}.ch-history-sheet{background:#fff;width:100%;max-height:78dvh;overflow:auto;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom,0px))}.ch-history-sheet h2{font-size:19px;margin:0 0 6px}.ch-history-sheet p{font-size:13px;color:#687586}.ch-history-stop{padding:10px 0;border-bottom:1px solid #edf0f3;font-size:13px}.ch-history-stop b{display:block;margin-bottom:3px}.ch-history-actions{display:flex;gap:8px;margin-top:16px}.ch-history-actions button{flex:1;min-height:44px;border-radius:10px;border:1px solid #d8e0e9;background:#fff;font-weight:700}.ch-history-actions .primary{background:#1874ff;color:#fff;border:0}",
+".ch-back{position:fixed;z-index:8900;top:calc(12px + env(safe-area-inset-top,0px));left:12px;min-height:42px;border:0;border-radius:12px;background:#fff;color:#17212b;padding:0 14px;box-shadow:0 3px 14px #14202e30;font-weight:700}",
+"#routeDelivered,#routeFailed{display:flex!important;align-items:center;justify-content:center;min-height:48px!important;font-size:0!important;padding:5px!important;border-radius:12px!important}#routeDelivered svg,#routeFailed svg{width:29px;height:29px;display:block}#routeDelivered{background:#e9f8ef!important;border:1px solid #b8e8c8!important;color:#159447!important}#routeFailed{background:#fff0f0!important;border:1px solid #f1c3c3!important;color:#d83232!important}.route-actions{grid-template-columns:1fr 1fr!important}",
+"@media(min-width:700px){.ch-drawer{width:390px}.ch-top{left:20px;right:20px}.ch-bottom{bottom:24px}}"
+].join("\n");
+document.head.append(css);
+function historyItems(){try{return JSON.parse(localStorage.getItem(H)||"[]")||[]}catch(_){return[]}}
+function dateLabel(v){const d=new Date(v);return Number.isNaN(d.getTime())?"Data não informada":d.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"short",year:"numeric"})}
+function drawer(show){$("circuitDrawer").hidden=!show;if(show)refreshHistory()}
+function refreshHistory(){
+ const list=$("chHistoryList");if(!list)return;list.replaceChildren();const items=historyItems();
+ if(!items.length){const p=document.createElement("div");p.className="ch-empty";p.textContent="As rotas finalizadas aparecerão aqui, organizadas por data.";list.append(p);return}
+ items.forEach((item,i)=>{const b=document.createElement("button");b.type="button";b.className="ch-history-item";const d=document.createElement("strong");d.textContent=dateLabel(item.finishedAt||item.createdAt);const s=document.createElement("span");s.textContent=(item.total||item.stops?.length||0)+" paradas • "+(item.delivered||0)+" entregues • "+(item.failed||0)+" não entregues";b.append(d,s);b.onclick=()=>showHistory(item);list.append(b)})
+}
+function makeHome(){
+ if($("circuitHome"))return;
+ const home=document.createElement("section");home.id="circuitHome";
+ home.innerHTML='<div class="ch-map-wrap"><div id="circuitHomeMap" aria-label="Mapa principal"></div><div class="ch-top"><button class="ch-menu" id="chOpenDrawer" aria-label="Abrir menu">☰</button><div class="ch-brand">Shopee Route<small>Mapa de entregas</small></div></div><button class="ch-location" id="chRecenter" aria-label="Centralizar mapa">◎</button><div class="ch-bottom"><button class="ch-add" id="chAddRoute">＋ Adicionar nova rota</button></div></div>';
+ document.body.append(home);
+ const dr=document.createElement("div");dr.id="circuitDrawer";dr.hidden=true;
+ dr.innerHTML='<aside class="ch-drawer" aria-label="Menu de rotas"><div class="ch-drawer-head"><strong>Minhas rotas</strong><button class="ch-close" id="chCloseDrawer" aria-label="Fechar menu">×</button></div><button class="ch-new" id="chNewRoute">＋ Adicionar nova rota</button><div class="ch-history-title">HISTÓRICO DE ROTAS</div><div class="ch-history-list" id="chHistoryList"></div></aside>';
+ document.body.append(dr);
+ $("chOpenDrawer").onclick=()=>drawer(true);$("chCloseDrawer").onclick=()=>drawer(false);dr.addEventListener("click",e=>{if(e.target===dr)drawer(false)});
+ $("chAddRoute").onclick=beginNewRoute;$("chNewRoute").onclick=beginNewRoute;
+ $("chRecenter").onclick=()=>{if(homeMap&&navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>homeMap.setView([p.coords.latitude,p.coords.longitude],16),()=>{})};
+ refreshHistory();
+}
+function beginNewRoute(){
+ drawer(false);
+ if(typeof activeRoute!=="undefined"&&activeRoute&&!activeRoute.finishedAt){if(confirm("Existe uma rota em andamento. Deseja retomá-la?")){$("circuitHome").hidden=true;$("openRoutePlanner")?.click();return}}
+ $("circuitHome").hidden=true;document.querySelector("main").classList.remove("hidden");$("routeScreen").classList.add("hidden");
+ window.scrollTo(0,0);$("stopForm")?.classList.remove("hidden");if($("toggleManualForm"))$("toggleManualForm").textContent="Fechar";
+}
+function showHistory(item){
+ drawer(false);const overlay=document.createElement("div");overlay.className="ch-history-detail";const sheet=document.createElement("section");sheet.className="ch-history-sheet";
+ const h=document.createElement("h2");h.textContent="Rota de "+dateLabel(item.finishedAt||item.createdAt);const p=document.createElement("p");p.textContent=(item.total||item.stops?.length||0)+" paradas • "+(item.delivered||0)+" entregues • "+(item.failed||0)+" não entregues";sheet.append(h,p);
+ (item.stops||[]).forEach((s,i)=>{const row=document.createElement("div");row.className="ch-history-stop";const b=document.createElement("b");b.textContent=(i+1)+". "+(s.address||"Endereço");const t=document.createElement("span");t.textContent=[s.neighborhood,s.packages?s.packages+" pacote(s)":null,s.status==="delivered"?"Entregue":s.status==="failed"?"Não entregue":"Pendente"].filter(Boolean).join(" • ");row.append(b,t);sheet.append(row)});
+ const actions=document.createElement("div");actions.className="ch-history-actions";const close=document.createElement("button");close.textContent="Fechar";close.onclick=()=>overlay.remove();actions.append(close);
+ if(item.routeSnapshot?.stops?.length){const open=document.createElement("button");open.className="primary";open.textContent="Abrir rota no mapa";open.onclick=()=>{overlay.remove();reopenSnapshot(item)};actions.append(open)}
+ else{const note=document.createElement("p");note.textContent="Registro antigo: endereços e resumo disponíveis. Esta rota ainda não possui coordenadas salvas para reabrir no mapa.";sheet.append(note)}
+ sheet.append(actions);overlay.append(sheet);overlay.onclick=e=>{if(e.target===overlay)overlay.remove()};document.body.append(overlay);
+}
+function reopenSnapshot(item){
+ if(typeof activeRoute==="undefined"||typeof routePrepare!=="function")return;
+ previousActive=activeRoute?JSON.parse(JSON.stringify(activeRoute)):null;
+ activeRoute=JSON.parse(JSON.stringify(item.routeSnapshot));activeRoute.finishedAt=null;activeRoute.historyViewedAt=new Date().toISOString();
+ routeSelectedId=activeRoute.stops.find(s=>s.status==="pending")?.id||activeRoute.stops[0]?.id||null;historyView=true;localStorage.setItem(A,JSON.stringify(activeRoute));
+ $("circuitHome").hidden=true;$("routeTitle").textContent="Histórico • "+dateLabel(item.finishedAt||item.createdAt);$("routeScreen").classList.remove("hidden");document.querySelector("main").classList.add("hidden");
+ routePrepare();setTimeout(()=>{routeRender?.();routeDraw?.()},500);addHomeBack();
+}
+function addHomeBack(){
+ if($("chBackHome"))return;const b=document.createElement("button");b.id="chBackHome";b.className="ch-back";b.textContent="← Mapa";b.onclick=()=>{
+  routePauseNavigation?.();routeStopGPS?.();$("routeScreen").classList.add("hidden");$("circuitHome").hidden=false;document.querySelector("main").classList.add("hidden");
+  if(historyView){activeRoute=previousActive;historyView=false;if(activeRoute)localStorage.setItem(A,JSON.stringify(activeRoute));else localStorage.removeItem(A)}
+  b.remove();refreshHistory();setTimeout(()=>homeMap?.invalidateSize(),100);
+ };document.body.append(b);
+}
+async function initHomeMap(){
+ try{if(typeof loadLeaflet!=="function")return;const L=await loadLeaflet();if(homeMap)return;homeMap=L.map("circuitHomeMap",{zoomControl:false,scrollWheelZoom:true}).setView([-16.3281,-48.9530],13);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap contributors",maxZoom:19,subdomains:"abcd"}).addTo(homeMap);setTimeout(()=>homeMap?.invalidateSize(),180)}catch(e){console.warn("Mapa inicial indisponível:",e)}
+}
+function outcomeIcons(){
+ const d=$("routeDelivered"),f=$("routeFailed");
+ if(d){d.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 10 12-6 12 6v13l-12 6-12-6z"/><path d="m4 10 12 6 12-6M16 16v13M10 7l12 6"/><path d="m12 20 3 3 6-7" stroke-width="2.8"/></svg>';d.title="Marcar como entregue";d.setAttribute("aria-label","Marcar como entregue")}
+ if(f){f.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 10 12-6 12 6v13l-12 6-12-6z"/><path d="m4 10 12 6 12-6M16 16v13M10 7l12 6"/><path d="m12 18 8 8m0-8-8 8" stroke-width="2.8"/></svg>';f.title="Marcar como não entregue";f.setAttribute("aria-label","Marcar como não entregue")}
+}
+function captureHistorySnapshot(){
+ const finish=$("finishRoute");if(!finish)return;
+ finish.addEventListener("click",()=>{
+  const snapshot=typeof activeRoute!=="undefined"&&activeRoute?JSON.parse(JSON.stringify(activeRoute)):null;
+  setTimeout(()=>{if(!snapshot)return;const items=historyItems(),i=items.findIndex(x=>x.id===snapshot.createdAt);if(i>=0){items[i].routeSnapshot=snapshot;items[i].stops=snapshot.stops.map(s=>({...s}));localStorage.setItem(H,JSON.stringify(items));refreshHistory()}},0)
+ });
+}
+function boot(){
+ makeHome();outcomeIcons();captureHistorySnapshot();
+ $("closeRouteScreen")?.addEventListener("click",()=>setTimeout(()=>{if(historyView)return;$("routeScreen").classList.add("hidden");$("circuitHome").hidden=false;document.querySelector("main").classList.add("hidden");refreshHistory();homeMap?.invalidateSize()},0));
+ $("finishRoute")?.addEventListener("click",()=>setTimeout(()=>{if($("routeScreen").classList.contains("hidden")||activeRoute?.finishedAt){$("routeScreen").classList.add("hidden");$("circuitHome").hidden=false;document.querySelector("main").classList.add("hidden")}refreshHistory()},0));
+ if(typeof activeRoute!=="undefined"&&activeRoute&&!activeRoute.finishedAt){$("circuitHome").hidden=true;$("openRoutePlanner")?.click()}
+ else{$("routeScreen").classList.add("hidden");document.querySelector("main").classList.add("hidden");$("circuitHome").hidden=false;initHomeMap()}
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
+})();
