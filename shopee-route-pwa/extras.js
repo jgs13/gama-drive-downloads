@@ -830,6 +830,7 @@ function beginNewRoute(){
     const failed=(snapshot.stops||[]).filter(s=>s.status==="failed").length;
     items.unshift({id,createdAt:snapshot.createdAt,finishedAt:new Date().toISOString(),interrupted:true,stops:(snapshot.stops||[]).map(s=>({...s})),total:(snapshot.stops||[]).length,delivered:done,failed,routeSnapshot:snapshot});
     localStorage.setItem(H,JSON.stringify(items.slice(0,100)));
+    window.dispatchEvent(new Event("shopee-route-local-change"));
    }
    try{routePauseNavigation?.();routeStopGPS?.();}catch(_){}
   }
