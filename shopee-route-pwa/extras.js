@@ -806,7 +806,7 @@ function makeHome(){
  document.body.append(dr);
  $("chOpenDrawer").onclick=()=>drawer(true);$("chCloseDrawer").onclick=()=>drawer(false);dr.addEventListener("click",e=>{if(e.target===dr)drawer(false)});
  $("chAddRoute").onclick=beginNewRoute;$("chNewRoute").onclick=beginNewRoute;
- $("chRecenter").onclick=()=>{if(homeMap&&navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>homeMap.setView([p.coords.latitude,p.coords.longitude],16),()=>{})};
+$("chRecenter").onclick=()=>locateHome(true);
  refreshHistory();
 }
 function beginNewRoute(){
@@ -844,8 +844,29 @@ function addHomeBack(){
  };document.body.append(b);
 }
 async function initHomeMap(){
- try{if(typeof loadLeaflet!=="function")return;const L=await loadLeaflet();if(homeMap)return;homeMap=L.map("circuitHomeMap",{zoomControl:false,scrollWheelZoom:true}).setView([-16.3281,-48.9530],13);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap contributors",maxZoom:19,subdomains:"abcd"}).addTo(homeMap);setTimeout(()=>homeMap?.invalidateSize(),180)}catch(e){console.warn("Mapa inicial indisponível:",e)}
+  try{if(typeof loadLeaflet!=="function")return;const L=await loadLeaflet();if(homeMap)return;homeMap=L.map("circuitHomeMap",{zoomControl:false,scrollWheelZoom:true}).setView([-16.3281,-48.9530],13);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap contributors",maxZoom:19,subdomains:"abcd"}).addTo(homeMap);setTimeout(()=>homeMap?.invalidateSize(),180);locateHome(false)}catch(e){console.warn("Mapa inicial indisponível:",e)}
 }
+ function locateHome(showError){
+  const button=$("chRecenter");
+  if(!homeMap)return;
+  if(!navigator.geolocation){if(showError)alert("Este navegador não disponibiliza localização. Verifique as permissões do aparelho.");return;}
+  if(button){button.disabled=true;button.textContent="…";}
+  navigator.geolocation.getCurrentPosition(p=>{
+   const lat=Number(p.coords.latitude),lng=Number(p.coords.longitude),accuracy=Math.max(10,Number(p.coords.accuracy)||30);
+   if(button){button.disabled=false;button.textContent="◎";}
+   if(!Number.isFinite(lat)||!Number.isFinite(lng)){if(showError)alert("O GPS retornou uma posição inválida.");return;}
+   const L=window.L;if(!L)return;
+   if(homeLocationMarker)homeLocationMarker.setLatLng([lat,lng]);
+   else homeLocationMarker=L.circleMarker([lat,lng],{radius:9,color:"#fff",weight:3,fillColor:"#1874ff",fillOpacity:1}).addTo(homeMap).bindPopup("Você está aqui");
+   if(homeAccuracyCircle)homeAccuracyCircle.setLatLng([lat,lng]).setRadius(accuracy);
+   else homeAccuracyCircle=L.circle([lat,lng],{radius:accuracy,color:"#1874ff",weight:1,opacity:.35,fillColor:"#1874ff",fillOpacity:.10,interactive:false}).addTo(homeMap);
+   homeLocationMarker.bringToFront();homeMap.setView([lat,lng],16,{animate:true});
+   if(button)button.title="Sua localização atual";
+  },e=>{
+   if(showError){const message=e.code===1?"Permita a localização do Shopee Route nas configurações do navegador/aparelho.":e.code===3?"O GPS demorou para responder. Ative a localização e tente novamente.":"Não foi possível obter sua localização. Confira se o GPS do aparelho está ativado.";alert(message);}
+   if(button){button.disabled=false;button.textContent="◎";}
+  },{enableHighAccuracy:true,timeout:20000,maximumAge:5000});
+ }
 function outcomeIcons(){
  const d=$("routeDelivered"),f=$("routeFailed");
  if(d){d.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 10 12-6 12 6v13l-12 6-12-6z"/><path d="m4 10 12 6 12-6M16 16v13M10 7l12 6"/><path d="m12 20 3 3 6-7" stroke-width="2.8"/></svg>';d.title="Marcar como entregue";d.setAttribute("aria-label","Marcar como entregue")}
