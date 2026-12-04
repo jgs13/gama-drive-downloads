@@ -26,7 +26,9 @@
     </section>
     <section class="panel" id="syncPanel">
       <div class="section-head"><div><h2>Carregar dados da nuvem</h2><p>Conecte sua conta pelo menu <strong>Mais → Shopee Route</strong> do Gama Drive. Ao entrar, o aplicativo carrega a última cópia salva na nuvem.</p></div><span class="counter" id="syncStatus">Aguardando conta</span></div>
-      <p class="hint" id="syncMessage" aria-live="polite">A nuvem é carregada quando você entra na conta. As alterações feitas depois disso ficam salvas somente neste aparelho; não há sincronização automática entre aparelhos.</p>
+      <p class="hint" id="syncMessage" aria-live="polite">A nuvem é carregada quando você entra na conta. As alterações feitas depois disso ficam neste aparelho até você tocar em Salvar na nuvem.</p>
+      <button class="primary" id="saveCloudButton" type="button" disabled>Salvar na nuvem</button>
+      <p class="hint">O botão envia uma cópia completa dos dados deste aparelho. No outro aparelho, entre pela mesma conta para carregar a última cópia salva. Se a nuvem tiver sido atualizada por outro aparelho desde seu último acesso, o salvamento será bloqueado para evitar sobrescrever dados mais recentes.</p>
     </section>
     <section class="panel">
       <div class="section-head"><div><h2>Importar planilha Shopee</h2><p>Selecione uma ou mais planilhas e reúna os pacotes em uma única rota.</p></div></div>
