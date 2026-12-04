@@ -8,7 +8,7 @@ css.textContent=`.route-eta{color:#1676d2!important;font-weight:700}.route-stop-
 .route-edit-sheet .route-edit-option{margin-top:6px;font-weight:700}#toggleManualForm{width:auto;margin:0;min-height:38px}`;
 document.head.append(css);
 // Google Maps permanece como provedor opcional e independente; Geoapify não é alterada.
-$("openMapGoogle")?.remove();
+// Botão do Google Maps permanece disponível como alternativa independente.
 (()=>{
  const form=$("stopForm");if(!form)return;
  const head=form.closest("section")?.querySelector(".section-head");
