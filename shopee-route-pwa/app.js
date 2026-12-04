@@ -937,6 +937,9 @@ async function routePrepare(){
   }
   activeRoute={createdAt:new Date().toISOString(),start,stops:routeOptimizeNearest(routeStops,start),geometry:[],currentIndex:0};
   routeSelectedId=activeRoute.stops[0]?.id||null;routeSave();
+  // A rota preparada passa a ter sua própria cópia. A lista de entrada fica vazia
+  // para que os próximos pacotes pertençam exclusivamente à próxima rota.
+  stops=[];save();
   history.pushState({shopeeRoute:"screen"},"","#route-screen");routeBackState="screen";$("routeTitle").textContent="Rota em andamento";$("routeScreen").classList.remove("hidden");document.querySelector("main").classList.add("hidden");
   try{await routeInitMap();}catch(mapError){console.warn("Mapa indisponível; rota seguirá pela lista e GPS.",mapError);}
   routeCurrentPosition=start;try{if(routeCurrentStop())await routeFetchNavigationLeg(routeCurrentStop());}catch(error){console.warn("Não foi possível traçar o caminho até a próxima parada:",error);}
