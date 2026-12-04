@@ -811,7 +811,11 @@ function makeHome(){
 }
 function beginNewRoute(){
  drawer(false);
- if(typeof activeRoute!=="undefined"&&activeRoute&&!activeRoute.finishedAt){if(confirm("Existe uma rota em andamento. Deseja retomá-la?")){$("circuitHome").hidden=true;$("openRoutePlanner")?.click();return}}
+ if(historyView){activeRoute=previousActive;historyView=false;$("chBackHome")?.remove()}
+ if(typeof activeRoute!=="undefined"&&activeRoute&&!activeRoute.finishedAt){
+  if(confirm("Existe uma rota em andamento. Deseja retomá-la?")){$("circuitHome").hidden=true;$("openRoutePlanner")?.click()}
+  return;
+ }
  $("circuitHome").hidden=true;document.querySelector("main").classList.remove("hidden");$("routeScreen").classList.add("hidden");
  window.scrollTo(0,0);$("stopForm")?.classList.remove("hidden");if($("toggleManualForm"))$("toggleManualForm").textContent="Fechar";
 }
