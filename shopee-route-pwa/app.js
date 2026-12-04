@@ -124,7 +124,7 @@ $("neighborhood")?.addEventListener("input",()=>{if(selectedAddressCandidate?._m
 
 /* Google Maps Places: provedor independente, sem substituir a Geoapify. */
 const GOOGLE_KEY_STORAGE="shopeeRouteGoogleMapsKey";
-const GOOGLE_MAPS_ENABLED=false; // Reativar quando o faturamento Stripe/Google estiver pronto.
+const GOOGLE_MAPS_ENABLED=true; // Integração pronta para receber a chave própria do usuário.
 let googlePlacesPromise=null, googleSessionToken=null, googleRequestId=0, googleTimer=null;
 function googleMapsKey(){return GOOGLE_MAPS_ENABLED?(localStorage.getItem(GOOGLE_KEY_STORAGE)||""):"";}
 function setGoogleMapsStatus(message,bad=false){
@@ -132,7 +132,7 @@ function setGoogleMapsStatus(message,bad=false){
  el.textContent=message;el.classList.toggle("bad",bad);
 }
 let googleMapsScriptPromise=null,googleMapsAuthError=null;
-window.gm_authFailure=()=>{googleMapsAuthError=new Error("O Google recusou a chave. Confira a restrição de site para https://jgs13.github.io/gama-drive-downloads/*, faturamento e APIs autorizadas.");};
+window.gm_authFailure=()=>{googleMapsAuthError=new Error("O Google recusou a chave. Confira se a restrição de site inclui "+location.origin+"/*, se o faturamento está ativo e se as APIs necessárias estão autorizadas.");};
 function loadGoogleLibrary(library){
  const key=googleMapsKey();
  if(!key)return Promise.reject(new Error("Salve sua chave do Google Maps antes de pesquisar."));
