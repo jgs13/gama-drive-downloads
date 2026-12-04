@@ -977,3 +977,35 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   };
  }
 })();
+
+
+/* ---------- confirmação imediata de entregue / não entregue ---------- */
+(function installImmediateOutcomeCommit(){
+ "use strict";
+ if(typeof routeMark!=="function")return;
+ var originalMark=routeMark,markBusy=false;
+ routeMark=async function(status){
+  if(markBusy)return;
+  var target=typeof routeCurrentStop==="function"?routeCurrentStop():null;
+  if(!target)return;
+  markBusy=true;
+  var delivered=$("routeDelivered"),failed=$("routeFailed");
+  if(delivered)delivered.disabled=true;
+  if(failed)failed.disabled=true;
+  try{
+   await originalMark.apply(this,arguments);
+   // Reaplica o resultado à parada exata que estava selecionada no primeiro toque.
+   if(target.status!==status){
+    target.status=status;
+    target.updatedAt=new Date().toISOString();
+   }
+   if(typeof routeSave==="function")routeSave();
+   try{routeDrawSignature="";}catch(_){}
+   if(typeof routeRender==="function")routeRender();
+   if(typeof routeDraw==="function")routeDraw();
+  }finally{
+   markBusy=false;
+   if(typeof routeRender==="function")routeRender();
+  }
+ };
+})();
