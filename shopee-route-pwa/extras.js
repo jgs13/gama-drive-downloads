@@ -794,8 +794,8 @@ function dateLabel(v){const d=new Date(v);return Number.isNaN(d.getTime())?"Data
 function drawer(show){$("circuitDrawer").hidden=!show;if(show)refreshHistory()}
 function refreshHistory(){
  const list=$("chHistoryList");if(!list)return;list.replaceChildren();const items=historyItems();
- if(!items.length){const p=document.createElement("div");p.className="ch-empty";p.textContent="As rotas finalizadas aparecerão aqui, organizadas por data.";list.append(p);return}
- items.forEach((item,i)=>{const b=document.createElement("button");b.type="button";b.className="ch-history-item";const d=document.createElement("strong");d.textContent=dateLabel(item.finishedAt||item.createdAt);const s=document.createElement("span");s.textContent=(item.total||item.stops?.length||0)+" paradas • "+(item.delivered||0)+" entregues • "+(item.failed||0)+" não entregues";b.append(d,s);b.onclick=()=>showHistory(item);list.append(b)})
+ if(!items.length){const p=document.createElement("div");p.className="ch-empty";p.textContent="As rotas finalizadas ou interrompidas aparecerão aqui, organizadas por data.";list.append(p);return}
+ items.forEach((item,i)=>{const b=document.createElement("button");b.type="button";b.className="ch-history-item";const d=document.createElement("strong");d.textContent=dateLabel(item.createdAt||item.finishedAt);const s=document.createElement("span");s.textContent=(item.total||item.stops?.length||0)+" paradas • "+(item.delivered||0)+" entregues • "+(item.failed||0)+" não entregues";b.append(d,s);b.onclick=()=>showHistory(item);list.append(b)})
 }
 function makeHome(){
  if($("circuitHome"))return;
@@ -820,6 +820,7 @@ function beginNewRoute(){
  drawer(false);
  if(historyView){activeRoute=previousActive;historyView=false;$("chBackHome")?.remove()}
  // Ao pedir uma nova rota, arquiva a anterior integralmente e separa a lista nova.
+ const storedActive=(()=>{try{return JSON.parse(localStorage.getItem(A)||"null")}catch(_){return null}})();
  if(typeof activeRoute!=="undefined"&&activeRoute){
   if(!activeRoute.finishedAt){
    const snapshot=JSON.parse(JSON.stringify(activeRoute));
@@ -834,6 +835,9 @@ function beginNewRoute(){
   }
   activeRoute=null;localStorage.removeItem(A);routeSelectedId=null;
   if(typeof stops!=="undefined"){stops=[];localStorage.setItem("shopeeRouteStops","[]");try{save();}catch(_){try{render();}catch(__){}}}
+ }else if(storedActive&&storedActive.finishedAt){
+  // Migração: versões anteriores mantinham os pacotes da rota finalizada na lista de entrada.
+  localStorage.removeItem(A);stops=[];localStorage.setItem("shopeeRouteStops","[]");try{save();}catch(_){try{render();}catch(__){}}
  }
  $("routeScreen").classList.add("hidden");$("circuitHome").hidden=true;document.querySelector("main").classList.remove("hidden");
  window.scrollTo(0,0);$("stopForm")?.classList.remove("hidden");if($("toggleManualForm"))$("toggleManualForm").textContent="Fechar";
@@ -841,7 +845,7 @@ function beginNewRoute(){
 }
 function showHistory(item){
  drawer(false);const overlay=document.createElement("div");overlay.className="ch-history-detail";const sheet=document.createElement("section");sheet.className="ch-history-sheet";
- const h=document.createElement("h2");h.textContent="Rota de "+dateLabel(item.finishedAt||item.createdAt);const p=document.createElement("p");p.textContent=(item.total||item.stops?.length||0)+" paradas • "+(item.delivered||0)+" entregues • "+(item.failed||0)+" não entregues";sheet.append(h,p);
+ const h=document.createElement("h2");h.textContent="Rota de "+dateLabel(item.createdAt||item.finishedAt);const p=document.createElement("p");p.textContent=(item.total||item.stops?.length||0)+" paradas • "+(item.delivered||0)+" entregues • "+(item.failed||0)+" não entregues";sheet.append(h,p);
  (item.stops||[]).forEach((s,i)=>{const row=document.createElement("div");row.className="ch-history-stop";const b=document.createElement("b");b.textContent=(i+1)+". "+(s.address||"Endereço");const t=document.createElement("span");t.textContent=[s.neighborhood,s.packages?s.packages+" pacote(s)":null,s.status==="delivered"?"Entregue":s.status==="failed"?"Não entregue":"Pendente"].filter(Boolean).join(" • ");row.append(b,t);sheet.append(row)});
  const actions=document.createElement("div");actions.className="ch-history-actions";const close=document.createElement("button");close.textContent="Fechar";close.onclick=()=>overlay.remove();actions.append(close);
  if(item.routeSnapshot?.stops?.length){const open=document.createElement("button");open.className="primary";open.textContent="Abrir rota no mapa";open.onclick=()=>{overlay.remove();reopenSnapshot(item)};actions.append(open)}
@@ -853,7 +857,7 @@ function reopenSnapshot(item){
  previousActive=activeRoute?JSON.parse(JSON.stringify(activeRoute)):null;
  activeRoute=JSON.parse(JSON.stringify(item.routeSnapshot));activeRoute.finishedAt=null;activeRoute.historyViewedAt=new Date().toISOString();
  routeSelectedId=activeRoute.stops.find(s=>s.status==="pending")?.id||activeRoute.stops[0]?.id||null;historyView=true;
- $("circuitHome").hidden=true;$("routeTitle").textContent="Histórico • "+dateLabel(item.finishedAt||item.createdAt);$("routeScreen").classList.remove("hidden");document.querySelector("main").classList.add("hidden");
+ $("circuitHome").hidden=true;$("routeTitle").textContent="Histórico • "+dateLabel(item.createdAt||item.finishedAt);$("routeScreen").classList.remove("hidden");document.querySelector("main").classList.add("hidden");
  routeInitMap().then(()=>{routeRender();routeDraw()}).catch(e=>console.warn("Não foi possível abrir o mapa do histórico:",e));addHomeBack();
 }
 function addHomeBack(){
@@ -1059,7 +1063,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
  function activeInProgress(){return typeof activeRoute!=="undefined"&&activeRoute&&!activeRoute.finishedAt&&!historyView;}
  function saveItems(items){localStorage.setItem(H,JSON.stringify(items));refreshHistory();}
  function routeText(item){
-  return ["Rota — "+dateLabel(item.finishedAt||item.createdAt),
+  return ["Rota — "+dateLabel(item.createdAt||item.finishedAt),
    (item.total||item.stops?.length||0)+" paradas",
    ...(item.stops||[]).map((s,i)=>(i+1)+". "+(s.address||"Endereço")+" — "+(s.status==="delivered"?"Entregue":s.status==="failed"?"Não entregue":"Pendente"))].join("\n");
  }
@@ -1068,7 +1072,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   const overlay=document.createElement("div");overlay.className="ch-history-detail ch-route-actions";
   const sheet=document.createElement("section");sheet.className="ch-history-sheet";
   const title=document.createElement("h2");title.textContent="O que deseja fazer com esta rota?";
-  const sub=document.createElement("p");sub.textContent=dateLabel(item.finishedAt||item.createdAt);
+  const sub=document.createElement("p");sub.textContent=dateLabel(item.createdAt||item.finishedAt);
   sheet.append(title,sub);
   const add=(label,fn,danger)=>{const b=document.createElement("button");b.type="button";b.className=danger?"ch-action danger":"ch-action";b.textContent=label;b.onclick=()=>{overlay.remove();fn()};sheet.append(b)};
   add("✎ Editar rota novamente",()=>{
