@@ -868,3 +868,62 @@ function boot(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
 })();
+
+/* ---------- correção do traçado e estabilidade do mapa ---------- */
+(function installRouteMapFix(){
+ "use strict";
+ if(typeof routeInitMap!=="function"||typeof routeDrawProgress!=="function")return;
+ var roadOverlay=null;
+ var originalInit=routeInitMap;
+ routeInitMap=async function(){
+  var result=await originalInit.apply(this,arguments);
+  if(typeof routeMap!=="undefined"&&routeMap){
+   // Mantém o mapa norte-acima: a rotação do Leaflet deixa áreas sem tiles em alguns celulares.
+   try{routeMap.setBearing=undefined;routeMap.options.rotate=false;}catch(_){}
+   setTimeout(function(){
+    try{
+     routeMap.invalidateSize({pan:false});
+     if(typeof routeMapTileLayer!=="undefined"&&routeMapTileLayer&&routeMapTileLayer.redraw)routeMapTileLayer.redraw();
+    }catch(_){}
+   },220);
+  }
+  return result;
+ };
+ function drawRoadOverlay(){
+  if(typeof routeMap==="undefined"||!routeMap||typeof window.L==="undefined")return;
+  var feature=(typeof activeRoute!=="undefined"&&activeRoute&&(activeRoute.currentLegGeometry||activeRoute.currentLeg))||
+    (typeof routeNavLeg!=="undefined"?routeNavLeg:null);
+  var geometry=feature&&feature.geometry;
+  var raw=geometry&&geometry.coordinates;
+  if(!raw||!raw.length)return;
+  var lines=geometry.type==="MultiLineString"?raw:[raw];
+  var paths=lines.map(function(line){return line.filter(function(p){return Array.isArray(p)&&Number.isFinite(Number(p[0]))&&Number.isFinite(Number(p[1]));}).map(function(p){return [Number(p[1]),Number(p[0])];});}).filter(function(line){return line.length>1;});
+  if(!paths.length)return;
+  if(!roadOverlay)roadOverlay=window.L.polyline(paths,{color:"#087cff",weight:8,opacity:1,lineCap:"round",lineJoin:"round",smoothFactor:1,interactive:false}).addTo(routeMap);
+  else roadOverlay.setLatLngs(paths);
+  roadOverlay.bringToFront();
+ }
+ var originalProgress=routeDrawProgress;
+ routeDrawProgress=function(){
+  var result=originalProgress.apply(this,arguments);
+  drawRoadOverlay();
+  return result;
+ };
+ if(typeof routeFetchNavigationLeg==="function"){
+  var originalFetch=routeFetchNavigationLeg;
+  routeFetchNavigationLeg=async function(){
+   var result=await originalFetch.apply(this,arguments);
+   drawRoadOverlay();
+   if(typeof routeMap!=="undefined"&&routeMap){
+    routeMap.invalidateSize({pan:false});
+    if(roadOverlay)roadOverlay.bringToFront();
+   }
+   return result;
+  };
+ }
+ document.addEventListener("visibilitychange",function(){
+  if(document.visibilityState==="visible"&&typeof routeMap!=="undefined"&&routeMap){
+   setTimeout(function(){try{routeMap.invalidateSize({pan:false});drawRoadOverlay();}catch(_){}},180);
+  }
+ });
+})();
