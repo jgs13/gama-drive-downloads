@@ -767,7 +767,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id),H="shopeeRouteHistory",A="shopeeRouteActivePlan";
-let homeMap=null,previousActive=null,historyView=false;
+let homeMap=null,homeLocationMarker=null,homeAccuracyCircle=null,previousActive=null,historyView=false;
 const css=document.createElement("style");
 css.textContent=[
 "#circuitHome{position:fixed;inset:0;z-index:8800;background:#eef1f4;color:#17212b;display:flex;flex-direction:column}",
