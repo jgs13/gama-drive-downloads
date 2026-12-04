@@ -750,6 +750,25 @@ $("voiceGeoapifySearch").onclick=()=>startVoice("geoapifyAddressSearch","voiceGe
 $("voiceGoogleMapsSearch").onclick=()=>startVoice("googleMapsAddressSearch","voiceGoogleMapsSearch","endereço para pesquisa Google Maps");
 $("voiceStopNumber").onclick=()=>startVoice("stopNumber","voiceStopNumber","número da parada");
 $("voiceNeighborhood").onclick=()=>startVoice("neighborhood","voiceNeighborhood","bairro");
+async function downloadExportFile(blob,filename,description,mime,extension){
+  if(typeof window.showSaveFilePicker==="function"){
+    const handle=await window.showSaveFilePicker({
+      suggestedName:filename,
+      types:[{description,accept:{[mime]:[extension]}}]
+    });
+    const writable=await handle.createWritable();
+    await writable.write(blob);
+    await writable.close();
+    return {saved:true};
+  }
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;a.download=filename;a.style.display="none";
+  document.body.appendChild(a);a.click();a.remove();
+  // Mantém a URL viva para dar tempo ao Chrome/Android de iniciar o download.
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  return {saved:false};
+}
 $("exportButton").onclick=async()=>{
   const btn=$("exportButton");btn.disabled=true;btn.textContent="Gerando Excel...";
   try{
@@ -759,19 +778,47 @@ $("exportButton").onclick=async()=>{
     const groupedRows=exportGroupedRows(groupStops());
     groupedRows.forEach(values=>sheet.addRow(values));
     sheet.autoFilter={from:"A1",to:`J${Math.max(1,stops.length+1)}`};
-    const out=await workbook.xlsx.writeBuffer();const blob=new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
-    const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`Shopee_Rota_Anapolis_${new Date().toISOString().slice(0,10)}.xlsx`;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
-    btn.textContent="Planilha exportada";setTimeout(()=>btn.textContent="Exportar planilha Excel Shopee",1800);
-  }catch(err){showValidation("bad","Erro ao exportar",err.message);btn.textContent="Exportar planilha Excel Shopee";}
-  finally{btn.disabled=stops.length===0;}
+    const out=await workbook.xlsx.writeBuffer();
+    const blob=new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+    const filename=`Shopee_Rota_Anapolis_${new Date().toISOString().slice(0,10)}.xlsx`;
+    const result=await downloadExportFile(blob,filename,"Planilha Excel Shopee","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".xlsx");
+    if(result.saved){
+      showValidation("success","Planilha salva",`Arquivo salvo: ${filename}`,"Você escolheu o local de destino.");
+      btn.textContent="Planilha salva";
+    }else{
+      showValidation("success","Download iniciado",`Arquivo: ${filename}`,"Confira Downloads ou a notificação de downloads do navegador. O navegador iniciou o download; confirme a gravação no celular.");
+      btn.textContent="Download iniciado";
+    }
+    setTimeout(()=>btn.textContent="Exportar planilha Excel Shopee",2500);
+  }catch(err){
+    if(err.name==="AbortError")showValidation("bad","Salvamento cancelado","Você cancelou a escolha do local. Nenhum arquivo foi salvo.");
+    else showValidation("bad","Erro ao exportar",err.message||"Não foi possível gerar o arquivo.");
+    btn.textContent="Exportar planilha Excel Shopee";
+  }finally{btn.disabled=stops.length===0;}
 };
 function csvEscape(value){const s=String(value??"");return `"${s.replace(/"/g,'""')}"`;}
-$("csvButton").onclick=()=>{
-  const groups=groupStops();
-  const rows=[HEADERS,...exportGroupedRows(groups)];
-  const output="\uFEFF"+rows.map(row=>row.map(csvEscape).join(",")).join("\r\n");
-  const blob=new Blob([output],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");
-  a.href=url;a.download=`Shopee_Rota_Circuit_${new Date().toISOString().slice(0,10)}.csv`;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+$("csvButton").onclick=async()=>{
+  const btn=$("csvButton");btn.disabled=true;btn.textContent="Gerando CSV...";
+  try{
+    const groups=groupStops();
+    const rows=[HEADERS,...exportGroupedRows(groups)];
+    const output="\\uFEFF"+rows.map(row=>row.map(csvEscape).join(",")).join("\\r\\n");
+    const blob=new Blob([output],{type:"text/csv;charset=utf-8"});
+    const filename=`Shopee_Rota_Circuit_${new Date().toISOString().slice(0,10)}.csv`;
+    const result=await downloadExportFile(blob,filename,"Planilha CSV para Circuit","text/csv",".csv");
+    if(result.saved){
+      showValidation("success","CSV salvo",`Arquivo salvo: ${filename}`,"Você escolheu o local de destino.");
+      btn.textContent="CSV salvo";
+    }else{
+      showValidation("success","Download iniciado",`Arquivo: ${filename}`,"Confira Downloads ou a notificação de downloads do navegador. O navegador iniciou o download; confirme a gravação no celular.");
+      btn.textContent="Download iniciado";
+    }
+    setTimeout(()=>btn.textContent="Exportar CSV agrupado para Circuit",2500);
+  }catch(err){
+    if(err.name==="AbortError")showValidation("bad","Salvamento cancelado","Você cancelou a escolha do local. Nenhum arquivo foi salvo.");
+    else showValidation("bad","Erro ao exportar CSV",err.message||"Não foi possível gerar o arquivo.");
+    btn.textContent="Exportar CSV agrupado para Circuit";
+  }finally{btn.disabled=stops.length===0;}
 };
 window.addEventListener("online",()=>$("connectionStatus").textContent="Conectado");
 window.addEventListener("offline",()=>$("connectionStatus").textContent="Sem internet");
