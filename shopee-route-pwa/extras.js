@@ -848,11 +848,11 @@ function outcomeIcons(){
  if(f){f.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 10 12-6 12 6v13l-12 6-12-6z"/><path d="m4 10 12 6 12-6M16 16v13M10 7l12 6"/><path d="m12 18 8 8m0-8-8 8" stroke-width="2.8"/></svg>';f.title="Marcar como não entregue";f.setAttribute("aria-label","Marcar como não entregue")}
 }
 function captureHistorySnapshot(){
- const finish=$("finishRoute");if(!finish)return;
- finish.addEventListener("click",()=>{
+ document.addEventListener("click",event=>{
+  if(!event.target.closest("#finishRoute"))return;
   const snapshot=typeof activeRoute!=="undefined"&&activeRoute?JSON.parse(JSON.stringify(activeRoute)):null;
-  setTimeout(()=>{if(!snapshot)return;const items=historyItems(),i=items.findIndex(x=>x.id===snapshot.createdAt);if(i>=0){items[i].routeSnapshot=snapshot;items[i].stops=snapshot.stops.map(s=>({...s}));localStorage.setItem(H,JSON.stringify(items));refreshHistory()}},0)
- });
+  setTimeout(()=>{if(!snapshot)return;const items=historyItems(),i=items.findIndex(x=>x.id===snapshot.createdAt);if(i>=0){items[i].routeSnapshot=snapshot;items[i].stops=snapshot.stops.map(s=>({...s}));localStorage.setItem(H,JSON.stringify(items));refreshHistory()}},0);
+ },true);
 }
 function boot(){
  makeHome();outcomeIcons();captureHistorySnapshot();
