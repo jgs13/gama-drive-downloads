@@ -781,7 +781,7 @@ css.textContent=[
 ".ch-bottom{position:absolute;z-index:450;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center}.ch-add{width:min(100%,440px);min-height:54px;border:0;border-radius:15px;background:#1874ff;color:#fff;font-size:16px;font-weight:800;box-shadow:0 5px 18px #145acb55}",
 "#circuitDrawer{position:fixed;inset:0;z-index:10000;background:#0b142455;display:flex}.ch-drawer{width:min(86vw,370px);height:100%;background:#fff;box-shadow:8px 0 30px #0003;display:flex;flex-direction:column;padding:calc(18px + env(safe-area-inset-top,0px)) 16px calc(14px + env(safe-area-inset-bottom,0px));overflow:auto}",
 ".ch-drawer-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}.ch-drawer-head strong{font-size:20px}.ch-close{width:40px;height:40px;border:0;border-radius:10px;background:#f1f3f6;font-size:22px}",
-".ch-new{width:100%;min-height:50px;border:0;border-radius:12px;background:#1874ff;color:white;font-size:15px;font-weight:800;text-align:left;padding:0 16px}.ch-history-title{font-size:12px;letter-spacing:.08em;color:#748092;font-weight:800;margin:24px 4px 10px}.ch-history-list{display:flex;flex-direction:column;gap:8px}",
+".ch-new{width:100%;min-height:50px;border:0;border-radius:12px;background:#1874ff;color:white;font-size:15px;font-weight:800;text-align:left;padding:0 16px}.ch-history-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:24px 0 10px}.ch-history-title{font-size:12px;letter-spacing:.08em;color:#748092;font-weight:800;margin:0 4px}.ch-clear-history{border:0;background:#fff0f0;color:#b42318;border-radius:8px;padding:7px 9px;font-size:11px;font-weight:800}.ch-history-list{display:flex;flex-direction:column;gap:8px}",
 ".ch-history-item{border:1px solid #e4e8ee;border-radius:12px;background:#fff;padding:12px;text-align:left;color:#17212b}.ch-history-item strong{display:block;font-size:14px}.ch-history-item span{display:block;font-size:12px;color:#6b7786;margin-top:5px}.ch-empty{padding:16px 10px;color:#7a8796;font-size:13px;line-height:1.45}",
 ".ch-history-detail{position:fixed;inset:0;z-index:10100;background:#10182877;display:flex;align-items:flex-end}.ch-history-sheet{background:#fff;width:100%;max-height:78dvh;overflow:auto;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom,0px))}.ch-history-sheet h2{font-size:19px;margin:0 0 6px}.ch-history-sheet p{font-size:13px;color:#687586}.ch-history-stop{padding:10px 0;border-bottom:1px solid #edf0f3;font-size:13px}.ch-history-stop b{display:block;margin-bottom:3px}.ch-history-actions{display:flex;gap:8px;margin-top:16px}.ch-history-actions button{flex:1;min-height:44px;border-radius:10px;border:1px solid #d8e0e9;background:#fff;font-weight:700}.ch-history-actions .primary{background:#1874ff;color:#fff;border:0}",
 ".ch-back{position:fixed;z-index:8900;top:calc(12px + env(safe-area-inset-top,0px));left:12px;min-height:42px;border:0;border-radius:12px;background:#fff;color:#17212b;padding:0 14px;box-shadow:0 3px 14px #14202e30;font-weight:700}",
@@ -803,22 +803,41 @@ function makeHome(){
  home.innerHTML='<div class="ch-map-wrap"><div id="circuitHomeMap" aria-label="Mapa principal"></div><div class="ch-top"><button class="ch-menu" id="chOpenDrawer" aria-label="Abrir menu">☰</button><div class="ch-brand">Shopee Route<small>Mapa de entregas</small></div></div><button class="ch-location" id="chRecenter" aria-label="Centralizar mapa">◎</button><div class="ch-bottom"><button class="ch-add" id="chAddRoute">＋ Adicionar nova rota</button></div></div>';
  document.body.append(home);
  const dr=document.createElement("div");dr.id="circuitDrawer";dr.hidden=true;
- dr.innerHTML='<aside class="ch-drawer" aria-label="Menu de rotas"><div class="ch-drawer-head"><strong>Minhas rotas</strong><button class="ch-close" id="chCloseDrawer" aria-label="Fechar menu">×</button></div><button class="ch-new" id="chNewRoute">＋ Adicionar nova rota</button><div class="ch-history-title">HISTÓRICO DE ROTAS</div><div class="ch-history-list" id="chHistoryList"></div></aside>';
+ dr.innerHTML='<aside class="ch-drawer" aria-label="Menu de rotas"><div class="ch-drawer-head"><strong>Minhas rotas</strong><button class="ch-close" id="chCloseDrawer" aria-label="Fechar menu">×</button></div><button class="ch-new" id="chNewRoute">＋ Adicionar nova rota</button><div class="ch-history-head"><div class="ch-history-title">HISTÓRICO DE ROTAS</div><button class="ch-clear-history" id="chClearHistory" type="button">Limpar histórico</button></div><div class="ch-history-list" id="chHistoryList"></div></aside>';
  document.body.append(dr);
  $("chOpenDrawer").onclick=()=>drawer(true);$("chCloseDrawer").onclick=()=>drawer(false);dr.addEventListener("click",e=>{if(e.target===dr)drawer(false)});
  $("chAddRoute").onclick=beginNewRoute;$("chNewRoute").onclick=beginNewRoute;
+ $("chClearHistory").onclick=()=>{
+  const items=historyItems();
+  if(!items.length){alert("O histórico já está vazio.");return;}
+  if(!confirm("Apagar todas as rotas do histórico? Esta ação não pode ser desfeita."))return;
+  localStorage.setItem(H,"[]");refreshHistory();
+ };
 $("chRecenter").onclick=()=>locateHome(true);
  refreshHistory();
 }
 function beginNewRoute(){
  drawer(false);
  if(historyView){activeRoute=previousActive;historyView=false;$("chBackHome")?.remove()}
- if(typeof activeRoute!=="undefined"&&activeRoute&&!activeRoute.finishedAt){
-  if(confirm("Existe uma rota em andamento. Deseja retomá-la?")){$("circuitHome").hidden=true;$("openRoutePlanner")?.click()}
-  return;
+ // Ao pedir uma nova rota, arquiva a anterior integralmente e separa a lista nova.
+ if(typeof activeRoute!=="undefined"&&activeRoute){
+  if(!activeRoute.finishedAt){
+   const snapshot=JSON.parse(JSON.stringify(activeRoute));
+   const items=historyItems(),id=String(snapshot.createdAt||Date.now());
+   if(!items.some(item=>String(item.id||item.createdAt)===id)){
+    const done=(snapshot.stops||[]).filter(s=>s.status==="delivered").length;
+    const failed=(snapshot.stops||[]).filter(s=>s.status==="failed").length;
+    items.unshift({id,createdAt:snapshot.createdAt,finishedAt:new Date().toISOString(),interrupted:true,stops:(snapshot.stops||[]).map(s=>({...s})),total:(snapshot.stops||[]).length,delivered:done,failed,routeSnapshot:snapshot});
+    localStorage.setItem(H,JSON.stringify(items.slice(0,100)));
+   }
+   try{routePauseNavigation?.();routeStopGPS?.();}catch(_){}
+  }
+  activeRoute=null;localStorage.removeItem(A);routeSelectedId=null;
+  if(typeof stops!=="undefined"){stops=[];localStorage.setItem("shopeeRouteStops","[]");try{save();}catch(_){try{render();}catch(__){}}}
  }
- $("circuitHome").hidden=true;document.querySelector("main").classList.remove("hidden");$("routeScreen").classList.add("hidden");
+ $("routeScreen").classList.add("hidden");$("circuitHome").hidden=true;document.querySelector("main").classList.remove("hidden");
  window.scrollTo(0,0);$("stopForm")?.classList.remove("hidden");if($("toggleManualForm"))$("toggleManualForm").textContent="Fechar";
+ refreshHistory();
 }
 function showHistory(item){
  drawer(false);const overlay=document.createElement("div");overlay.className="ch-history-detail";const sheet=document.createElement("section");sheet.className="ch-history-sheet";
@@ -1079,7 +1098,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
    try{if(navigator.share)await navigator.share({title:"Rota Shopee Route",text:value});else{await navigator.clipboard.writeText(value);alert("Compartilhamento não disponível. Dados copiados para você enviar.");}}
    catch(e){if(e.name!=="AbortError")alert("Não foi possível compartilhar esta rota.");}
   });
-  add("Excluir do histórico",()=>{
+  add("Excluir esta rota do histórico",()=>{
    if(!confirm("Apagar esta rota do histórico? Esta ação não pode ser desfeita."))return;
    const items=historyItems();const index=items.findIndex(x=>String(x.id||x.finishedAt||x.createdAt)===String(item.id||item.finishedAt||item.createdAt));
    if(index>=0){items.splice(index,1);saveItems(items);}
@@ -1109,6 +1128,8 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 (function installLocalExportSafety(){
   "use strict";
   var BACKUP_KEY = "shopeeRouteLocalSafetyBackup";
+  // Solicita ao navegador que preserve os dados locais do PWA contra limpeza por pressão de armazenamento.
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});}catch(_){}
   function clone(value){return value==null?value:JSON.parse(JSON.stringify(value));}
   function makeBackup(){
     try{
