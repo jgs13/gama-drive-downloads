@@ -5,6 +5,7 @@
  const FIREBASE_API_KEY="AIzaSyCIcfhVNB8_feV77PGZO1LkEGiVHCLeWL0";
  const AUTH_KEY="shopeeRouteAuth";
  const LICENSE_KEY="shopeeRouteLicense";
+ const PENDING_KEY="shopeeRouteSyncPending";
  const KEYS={stops:"shopeeRouteStops",active:"shopeeRouteActivePlan",history:"shopeeRouteHistory"};
  const $=id=>document.getElementById(id);
  let idToken="",licenseKey="",baseState=null,version=0,ready=false,initialized=false,booting=false,guard=false,busy=false,timer=null,pollTimer=null;
@@ -213,14 +214,17 @@
     Object.keys(cloud.stops||{}).length>0||
     Object.keys(cloud.history||{}).length>0||
     !!cloud.activeRoute;
-   if(hasCloudData){
+   if(hasCloudData&&!localStorage.getItem(PENDING_KEY)){
     apply(cloud);
-    status("Dados da nuvem carregados","Esta é a cópia salva na sua conta Gama Drive. Alterações locais só vão para a nuvem quando você tocar em Salvar na nuvem.");
+    status("Dados da nuvem carregados","Esta é a cópia salva na sua conta Gama Drive. Alterações locais são sincronizadas automaticamente.");
+   }else if(hasCloudData&&localStorage.getItem(PENDING_KEY)){
+    status("Sincronizando alterações pendentes","Preservando as alterações feitas neste aparelho e atualizando a nuvem.");
    }else{
     status("Conta conectada","Ainda não há dados salvos na nuvem. Os dados deste aparelho foram mantidos; toque em Salvar na nuvem para criar a primeira cópia.");
    }
    initialized=true;
    const button=$("saveCloudButton");if(button)button.disabled=!navigator.onLine;
+   if(localStorage.getItem(PENDING_KEY))autoSync();
   }catch(error){
    status("Aguardando conexão",error.message||"Abra o Shopee Route pelo Gama Drive.",true);
   }finally{booting=false;}
@@ -238,6 +242,7 @@
     const result=await pushState(merged,remote.version);
     version=Number(result.version)||remote.version+1;
     baseState=copy(merged);
+    localStorage.removeItem(PENDING_KEY);
     status("Sincronizado","Histórico e alterações da rota salvos automaticamente neste aparelho e na nuvem.");
    }while(autoAgain);
   }catch(error){
@@ -246,6 +251,7 @@
  }
  window.shopeeRouteSyncNow=autoSync;
  window.addEventListener("shopee-route-local-change",()=>{
+  localStorage.setItem(PENDING_KEY,"1");
   clearTimeout(autoTimer);autoTimer=setTimeout(autoSync,500);
  });
  const saveButton=$("saveCloudButton");
