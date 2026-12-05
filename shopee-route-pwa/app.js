@@ -167,10 +167,10 @@ function googleComponent(components,type){
  return item?.longText||item?.shortText||"";
 }
 function initializeGoogleMapsAutocomplete(){
- const input=$("googleMapsAddressSearch"),results=$("googleMapsAddressResults"),voice=$("voiceGoogleMapsSearch");
+ const input=$("googleMapsAddressSearch"),results=$("googleMapsAddressResults");
  if(!input||!results)return;
  const key=googleMapsKey();
- input.disabled=!key;if(voice)voice.disabled=!key;
+ input.disabled=!key;
  input.placeholder=key?"Digite rua, número, bairro ou CEP em Anápolis":"Salve primeiro sua chave do Google Maps acima";
  if(!key){setGoogleMapsStatus("Cole a chave do Google Maps e toque em Salvar. Ela ficará somente neste aparelho.");return;}
  if(input.dataset.googleBound==="true"){setGoogleMapsStatus("Google Maps configurado. Digite pelo menos 3 caracteres.");return;}
