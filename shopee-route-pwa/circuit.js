@@ -3,7 +3,8 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const css=document.createElement("style");
-css.textContent=`.route-eta{color:#1676d2!important;font-weight:700}.route-stop-row.dragging{opacity:.5}.route-stop-row.drop-target{outline:2px dashed #1676d2}
+css.textContent=`.route-nav-controls.route-app-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.route-nav-controls .route-app-choice{grid-column:auto;min-height:42px;font-weight:800}
+.route-eta{color:#1676d2!important;font-weight:700}.route-stop-row.dragging{opacity:.5}.route-stop-row.drop-target{outline:2px dashed #1676d2}
 .route-stop-number{cursor:grab;touch-action:none}.route-filter{margin:0 0 10px}.route-wide{grid-column:1/-1}
 .route-edit-sheet .route-edit-option{margin-top:6px;font-weight:700}#toggleManualForm{width:auto;margin:0;min-height:38px}`;
 document.head.append(css);
@@ -24,7 +25,7 @@ window.routeStartNavigation=async function(){
  try{
   const stop=routeCurrentStop();if(!stop)throw new Error("Não há paradas pendentes.");
   routeCurrentPosition=await routeGetPosition();
-  routeNavigating=true;routeFollowMap=true;routeEnterFullscreen();
+  routeNavigating=true;routeFollowMap=true;
   $("routeStartNavigation").disabled=true;$("routeStopNavigation").disabled=false;
   $("routeGuidanceLabel").textContent="CALCULANDO ROTA";$("routeInstruction").textContent="Calculando caminho pelas ruas...";
   routeStartGPS();
@@ -36,9 +37,13 @@ const rebind=(id,fn)=>{const o=$(id);if(!o)return null;const n=o.cloneNode(true)
 rebind("routeStartNavigation",()=>routeStartNavigation());
 const nav=document.querySelector(".route-nav-controls");
 if(nav){
- const waze=document.createElement("button");waze.type="button";waze.className="secondary route-wide";waze.textContent="↗ Abrir no Waze";
- waze.onclick=()=>{const s=routeCurrentStop();if(s)window.location.href="https://waze.com/ul?ll="+s.lat+","+s.lng+"&navigate=yes";};
- nav.append(waze);
+ nav.classList.add("route-app-choices");
+ const destinationFor=s=>Number.isFinite(Number(s?.lat))&&Number.isFinite(Number(s?.lng))&&s.lat!==null&&s.lng!==null?Number(s.lat)+","+Number(s.lng):(s?.address||"");
+ const google=document.createElement("button");google.type="button";google.className="secondary route-app-choice";google.textContent="↗ Google Maps";
+ google.onclick=()=>{const s=routeCurrentStop();if(!s)return;const dest=destinationFor(s);const web="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(dest)+"&travelmode=driving&dir_action=navigate";const intent="intent://navigation?q="+encodeURIComponent(dest)+"&mode=d#Intent;scheme=google.navigation;package=com.google.android.apps.maps;S.browser_fallback_url="+encodeURIComponent(web)+";end";window.location.href=intent;};
+ const waze=document.createElement("button");waze.type="button";waze.className="secondary route-app-choice";waze.textContent="↗ Waze";
+ waze.onclick=()=>{const s=routeCurrentStop();if(!s)return;const hasPin=s.lat!==null&&s.lat!==undefined&&s.lng!==null&&s.lng!==undefined&&Number.isFinite(Number(s.lat))&&Number.isFinite(Number(s.lng));const web=hasPin?"https://waze.com/ul?ll="+encodeURIComponent(Number(s.lat)+","+Number(s.lng))+"&navigate=yes":"https://waze.com/ul?q="+encodeURIComponent(s.address||"")+"&navigate=yes";const path=hasPin?"?ll="+encodeURIComponent(Number(s.lat)+","+Number(s.lng))+"&navigate=yes":"?q="+encodeURIComponent(s.address||"")+"&navigate=yes";const intent="intent://"+path+"#Intent;scheme=waze;package=com.waze;S.browser_fallback_url="+encodeURIComponent(web)+";end";window.location.href=intent;};
+ nav.append(google,waze);
 }
 function sheet(title,build){
  const ov=document.createElement("div");ov.className="route-edit-overlay";
