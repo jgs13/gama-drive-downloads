@@ -402,20 +402,50 @@ async function resolveGoogleMapsSharedLink(value){
  const hasCoordinates=Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180;
  return {lat:hasCoordinates?lat:null,lng:hasCoordinates?lng:null,needsGeocode:!hasCoordinates,placeName:String(data.placeName||"").trim(),resolvedUrl:String(data.resolvedUrl||"")};
 }
-async function geocodeGoogleMapsPlaceName(placeName){
- const query=String(placeName||"").trim();
- if(!query)throw new Error("O Google não informou o nome do local para localizar o pino.");
- const search=new URL("https://nominatim.openstreetmap.org/search");
- search.searchParams.set("format","jsonv2");
- search.searchParams.set("limit","1");
- search.searchParams.set("country","Brazil");
- search.searchParams.set("q",query+", Anápolis, Goiás, Brasil");
- const response=await fetch(search.toString(),{headers:{Accept:"application/json"}});
- if(!response.ok)throw new Error("Não foi possível localizar o nome do local sem chave de API. Tente compartilhar novamente o pino com a localização ativada.");
- const results=await response.json(),best=results?.[0];
- const lat=Number(best?.lat),lng=Number(best?.lon);
- if(!Number.isFinite(lat)||!Number.isFinite(lng))throw new Error("O link trouxe somente o nome do local. O endereço não foi localizado com precisão suficiente; compartilhe novamente o pino do Google Maps ou informe as coordenadas.");
- return {lat,lng,formattedAddress:query,approximate:true};
+async function geocodeGoogleMapsPlaceName(placeNames){
+ const candidates=[...new Set((Array.isArray(placeNames)?placeNames:[placeNames]).map(value=>String(value||"").trim()).filter(Boolean))];
+ if(!candidates.length)throw new Error("O Google não informou o endereço para localizar as coordenadas.");
+ const nearAnapolis=(lat,lng)=>{
+  const dLat=(lat+16.3281)*111320,dLng=(lng+48.9530)*107000;
+  return Math.hypot(dLat,dLng)<=35000;
+ };
+ for(const query of candidates){
+  // Photon é um geocodificador aberto, sem chave. A busca é priorizada pelo endereço digitado,
+  // não pelo nome curto que eventualmente vem no link compartilhado.
+  try{
+   const photon=new URL("https://photon.komoot.io/api/");
+   photon.searchParams.set("q",query+", Anápolis, Goiás, Brasil");
+   photon.searchParams.set("lat","-16.3281");photon.searchParams.set("lon","-48.9530");
+   photon.searchParams.set("limit","8");photon.searchParams.set("lang","pt");
+   const response=await fetch(photon.toString(),{headers:{Accept:"application/json"}});
+   if(response.ok){
+    const data=await response.json();
+    const features=Array.isArray(data.features)?data.features:[];
+    const ranked=features.map(feature=>{
+     const coords=feature.geometry?.coordinates||[],lng=Number(coords[0]),lat=Number(coords[1]);
+     const props=feature.properties||{};
+     const locality=String([props.city,props.county,props.state,props.country].filter(Boolean).join(" ")).toLowerCase();
+     return {lat,lng,props,locality};
+    }).filter(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&nearAnapolis(item.lat,item.lng))
+      .sort((x,y)=>Number(y.locality.includes("anápolis"))-Number(x.locality.includes("anápolis")));
+    if(ranked.length)return {lat:ranked[0].lat,lng:ranked[0].lng,formattedAddress:query,approximate:true};
+   }
+  }catch(_){}
+  // Segunda fonte aberta, também sem chave.
+  try{
+   const search=new URL("https://nominatim.openstreetmap.org/search");
+   search.searchParams.set("format","jsonv2");search.searchParams.set("limit","5");
+   search.searchParams.set("country","Brazil");search.searchParams.set("q",query+", Anápolis, Goiás, Brasil");
+   const response=await fetch(search.toString(),{headers:{Accept:"application/json"}});
+   if(response.ok){
+    const results=await response.json();
+    const best=(Array.isArray(results)?results:[]).map(item=>({lat:Number(item.lat),lng:Number(item.lon)}))
+      .find(item=>Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&nearAnapolis(item.lat,item.lng));
+    if(best)return {...best,formattedAddress:query,approximate:true};
+   }
+  }catch(_){}
+ }
+ throw new Error("Não consegui localizar esse endereço nas bases abertas. Confira se a pesquisa contém rua, número e Anápolis-GO. Se possível, compartilhe o pino do Google Maps como coordenadas (latitude, longitude).");
 }
 $("useGoogleMapsPin")?.addEventListener("click",async()=>{
  const link=$("googleMapsPinLink"),status=$("googleMapsPinStatus"),button=$("useGoogleMapsPin");
@@ -427,11 +457,11 @@ $("useGoogleMapsPin")?.addEventListener("click",async()=>{
   let pin=await resolveGoogleMapsSharedLink(raw);
   const searchText=$("googleMapsWebSearch")?.value.trim()||"";
   const existingAddress=$("address")?.value.trim()||"";
-  let formatted=pin.placeName||searchText||existingAddress;
+  let formatted=searchText||existingAddress||pin.placeName;
   if(pin.needsGeocode){
    if(!formatted)throw new Error("O Google abriu o link, mas não informou o nome do local. Não vou inventar coordenadas.");
-   if(status)status.textContent="O link não trouxe coordenadas. Tentando localizar o nome sem chave de API; o resultado pode ser aproximado...";
-   const located=await geocodeGoogleMapsPlaceName(formatted);
+   if(status)status.textContent="O link não trouxe coordenadas. Tentando localizar o endereço digitado em bases abertas, sem chave de API...";
+   const located=await geocodeGoogleMapsPlaceName([searchText,existingAddress,pin.placeName,formatted]);
    pin={...pin,lat:located.lat,lng:located.lng};
    formatted=located.formattedAddress||formatted;
   }
