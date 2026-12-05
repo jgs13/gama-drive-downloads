@@ -162,6 +162,7 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 .navigation-fullscreen .route-guidance strong{color:#fff!important;font-size:20px!important;line-height:1.2!important}
 .navigation-fullscreen .route-guidance small{color:#d1d5db!important;font-size:12px!important}
 .navigation-fullscreen #routeMapCanvas .leaflet-tile{filter:saturate(.62) brightness(1.08) contrast(.94)}
+.navigation-fullscreen .route-finish-fullscreen{display:block;width:100%;min-height:48px;margin:10px 0 2px;background:#087da5!important;color:#fff!important;border:0;border-radius:12px;font-size:15px;font-weight:800;box-shadow:0 2px 8px #0002}
 .navigation-fullscreen .route-current{left:0!important;right:0!important;bottom:0!important;border-radius:18px 18px 0 0!important;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px))!important;background:#fff!important;color:#17212b!important;box-shadow:0 -4px 18px #0002!important}
 .navigation-fullscreen .route-sheet-handle{min-height:25px!important;margin:-4px 0 6px!important;padding:0!important}
 .navigation-fullscreen .route-sheet-handle>span{background:#b7bdc4!important;width:42px!important}
