@@ -750,21 +750,34 @@ $("voiceGeoapifySearch").onclick=()=>startVoice("geoapifyAddressSearch","voiceGe
 $("voiceGoogleMapsSearch").onclick=()=>startVoice("googleMapsAddressSearch","voiceGoogleMapsSearch","endereço para pesquisa Google Maps");
 $("voiceStopNumber").onclick=()=>startVoice("stopNumber","voiceStopNumber","número da parada");
 $("voiceNeighborhood").onclick=()=>startVoice("neighborhood","voiceNeighborhood","bairro");
-async function downloadExportFile(blob,filename,description,mime,extension){
-  if(typeof window.showSaveFilePicker==="function"){
-    const handle=await window.showSaveFilePicker({
+function beginExportSavePicker(filename,description,mime,extension){
+  if(typeof window.showSaveFilePicker!=="function")return null;
+  // A solicitação começa diretamente no clique, antes de qualquer await.
+  try{
+    return window.showSaveFilePicker({
       suggestedName:filename,
       types:[{description,accept:{[mime]:[extension]}}]
-    });
-    const writable=await handle.createWritable();
-    await writable.write(blob);
-    await writable.close();
-    return {saved:true};
+    }).then(handle=>({handle}),error=>({error}));
+  }catch(error){return Promise.resolve({error});}
+}
+async function downloadExportFile(blob,filename,description,mime,extension,pickerRequest){
+  if(pickerRequest){
+    const result=await pickerRequest;
+    if(result.handle){
+      const writable=await result.handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      return {saved:true};
+    }
+    // Cancelamento é respeitado. Falhas de suporte/permissão usam o download normal.
+    if(result.error?.name==="AbortError")throw result.error;
   }
   const url=URL.createObjectURL(blob);
   const a=document.createElement("a");
   a.href=url;a.download=filename;a.style.display="none";
-  document.body.appendChild(a);a.click();a.remove();
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
   // Mantém a URL viva para dar tempo ao Chrome/Android de iniciar o download.
   setTimeout(()=>URL.revokeObjectURL(url),60000);
   return {saved:false};
@@ -773,6 +786,8 @@ $("exportButton").onclick=async()=>{
   const btn=$("exportButton");btn.disabled=true;btn.textContent="Gerando Excel...";
   try{
     if(!window.ExcelJS)throw new Error("A biblioteca Excel não carregou. Conecte-se à internet e atualize a página.");
+    const filename=`Shopee_Rota_Anapolis_${new Date().toISOString().slice(0,10)}.xlsx`;
+    const pickerRequest=beginExportSavePicker(filename,"Planilha Excel Shopee","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".xlsx");
     const workbook=new ExcelJS.Workbook();const sheet=workbook.addWorksheet("Sheet1");
     sheet.addRow(HEADERS);sheet.getRow(1).font={bold:true};sheet.views=[{state:"frozen",ySplit:1}];
     const groupedRows=exportGroupedRows(groupStops());
@@ -780,8 +795,7 @@ $("exportButton").onclick=async()=>{
     sheet.autoFilter={from:"A1",to:`J${Math.max(1,stops.length+1)}`};
     const out=await workbook.xlsx.writeBuffer();
     const blob=new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
-    const filename=`Shopee_Rota_Anapolis_${new Date().toISOString().slice(0,10)}.xlsx`;
-    const result=await downloadExportFile(blob,filename,"Planilha Excel Shopee","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".xlsx");
+    const result=await downloadExportFile(blob,filename,"Planilha Excel Shopee","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".xlsx",pickerRequest);
     if(result.saved){
       showValidation("success","Planilha salva",`Arquivo salvo: ${filename}`,"Você escolheu o local de destino.");
       btn.textContent="Planilha salva";
@@ -800,12 +814,13 @@ function csvEscape(value){const s=String(value??"");return `"${s.replace(/"/g,'"
 $("csvButton").onclick=async()=>{
   const btn=$("csvButton");btn.disabled=true;btn.textContent="Gerando CSV...";
   try{
+    const filename=`Shopee_Rota_Circuit_${new Date().toISOString().slice(0,10)}.csv`;
+    const pickerRequest=beginExportSavePicker(filename,"Planilha CSV para Circuit","text/csv",".csv");
     const groups=groupStops();
     const rows=[HEADERS,...exportGroupedRows(groups)];
     const output="\\uFEFF"+rows.map(row=>row.map(csvEscape).join(",")).join("\\r\\n");
     const blob=new Blob([output],{type:"text/csv;charset=utf-8"});
-    const filename=`Shopee_Rota_Circuit_${new Date().toISOString().slice(0,10)}.csv`;
-    const result=await downloadExportFile(blob,filename,"Planilha CSV para Circuit","text/csv",".csv");
+    const result=await downloadExportFile(blob,filename,"Planilha CSV para Circuit","text/csv",".csv",pickerRequest);
     if(result.saved){
       showValidation("success","CSV salvo",`Arquivo salvo: ${filename}`,"Você escolheu o local de destino.");
       btn.textContent="CSV salvo";
