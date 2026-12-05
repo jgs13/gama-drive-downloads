@@ -359,6 +359,13 @@ $("openMapGeoapify")?.addEventListener("click",()=>openAddressMap("geoapify"));
 function parseGoogleMapsPin(value){
  const raw=String(value||"").trim();
  if(!raw)return null;
+ // Aceita coordenadas copiadas no padrão brasileiro: -16,3306606, -48,9590726.
+ // A vírgula decimal e a vírgula entre latitude/longitude são tratadas separadamente.
+ const brazilian=raw.match(/^\\s*(-?\\d{1,2})\\s*,\\s*(\\d{3,})\\s*,\\s*(-?\\d{1,3})\\s*,\\s*(\\d{3,})\\s*$/);
+ if(brazilian){
+  const lat=Number(brazilian[1]+"."+brazilian[2]),lng=Number(brazilian[3]+"."+brazilian[4]);
+  if(Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180)return {lat,lng,placeName:""};
+ }
  let decoded=raw;
  try{decoded=decodeURIComponent(raw.replace(/\+/g,"%20"));}catch(_){}
  const patterns=[
