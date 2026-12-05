@@ -55,9 +55,12 @@
         <button class="secondary map-open-button" type="button" id="openMapGeoapify">Marcar endereço no mapa</button>
         <p class="hint">Digite pelo menos 3 caracteres e escolha uma sugestão. O endereço e os dados disponíveis serão preenchidos automaticamente. Depois, toque em Salvar pacote. Dados: Geoapify / © OpenStreetMap.</p>
         <div class="google-web-search">
-          <label for="googleMapsWebSearch">Pesquisar endereço no Google Maps (sem API)</label>
-          <div class="input-action"><input id="googleMapsWebSearch" type="search" autocomplete="off" placeholder="Digite rua, número, bairro, CEP ou referência"><button type="button" class="secondary" id="openGoogleMapsSearch">Pesquisar</button></div>
-          <p class="hint">O Google Maps será aberto para você localizar o endereço. Copie o endereço completo encontrado, volte aqui e cole no campo Endereço completo. Depois, salve o pacote normalmente. A pesquisa não exige chave de API nem altera a navegação Geoapify.</p>
+          <label for="googleMapsWebSearch">Pesquisar endereço no Google Maps</label>
+          <div class="google-web-search-row">
+            <input id="googleMapsWebSearch" type="search" autocomplete="off" placeholder="Digite rua, número, bairro ou CEP" aria-label="Pesquisar endereço no Google Maps">
+            <button type="button" id="openGoogleMapsSearch" aria-label="Pesquisar no Google Maps">Buscar</button>
+          </div>
+          <p class="hint">Pesquise no Google Maps, copie o endereço encontrado e cole no campo Endereço completo para salvar a parada.</p>
         </div>
         <button type="button" id="voiceGoogleMapsSearch" hidden disabled aria-hidden="true">Ditado</button>
         <label for="address">Endereço completo</label>
