@@ -49,10 +49,6 @@
           <div class="input-action"><input id="geoapifyApiKey" type="password" autocomplete="off" placeholder="Cole sua chave própria para substituir a padrão"><button type="button" class="secondary" id="saveGeoapifyKey">Salvar</button></div>
           <p class="hint" id="geoapifyKeyStatus" aria-live="polite">A configuração padrão é fornecida pelo Gama Drive. Se informar uma chave própria, ela ficará salva somente neste aparelho.</p>
           <p class="hint">A Geoapify será usada somente para traçar a navegação. O endereço e as coordenadas de origem permanecem os do Google Maps.</p>
-          <label for="googleMapsApiKey">Chave da API do Google Maps</label>
-          <div class="input-action"><input id="googleMapsApiKey" type="password" autocomplete="off" placeholder="Cole sua chave do Google Maps"><button type="button" class="secondary" id="saveGoogleMapsKey">Salvar</button></div>
-          <p class="hint" id="googleMapsKeyStatus" aria-live="polite">Necessária para converter em coordenadas os links compartilhados que trazem somente o nome do local. A chave ficará salva somente neste aparelho.</p>
-          <p class="hint">A chave precisa permitir Maps JavaScript API, Places API e Geocoding API, com faturamento ativo e restrição de site compatível com o endereço do Shopee Route.</p>
         </details>
         <label for="geoapifyAddressSearch">Buscar endereço com sugestões automáticas</label>
         <div id="googlePlaceMount" class="google-place-mount"><div class="input-action"><input id="geoapifyAddressSearch" type="search" autocomplete="off" placeholder="Digite rua, número, bairro ou CEP em Anápolis" aria-label="Buscar endereço com sugestões automáticas"><button type="button" class="mic" id="voiceGeoapifySearch" aria-label="Falar endereço para pesquisar" title="Falar endereço para pesquisar" disabled>🎙</button></div><div id="geoapifyAddressResults" class="google-address-results"></div></div>
@@ -208,7 +204,7 @@
     }
   </script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <script src="./app.js?v=139"></script>
+  <script src="./app.js?v=140"></script>
   <script src="./sync.js"></script>
   <script src="./circuit.js"></script>
   <script src="./spoke.js"></script>
