@@ -1052,10 +1052,17 @@ function routeDrawProgress(){
  if(!routeMap||!activeRoute||!routeLine)return;
  routeLine.clearLayers();if(routePastLine)routePastLine.setLatLngs([]);
  if(activeRoute.currentLegGeometry){
-  const g=activeRoute.currentLegGeometry.geometry,raw=g?.coordinates||[],lines=g?.type==="MultiLineString"?raw:[raw],coords=lines.flat();
-  if(coords.length>2&&routeCurrentPosition){let nearest=0,best=Infinity;coords.forEach((p,i)=>{const d=routeDistance(routeCurrentPosition,{lat:Number(p[1]),lng:Number(p[0])});if(d<best){best=d;nearest=i;}});const toLatLng=arr=>arr.map(p=>[Number(p[1]),Number(p[0])]);routePastLine?.setLatLngs(toLatLng(coords.slice(0,nearest+1)));routeLine.addData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:coords.slice(nearest)}});}else routeLine.addData(routeNavLeg||activeRoute.currentLegGeometry);
- }else if(activeRoute.geometry?.length)activeRoute.geometry.forEach(f=>routeLine.addData(f));
- else{const next=routeCurrentStop(),from=routeCurrentPosition||activeRoute.start;if(next&&from)routeLine.addData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[[from.lng,from.lat],[next.lng,next.lat]]}});}
+  // Exibe o trajeto completo da perna atual. Não recorta a linha no ponto GPS:
+  // perto da parada isso deixava visível apenas os últimos metros.
+  const geometry=activeRoute.currentLegGeometry.geometry;
+  if(geometry?.coordinates?.length)routeLine.addData(activeRoute.currentLegGeometry);
+  else routeLine.addData(routeNavLeg||activeRoute.currentLegGeometry);
+ }else if(activeRoute.geometry?.length){
+  activeRoute.geometry.forEach(feature=>routeLine.addData(feature));
+ }else{
+  const next=routeCurrentStop(),from=routeCurrentPosition||activeRoute.start;
+  if(next&&from)routeLine.addData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[[from.lng,from.lat],[next.lng,next.lat]]}});
+ }
 }
 function routeMarkerAddressLabel(stop){
   const raw=String(stop.address||"").trim();
