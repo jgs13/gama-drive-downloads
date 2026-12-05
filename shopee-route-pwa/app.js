@@ -750,44 +750,32 @@ $("voiceGeoapifySearch").onclick=()=>startVoice("geoapifyAddressSearch","voiceGe
 $("voiceGoogleMapsSearch").onclick=()=>startVoice("googleMapsAddressSearch","voiceGoogleMapsSearch","endereço para pesquisa Google Maps");
 $("voiceStopNumber").onclick=()=>startVoice("stopNumber","voiceStopNumber","número da parada");
 $("voiceNeighborhood").onclick=()=>startVoice("neighborhood","voiceNeighborhood","bairro");
-function beginExportSavePicker(filename,description,mime,extension){
-  if(typeof window.showSaveFilePicker!=="function")return null;
-  // A solicitação começa diretamente no clique, antes de qualquer await.
-  try{
-    return window.showSaveFilePicker({
-      suggestedName:filename,
-      types:[{description,accept:{[mime]:[extension]}}]
-    }).then(handle=>({handle}),error=>({error}));
-  }catch(error){return Promise.resolve({error});}
-}
-async function downloadExportFile(blob,filename,description,mime,extension,pickerRequest){
-  if(pickerRequest){
-    const result=await pickerRequest;
-    if(result.handle){
-      const writable=await result.handle.createWritable();
-      await writable.write(blob);
-      await writable.close();
-      return {saved:true};
-    }
-    // Cancelamento é respeitado. Falhas de suporte/permissão usam o download normal.
-    if(result.error?.name==="AbortError")throw result.error;
-  }
+function showExportDownload(blob,filename){
   const url=URL.createObjectURL(blob);
-  const a=document.createElement("a");
-  a.href=url;a.download=filename;a.style.display="none";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  // Mantém a URL viva para dar tempo ao Chrome/Android de iniciar o download.
-  setTimeout(()=>URL.revokeObjectURL(url),60000);
-  return {saved:false};
+  showValidation("success","Arquivo pronto",`Toque no botão abaixo para baixar: ${filename}`);
+  const link=document.createElement("a");
+  link.href=url;
+  link.download=filename;
+  link.className="confirm";
+  link.textContent="Baixar arquivo agora";
+  link.style.display="block";
+  link.style.textAlign="center";
+  link.style.textDecoration="none";
+  link.style.lineHeight="46px";
+  link.style.minHeight="46px";
+  link.style.borderRadius="11px";
+  link.style.fontWeight="750";
+  link.style.marginTop="10px";
+  link.setAttribute("role","button");
+  $("validationBox").append(link);
+  // Mantém o arquivo disponível enquanto o usuário toca no botão.
+  setTimeout(()=>URL.revokeObjectURL(url),10*60*1000);
 }
 $("exportButton").onclick=async()=>{
   const btn=$("exportButton");btn.disabled=true;btn.textContent="Gerando Excel...";
   try{
     if(!window.ExcelJS)throw new Error("A biblioteca Excel não carregou. Conecte-se à internet e atualize a página.");
     const filename=`Shopee_Rota_Anapolis_${new Date().toISOString().slice(0,10)}.xlsx`;
-    const pickerRequest=beginExportSavePicker(filename,"Planilha Excel Shopee","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".xlsx");
     const workbook=new ExcelJS.Workbook();const sheet=workbook.addWorksheet("Sheet1");
     sheet.addRow(HEADERS);sheet.getRow(1).font={bold:true};sheet.views=[{state:"frozen",ySplit:1}];
     const groupedRows=exportGroupedRows(groupStops());
@@ -795,14 +783,8 @@ $("exportButton").onclick=async()=>{
     sheet.autoFilter={from:"A1",to:`J${Math.max(1,stops.length+1)}`};
     const out=await workbook.xlsx.writeBuffer();
     const blob=new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
-    const result=await downloadExportFile(blob,filename,"Planilha Excel Shopee","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".xlsx",pickerRequest);
-    if(result.saved){
-      showValidation("success","Planilha salva",`Arquivo salvo: ${filename}`,"Você escolheu o local de destino.");
-      btn.textContent="Planilha salva";
-    }else{
-      showValidation("success","Download iniciado",`Arquivo: ${filename}`,"Confira Downloads ou a notificação de downloads do navegador. O navegador iniciou o download; confirme a gravação no celular.");
-      btn.textContent="Download iniciado";
-    }
+    showExportDownload(blob,filename);
+    btn.textContent="Arquivo pronto";
     setTimeout(()=>btn.textContent="Exportar planilha Excel Shopee",2500);
   }catch(err){
     if(err.name==="AbortError")showValidation("bad","Salvamento cancelado","Você cancelou a escolha do local. Nenhum arquivo foi salvo.");
@@ -815,19 +797,12 @@ $("csvButton").onclick=async()=>{
   const btn=$("csvButton");btn.disabled=true;btn.textContent="Gerando CSV...";
   try{
     const filename=`Shopee_Rota_Circuit_${new Date().toISOString().slice(0,10)}.csv`;
-    const pickerRequest=beginExportSavePicker(filename,"Planilha CSV para Circuit","text/csv",".csv");
     const groups=groupStops();
     const rows=[HEADERS,...exportGroupedRows(groups)];
     const output="\uFEFF"+rows.map(row=>row.map(csvEscape).join(",")).join("\r\n");
     const blob=new Blob([output],{type:"text/csv;charset=utf-8"});
-    const result=await downloadExportFile(blob,filename,"Planilha CSV para Circuit","text/csv",".csv",pickerRequest);
-    if(result.saved){
-      showValidation("success","CSV salvo",`Arquivo salvo: ${filename}`,"Você escolheu o local de destino.");
-      btn.textContent="CSV salvo";
-    }else{
-      showValidation("success","Download iniciado",`Arquivo: ${filename}`,"Confira Downloads ou a notificação de downloads do navegador. O navegador iniciou o download; confirme a gravação no celular.");
-      btn.textContent="Download iniciado";
-    }
+    showExportDownload(blob,filename);
+    btn.textContent="Arquivo pronto";
     setTimeout(()=>btn.textContent="Exportar CSV agrupado para Circuit",2500);
   }catch(err){
     if(err.name==="AbortError")showValidation("bad","Salvamento cancelado","Você cancelou a escolha do local. Nenhum arquivo foi salvo.");
