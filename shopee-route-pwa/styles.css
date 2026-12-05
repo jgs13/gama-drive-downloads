@@ -310,3 +310,9 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 
 /* Destaque da identificação da próxima parada no card abaixo do mapa. */
 #routeStopPosition{font-weight:900!important;color:#17212b!important;}
+
+
+/* Movimento mais suave do marcador GPS durante a navegação. */
+#routeMapCanvas .route-user-arrow-wrap.leaflet-marker-icon{transition:transform .42s linear!important;will-change:transform}
+#routeMapCanvas .leaflet-tile{backface-visibility:hidden}
+#routeMapCanvas .leaflet-pane{transform:translateZ(0)}
