@@ -376,32 +376,69 @@ $("openGoogleMapsSearch")?.addEventListener("click",()=>{
  const status=$("googleMapsPinStatus");
  if(status)status.textContent="Google Maps aberto. Marque o imóvel exato, compartilhe o pino e cole o link no campo abaixo.";
 });
-$("useGoogleMapsPin")?.addEventListener("click",()=>{
- const link=$("googleMapsPinLink"),status=$("googleMapsPinStatus"),pin=parseGoogleMapsPin(link?.value);
- if(!pin){
-  if(status)status.textContent="Não consegui extrair as coordenadas desse link. Use um link completo do Google Maps ou cole latitude, longitude no formato -16.328100, -48.953000. Links curtos maps.app.goo.gl não revelam as coordenadas diretamente.";
-  showValidation("bad","Pino não reconhecido","Cole um link completo com coordenadas ou os dois números separados por vírgula. Links curtos precisam ser abertos no Maps para copiar as coordenadas.");
-  link?.focus();return;
+const GOOGLE_MAPS_PIN_RESOLVER="https://shopee-route-pin-resolver.vercel.app/api/resolve-maps-link";
+async function resolveGoogleMapsSharedLink(value){
+ const raw=String(value||"").trim();
+ const direct=parseGoogleMapsPin(raw);
+ if(direct)return direct;
+ let url;
+ try{url=new URL(raw);}catch(_){throw new Error("Cole o link compartilhado completo do Google Maps.");}
+ const host=url.hostname.toLowerCase();
+ const isGoogleMapsHost=host==="maps.app.goo.gl"||(host==="goo.gl"&&url.pathname.startsWith("/maps"))||host==="maps.google.com"||host==="google.com"||host==="www.google.com";
+ if(url.protocol!=="https:"||!isGoogleMapsHost)throw new Error("Esse não parece ser um link compartilhado do Google Maps.");
+ const response=await fetch(GOOGLE_MAPS_PIN_RESOLVER,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:raw})});
+ let data={};try{data=await response.json();}catch(_){}
+ if(!response.ok)throw new Error(data.error||"O Google não informou as coordenadas desse pino. Tente compartilhar novamente pelo Maps.");
+ const lat=Number(data.lat),lng=Number(data.lng);
+ if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)throw new Error("O link foi aberto, mas não retornou uma localização válida.");
+ return {lat,lng,placeName:String(data.placeName||"").trim(),resolvedUrl:String(data.resolvedUrl||"")};
+}
+$("useGoogleMapsPin")?.addEventListener("click",async()=>{
+ const link=$("googleMapsPinLink"),status=$("googleMapsPinStatus"),button=$("useGoogleMapsPin");
+ const raw=link?.value.trim()||"";
+ if(!raw){if(status)status.textContent="Cole o link compartilhado do pino do Google Maps ou as coordenadas.";link?.focus();return;}
+ button.disabled=true;button.textContent="Localizando...";
+ if(status)status.textContent="Lendo o link compartilhado do Google Maps...";
+ try{
+  const pin=await resolveGoogleMapsSharedLink(raw);
+  let addressResult=null,reverseError=null;
+  try{addressResult=await geoapifyReverse({lat:pin.lat,lng:pin.lng});}
+  catch(error){reverseError=error;}
+  const searchText=$("googleMapsWebSearch")?.value.trim()||"";
+  const existingAddress=$("address")?.value.trim()||"";
+  const formatted=addressResult?.address||pin.placeName||searchText||existingAddress;
+  if(!formatted){
+   throw new Error(reverseError?"As coordenadas foram encontradas, mas a Geoapify não conseguiu identificar o endereço. Confira a conexão com o Gama Drive e tente novamente.":"Não encontrei o endereço desse pino.");
+  }
+  const neighborhood=addressResult?.neighborhood||$("neighborhood")?.value.trim()||"";
+  $("address").value=formatted;
+  $("neighborhood").value=neighborhood;
+  $("address").dispatchEvent(new Event("input",{bubbles:true}));
+  $("address").dispatchEvent(new Event("change",{bubbles:true}));
+  $("neighborhood").dispatchEvent(new Event("input",{bubbles:true}));
+  $("neighborhood").dispatchEvent(new Event("change",{bubbles:true}));
+  selectedAddressCandidate={
+   _googleMapsPin:true,display_name:formatted,
+   _postal:addressResult?.postal||"",
+   _lat:pin.lat,_lng:pin.lng,
+   _neighborhood:neighborhood,
+   _city:addressResult?.city||"Anápolis"
+  };
+  const coords="Latitude: "+pin.lat.toFixed(6)+" | Longitude: "+pin.lng.toFixed(6);
+  if(addressResult){
+   if(status)status.textContent="Endereço preenchido automaticamente pela Geoapify e pino vinculado. "+coords+". Confira e toque em Salvar pacote.";
+   showValidation("success","Endereço e pino identificados","O endereço, bairro e coordenadas foram preenchidos. Agora toque em Salvar pacote.");
+  }else{
+   if(status)status.textContent="Pino localizado. Endereço preenchido pelo nome do local/link; a consulta reversa da Geoapify não respondeu. "+coords+".";
+   showValidation("success","Pino localizado","As coordenadas foram vinculadas. Confira o endereço preenchido antes de salvar.");
+  }
+ }catch(error){
+  if(status)status.textContent=error.message||"Não foi possível ler esse link do Google Maps.";
+  showValidation("bad","Não foi possível localizar o pino",error.message||"Verifique o link e tente novamente.");
+  link?.focus();
+ }finally{
+  button.disabled=false;button.textContent="Usar pino";
  }
- const searchText=$("googleMapsWebSearch")?.value.trim()||"";
- const existingAddress=$("address")?.value.trim()||"";
- const formatted=searchText||pin.placeName||existingAddress;
- if(!formatted){
-  if(status)status.textContent="Pino reconhecido. Digite também o endereço na pesquisa Google Maps para identificar a parada.";
-  showValidation("bad","Falta o endereço","As coordenadas foram reconhecidas, mas digite o endereço para identificar a parada antes de salvar.");
-  $("googleMapsWebSearch")?.focus();return;
- }
- $("address").value=formatted;
- $("address").dispatchEvent(new Event("input",{bubbles:true}));
- $("address").dispatchEvent(new Event("change",{bubbles:true}));
- selectedAddressCandidate={
-  _googleMapsPin:true,display_name:formatted,_postal:"",
-  _lat:pin.lat,_lng:pin.lng,
-  _neighborhood:$("neighborhood")?.value.trim()||"",
-  _city:"Anápolis"
- };
- if(status)status.textContent="Pino Google Maps vinculado. Latitude: "+pin.lat.toFixed(6)+" | Longitude: "+pin.lng.toFixed(6)+". Confira o endereço e toque em Salvar pacote.";
- showValidation("success","Localização exata vinculada","As coordenadas do pino serão salvas na parada e na exportação Excel.");
 });
 
 $("closeAddressMap")?.addEventListener("click",()=>hideAddressMap(true));
