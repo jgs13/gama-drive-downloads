@@ -405,16 +405,17 @@ async function resolveGoogleMapsSharedLink(value){
 async function geocodeGoogleMapsPlaceName(placeName){
  const query=String(placeName||"").trim();
  if(!query)throw new Error("O Google não informou o nome do local para localizar o pino.");
- if(!googleMapsKey())throw new Error("O link trouxe o nome do local, mas falta configurar a chave do Google Maps para converter esse nome em coordenadas.");
- const maps=await loadGoogleLibrary("maps");
- if(!mapGeocoder)mapGeocoder=new maps.Geocoder();
- const response=await new Promise((resolve,reject)=>mapGeocoder.geocode({address:query+", Anápolis, Goiás, Brasil",componentRestrictions:{country:"BR"},region:"BR"},(results,status)=>{
-  if(status==="OK"&&results?.length)resolve(results);
-  else reject(new Error("O Google não conseguiu localizar esse local pelo nome: "+status));
- }));
- const best=response[0],location=best.geometry?.location;
- if(!location)throw new Error("O Google encontrou o nome, mas não retornou a posição geográfica.");
- return {lat:typeof location.lat==="function"?location.lat():location.lat,lng:typeof location.lng==="function"?location.lng():location.lng,formattedAddress:best.formatted_address||query,components:best.address_components||[]};
+ const search=new URL("https://nominatim.openstreetmap.org/search");
+ search.searchParams.set("format","jsonv2");
+ search.searchParams.set("limit","1");
+ search.searchParams.set("country","Brazil");
+ search.searchParams.set("q",query+", Anápolis, Goiás, Brasil");
+ const response=await fetch(search.toString(),{headers:{Accept:"application/json"}});
+ if(!response.ok)throw new Error("Não foi possível localizar o nome do local sem chave de API. Tente compartilhar novamente o pino com a localização ativada.");
+ const results=await response.json(),best=results?.[0];
+ const lat=Number(best?.lat),lng=Number(best?.lon);
+ if(!Number.isFinite(lat)||!Number.isFinite(lng))throw new Error("O link trouxe somente o nome do local. O endereço não foi localizado com precisão suficiente; compartilhe novamente o pino do Google Maps ou informe as coordenadas.");
+ return {lat,lng,formattedAddress:query,approximate:true};
 }
 $("useGoogleMapsPin")?.addEventListener("click",async()=>{
  const link=$("googleMapsPinLink"),status=$("googleMapsPinStatus"),button=$("useGoogleMapsPin");
@@ -429,7 +430,7 @@ $("useGoogleMapsPin")?.addEventListener("click",async()=>{
   let formatted=pin.placeName||searchText||existingAddress;
   if(pin.needsGeocode){
    if(!formatted)throw new Error("O Google abriu o link, mas não informou o nome do local. Não vou inventar coordenadas.");
-   if(status)status.textContent="O Google não colocou as coordenadas no link. Localizando o nome do local pela própria API do Google Maps...";
+   if(status)status.textContent="O link não trouxe coordenadas. Tentando localizar o nome sem chave de API; o resultado pode ser aproximado...";
    const located=await geocodeGoogleMapsPlaceName(formatted);
    pin={...pin,lat:located.lat,lng:located.lng};
    formatted=located.formattedAddress||formatted;
@@ -448,7 +449,7 @@ $("useGoogleMapsPin")?.addEventListener("click",async()=>{
    _neighborhood:neighborhood,_city:"Anápolis"
   };
   const coords="Latitude: "+pin.lat.toFixed(6)+" | Longitude: "+pin.lng.toFixed(6);
-  if(status)status.textContent="Endereço/nome e pino recebidos do Google Maps. Geoapify não alterou os dados. "+coords+". Confira e toque em Salvar pacote.";
+  if(status)status.textContent=(pin.approximate?"Nome localizado sem chave de API; coordenada aproximada (confira no mapa). ":"Pino recebido do Google Maps. ")+"Geoapify não alterou os dados. "+coords+". Confira e toque em Salvar pacote.";
   showValidation("success","Pino do Google Maps vinculado","O endereço e as coordenadas foram preservados. Geoapify será usado somente para traçar a navegação.");
  }catch(error){
   if(status)status.textContent=error.message||"Não foi possível ler esse link do Google Maps.";
