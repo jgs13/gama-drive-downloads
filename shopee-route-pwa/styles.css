@@ -322,6 +322,8 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 #stopForm .google-web-search{display:block!important;width:100%;margin:14px 0 4px;visibility:visible!important}
 #stopForm .google-web-search label{display:block;margin:14px 0 7px;font-size:13px;font-weight:700}
 #stopForm .google-web-search-row{display:flex!important;align-items:stretch;gap:7px;width:100%}
-#stopForm .google-web-search-row input{display:block!important;flex:1 1 auto;min-width:0;width:100%;min-height:44px}
-#stopForm .google-web-search-row button{display:block!important;flex:0 0 76px;width:76px;min-width:76px;min-height:44px;margin:0;padding:0 8px;border:0;border-radius:9px;background:#1874ff;color:#fff;font-size:12px;font-weight:800;line-height:1}
+#stopForm .google-web-search-row .input-action{display:flex!important;flex:1 1 auto;min-width:0;gap:6px}
+#stopForm .google-web-search-row .input-action input{display:block!important;flex:1 1 auto;min-width:0;width:100%;min-height:44px}
+#stopForm .google-web-search-row .input-action .mic{flex:0 0 46px;width:46px;min-width:46px;min-height:44px;margin:0}
+#stopForm .google-web-search-row>#openGoogleMapsSearch{display:block!important;flex:0 0 76px;width:76px;min-width:76px;min-height:44px;margin:0;padding:0 8px;border:0;border-radius:9px;background:#1874ff;color:#fff;font-size:12px;font-weight:800;line-height:1}
 #stopForm .google-web-search .hint{margin-top:7px;font-size:11px}
