@@ -361,15 +361,9 @@
       });
       var out = await wb.xlsx.writeBuffer();
       var blob = new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement("a");
-      a.href = url;
-      a.download = "Shopee_Rota_Personalizada_" + new Date().toISOString().slice(0, 10) + ".xlsx";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      // No Android, revogar imediatamente pode interromper o início do download.
-      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      var filename = "Shopee_Rota_Personalizada_" + new Date().toISOString().slice(0, 10) + ".xlsx";
+      if (typeof window.shopeeRouteExportFile !== "function") throw new Error("O módulo de exportação não carregou. Feche e abra o Shopee Route novamente.");
+      window.shopeeRouteExportFile(blob, filename);
     } catch (err) {
       alert("Erro ao exportar: " + (err.message || err));
     } finally {

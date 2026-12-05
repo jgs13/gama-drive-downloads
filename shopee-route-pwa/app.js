@@ -752,7 +752,7 @@ $("voiceStopNumber").onclick=()=>startVoice("stopNumber","voiceStopNumber","núm
 $("voiceNeighborhood").onclick=()=>startVoice("neighborhood","voiceNeighborhood","bairro");
 function showExportDownload(blob,filename){
   const url=URL.createObjectURL(blob);
-  showValidation("success","Arquivo gerado",`Toque em “Compartilhar / salvar arquivo” para abrir as opções do Android: ${filename}`);
+  showValidation("success","Arquivo gerado",`Escolha como salvar ou enviar: ${filename}`);
   const shareButton=document.createElement("button");
   shareButton.type="button";
   shareButton.className="confirm";
@@ -766,21 +766,31 @@ function showExportDownload(blob,filename){
   shareButton.onclick=async()=>{
     try{
       const file=new File([blob],filename,{type:blob.type||"application/octet-stream"});
-      if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){
+      const canShareFiles=!!navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}));
+      if(canShareFiles){
         await navigator.share({files:[file],title:filename});
-        showValidation("success","Arquivo enviado","Use a opção escolhida no Android para salvar ou enviar o arquivo.");
+        showValidation("success","Compartilhamento aberto","Se ainda não salvou, escolha um destino na tela do Android.");
       }else{
         const opened=window.open(url,"_blank");
-        if(!opened)showValidation("bad","Compartilhamento indisponível","Este navegador não liberou o compartilhamento nem a abertura do arquivo. Abra o Shopee Route no Chrome para exportar.");
+        if(!opened)showValidation("bad","Abertura bloqueada","Abra o Shopee Route no Chrome para salvar o arquivo.");
       }
     }catch(err){
-      if(err.name!=="AbortError")showValidation("bad","Não foi possível compartilhar",err.message||"Tente abrir o Shopee Route no Chrome.");
+      if(err.name!=="AbortError")showValidation("bad","Falha ao abrir opções de salvamento",err.message||"Abra o Shopee Route no Chrome e tente novamente.");
     }
   };
-  $("validationBox").append(shareButton);
-  // Mantém o arquivo disponível enquanto o usuário escolhe onde salvar.
+  const fallback=document.createElement("a");
+  fallback.href=url;
+  fallback.download=filename;
+  fallback.textContent="Tentar baixar pelo navegador";
+  fallback.style.display="block";
+  fallback.style.marginTop="12px";
+  fallback.style.textAlign="center";
+  fallback.style.padding="12px";
+  fallback.style.textDecoration="underline";
+  $("validationBox").append(shareButton,fallback);
   setTimeout(()=>URL.revokeObjectURL(url),10*60*1000);
 }
+window.shopeeRouteExportFile=showExportDownload;
 $("exportButton").onclick=async()=>{
   const btn=$("exportButton");btn.disabled=true;btn.textContent="Gerando Excel...";
   try{
