@@ -322,6 +322,9 @@ async function reverseGeocodeMapPoint(point){
 }
 /* O botão físico/gesto Voltar do Android fecha o mapa antes de sair da tela. */
 let mapBackHistoryActive=false,mapClosingFromBack=false;
+let routeExitBackArmedUntil=0;
+history.replaceState({...history.state,shopeeRoute:"home"},"",location.href);
+history.pushState({shopeeRoute:"home"},"",location.href);
 function showAddressMap(){
  $("addressMapModal").classList.remove("hidden");
  if(!mapBackHistoryActive){
@@ -348,12 +351,17 @@ window.addEventListener("popstate",event=>{
    routeExitFullscreen();routeBackState="screen";
    history.pushState({shopeeRoute:"screen"},"","#route-screen");
   }else{
-   // Volta para a tela principal do Shopee Route; o próximo Voltar sai para o Gama Drive.
+   // Volta para a lista principal sem sair do Shopee Route.
    routePauseNavigation();routeExitFullscreen();routeStopGPS();screen.classList.add("hidden");document.querySelector("main")?.classList.remove("hidden");routeBackState=null;
+   history.pushState({shopeeRoute:"home"},"",location.href);
   }
   return;
  }
  mapClosingFromBack=false;
+ if(Date.now()<=routeExitBackArmedUntil){routeExitBackArmedUntil=0;return;}
+ history.pushState({shopeeRoute:"home"},"",location.href);
+ routeExitBackArmedUntil=Date.now()+2500;
+ alert("Para sair do Shopee Route, aperte Voltar novamente.");
 });
 $("openMapGeoapify")?.addEventListener("click",()=>openAddressMap("geoapify"));
 function parseGoogleMapsPin(value){
