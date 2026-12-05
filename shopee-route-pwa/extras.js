@@ -762,7 +762,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id),H="shopeeRouteHistory",A="shopeeRouteActivePlan";
-let homeMap=null,homeLocationMarker=null,homeAccuracyCircle=null,previousActive=null,historyView=false;
+let homeMap=null,homeLocationMarker=null,homeAccuracyCircle=null,previousActive=null,historyView=false,historyViewItemId=null;
 const css=document.createElement("style");
 css.textContent=[
 "#circuitHome{position:fixed;inset:0;z-index:8800;background:#eef1f4;color:#17212b;display:flex;flex-direction:column}",
@@ -784,6 +784,28 @@ css.textContent=[
 ].join("\n");
 document.head.append(css);
 function historyItems(){try{return JSON.parse(localStorage.getItem(H)||"[]")||[]}catch(_){return[]}}
+function persistHistoryView(){
+ if(!historyView||!historyViewItemId||!activeRoute||!Array.isArray(activeRoute.stops))return false;
+ const items=historyItems();
+ const index=items.findIndex(item=>String(item.id||item.createdAt||item.finishedAt)===String(historyViewItemId));
+ if(index<0)return false;
+ const snapshot=JSON.parse(JSON.stringify(activeRoute));
+ items[index].routeSnapshot=snapshot;
+ items[index].stops=snapshot.stops.map(stop=>({...stop}));
+ items[index].total=snapshot.stops.length;
+ items[index].delivered=snapshot.stops.filter(stop=>stop.status==="delivered").length;
+ items[index].failed=snapshot.stops.filter(stop=>stop.status==="failed").length;
+ localStorage.setItem(H,JSON.stringify(items));
+ return true;
+}
+if(typeof routeSave==="function"){
+ const saveActiveRoute=routeSave;
+ routeSave=function(){
+  const result=saveActiveRoute.apply(this,arguments);
+  if(persistHistoryView())refreshHistory();
+  return result;
+ };
+}
 function dateLabel(v){const d=new Date(v);return Number.isNaN(d.getTime())?"Data não informada":d.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"short",year:"numeric"})}
 function drawer(show){$("circuitDrawer").hidden=!show;if(show)refreshHistory()}
 function refreshHistory(){
@@ -812,7 +834,7 @@ $("chRecenter").onclick=()=>locateHome(true);
 }
 function beginNewRoute(){
  drawer(false);
- if(historyView){activeRoute=previousActive;historyView=false;$("chBackHome")?.remove()}
+ if(historyView){persistHistoryView();activeRoute=previousActive;historyView=false;historyViewItemId=null;$("chBackHome")?.remove()}
  // Ao pedir uma nova rota, arquiva a anterior integralmente e separa a lista nova.
  const storedActive=(()=>{try{return JSON.parse(localStorage.getItem(A)||"null")}catch(_){return null}})();
  if(typeof activeRoute!=="undefined"&&activeRoute){
@@ -838,11 +860,34 @@ function beginNewRoute(){
  window.scrollTo(0,0);$("stopForm")?.classList.remove("hidden");if($("toggleManualForm"))$("toggleManualForm").textContent="Fechar";
  refreshHistory();
 }
+async function exportHistoryExcel(item){
+ const routeStops=item.routeSnapshot?.stops||item.stops||[];
+ if(!routeStops.length){alert("Esta rota não possui paradas para exportar.");return;}
+ if(!window.ExcelJS){alert("A biblioteca Excel não carregou. Conecte-se à internet e tente novamente.");return;}
+ try{
+  const workbook=new ExcelJS.Workbook(),sheet=workbook.addWorksheet("Sheet1");
+  const headers=["AT ID","Sequence","Stop","SPX TN","Destination Address","Bairro","City","Zipcode/Postal code","Latitude","Longitude"];
+  sheet.addRow(headers);sheet.getRow(1).font={bold:true};sheet.views=[{state:"frozen",ySplit:1}];
+  routeStops.forEach((stop,index)=>{
+   const count=Math.max(1,Math.floor(Number(stop.packages)||1));
+   for(let packageIndex=0;packageIndex<count;packageIndex++){
+    sheet.addRow(["",index+1,stop.stopNumber||index+1,"",stop.address||"",""+(stop.neighborhood||""),"Anápolis","",stop.lat??"",stop.lng??""]);
+   }
+  });
+  sheet.autoFilter={from:"A1",to:"J"+Math.max(1,sheet.rowCount)};
+  const output=await workbook.xlsx.writeBuffer();
+  const blob=new Blob([output],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  const date=new Date(item.createdAt||item.finishedAt||Date.now()).toISOString().slice(0,10);
+  const filename="Shopee_Rota_Historico_"+date+".xlsx";
+  if(typeof window.shopeeRouteExportFile==="function")await window.shopeeRouteExportFile(blob,filename);
+  else throw new Error("O recurso de download não está disponível nesta versão.");
+ }catch(error){alert("Não foi possível gerar o Excel: "+(error.message||error));}
+}
 function showHistory(item){
  drawer(false);const overlay=document.createElement("div");overlay.className="ch-history-detail";const sheet=document.createElement("section");sheet.className="ch-history-sheet";
  const h=document.createElement("h2");h.textContent="Rota de "+dateLabel(item.createdAt||item.finishedAt);const p=document.createElement("p");p.textContent=(item.total||item.stops?.length||0)+" paradas • "+(item.delivered||0)+" entregues • "+(item.failed||0)+" não entregues";sheet.append(h,p);
  (item.stops||[]).forEach((s,i)=>{const row=document.createElement("div");row.className="ch-history-stop";const b=document.createElement("b");b.textContent=(i+1)+". "+(s.address||"Endereço");const t=document.createElement("span");t.textContent=[s.neighborhood,s.packages?s.packages+" pacote(s)":null,s.status==="delivered"?"Entregue":s.status==="failed"?"Não entregue":"Pendente"].filter(Boolean).join(" • ");row.append(b,t);sheet.append(row)});
- const actions=document.createElement("div");actions.className="ch-history-actions";const close=document.createElement("button");close.textContent="Fechar";close.onclick=()=>overlay.remove();actions.append(close);
+ const actions=document.createElement("div");actions.className="ch-history-actions";const close=document.createElement("button");close.textContent="Fechar";close.onclick=()=>overlay.remove();actions.append(close);const download=document.createElement("button");download.className="primary";download.textContent="Baixar Excel";download.onclick=()=>exportHistoryExcel(item);actions.append(download);
  if(item.routeSnapshot?.stops?.length){const open=document.createElement("button");open.className="primary";open.textContent="Abrir rota no mapa";open.onclick=()=>{overlay.remove();reopenSnapshot(item)};actions.append(open)}
  else{const note=document.createElement("p");note.textContent="Registro antigo: endereços e resumo disponíveis. Esta rota ainda não possui coordenadas salvas para reabrir no mapa.";sheet.append(note)}
  sheet.append(actions);overlay.append(sheet);overlay.onclick=e=>{if(e.target===overlay)overlay.remove()};document.body.append(overlay);
@@ -850,15 +895,15 @@ function showHistory(item){
 function reopenSnapshot(item){
  if(typeof activeRoute==="undefined"||typeof routePrepare!=="function")return;
  previousActive=activeRoute?JSON.parse(JSON.stringify(activeRoute)):null;
- activeRoute=JSON.parse(JSON.stringify(item.routeSnapshot));activeRoute.finishedAt=null;activeRoute.historyViewedAt=new Date().toISOString();
+ historyViewItemId=String(item.id||item.createdAt||item.finishedAt);activeRoute=JSON.parse(JSON.stringify(item.routeSnapshot));activeRoute.finishedAt=null;activeRoute.historyViewedAt=new Date().toISOString();
  routeSelectedId=activeRoute.stops.find(s=>s.status==="pending")?.id||activeRoute.stops[0]?.id||null;historyView=true;
  $("circuitHome").hidden=true;$("routeTitle").textContent="Histórico • "+dateLabel(item.createdAt||item.finishedAt);$("routeScreen").classList.remove("hidden");document.querySelector("main").classList.add("hidden");
  routeInitMap().then(()=>{routeRender();routeDraw()}).catch(e=>console.warn("Não foi possível abrir o mapa do histórico:",e));addHomeBack();
 }
 function addHomeBack(){
  if($("chBackHome"))return;const b=document.createElement("button");b.id="chBackHome";b.className="ch-back";b.textContent="← Mapa";b.onclick=()=>{
-  routePauseNavigation?.();routeStopGPS?.();$("routeScreen").classList.add("hidden");$("circuitHome").hidden=false;document.querySelector("main").classList.add("hidden");
-  if(historyView){activeRoute=previousActive;historyView=false;$("chBackHome")?.remove()}
+  persistHistoryView();routePauseNavigation?.();routeStopGPS?.();$("routeScreen").classList.add("hidden");$("circuitHome").hidden=false;document.querySelector("main").classList.add("hidden");
+  if(historyView){activeRoute=previousActive;historyView=false;historyViewItemId=null;$("chBackHome")?.remove()}
   b.remove();refreshHistory();setTimeout(()=>homeMap?.invalidateSize(),100);
  };document.body.append(b);
 }
@@ -901,7 +946,7 @@ function captureHistorySnapshot(){
 function boot(){
  makeHome();outcomeIcons();captureHistorySnapshot();
  const top=$("routeScreen")?.querySelector(".route-topline");if(top&&!$("chRouteMenu")){const m=document.createElement("button");m.id="chRouteMenu";m.type="button";m.className="subtle";m.textContent="☰";m.setAttribute("aria-label","Abrir menu de rotas");m.onclick=()=>drawer(true);top.prepend(m)}
- $("closeRouteScreen")?.addEventListener("click",()=>setTimeout(()=>{if(historyView){activeRoute=previousActive;historyView=false;$("chBackHome")?.remove()}$("routeScreen").classList.add("hidden");$("circuitHome").hidden=false;document.querySelector("main").classList.add("hidden");refreshHistory();homeMap?.invalidateSize()},0));
+ $("closeRouteScreen")?.addEventListener("click",()=>setTimeout(()=>{if(historyView){persistHistoryView();activeRoute=previousActive;historyView=false;historyViewItemId=null;$("chBackHome")?.remove()}$("routeScreen").classList.add("hidden");$("circuitHome").hidden=false;document.querySelector("main").classList.add("hidden");refreshHistory();homeMap?.invalidateSize()},0));
  $("finishRoute")?.addEventListener("click",()=>setTimeout(()=>{if($("routeScreen").classList.contains("hidden")||activeRoute?.finishedAt){$("routeScreen").classList.add("hidden");$("circuitHome").hidden=false;document.querySelector("main").classList.add("hidden")}refreshHistory()},0));
  $("routeScreen").classList.add("hidden");document.querySelector("main").classList.add("hidden");$("circuitHome").hidden=false;initHomeMap();
 }
