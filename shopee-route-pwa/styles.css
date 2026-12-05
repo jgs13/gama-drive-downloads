@@ -330,3 +330,21 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 #stopForm .google-web-search-row>#googleMapsPinLink{display:block;flex:1 1 auto;min-width:0;width:100%;min-height:44px}
 #stopForm .google-web-search-row>#useGoogleMapsPin{display:block;flex:0 0 88px;width:88px;min-width:88px;min-height:44px;margin:0;padding:0 8px;border:0;border-radius:9px;background:#1874ff;color:#fff;font-size:12px;font-weight:800;line-height:1}
 #stopForm #googleMapsPinStatus{margin-top:7px;font-size:11px;line-height:1.45}
+
+
+/* Shopee Route — fluxo com lista principal e mapa opcional */
+#stopForm .google-config,#stopForm #googlePlaceMount,#stopForm .map-open-button{display:none!important}
+#stopForm .google-web-search{display:block!important;margin:0 0 14px;padding:14px;border:1px solid #dce5f0;border-radius:14px;background:#f7faff}
+#stopForm .google-web-search>label{font-weight:800}
+#stopForm .google-web-search .hint{font-size:12px;line-height:1.45}
+.route-bounds-controls{display:grid;gap:8px;margin:14px 0;padding:14px;border:1px solid #dce5f0;border-radius:14px;background:#f7faff}
+.route-bounds-controls strong{font-size:14px}
+.route-bounds-controls p{margin:0 0 4px;font-size:12px;color:#657286;line-height:1.4}
+.route-bounds-controls label{font-size:12px;font-weight:750;margin-top:4px}
+.route-bounds-controls select{width:100%;min-height:44px;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#17212b;font-size:14px}
+.route-map-toggle{width:100%;margin:8px 0 12px}
+#routeMapCanvas{display:none!important}
+#routeMapCanvas.map-visible{display:block!important;min-height:300px;height:42vh;max-height:460px;border-radius:14px;overflow:hidden}
+.route-row-actions{display:flex;flex-wrap:wrap;gap:6px}
+.route-row-actions button{min-height:38px;padding:7px 10px}
+@media(min-width:700px){#routeMapCanvas.map-visible{height:480px}}
