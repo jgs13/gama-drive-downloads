@@ -317,3 +317,11 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 #routeMapCanvas .route-user-arrow-wrap.leaflet-marker-icon{transition:transform .42s linear!important;will-change:transform}
 #routeMapCanvas .leaflet-tile{backface-visibility:hidden}
 #routeMapCanvas .leaflet-pane{transform:translateZ(0)}
+
+/* Pesquisa web do Google Maps: campo sempre visível e botão compacto. */
+#stopForm .google-web-search{display:block!important;width:100%;margin:14px 0 4px;visibility:visible!important}
+#stopForm .google-web-search label{display:block;margin:14px 0 7px;font-size:13px;font-weight:700}
+#stopForm .google-web-search-row{display:flex!important;align-items:stretch;gap:7px;width:100%}
+#stopForm .google-web-search-row input{display:block!important;flex:1 1 auto;min-width:0;width:100%;min-height:44px}
+#stopForm .google-web-search-row button{display:block!important;flex:0 0 76px;width:76px;min-width:76px;min-height:44px;margin:0;padding:0 8px;border:0;border-radius:9px;background:#1874ff;color:#fff;font-size:12px;font-weight:800;line-height:1}
+#stopForm .google-web-search .hint{margin-top:7px;font-size:11px}
