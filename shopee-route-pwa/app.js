@@ -958,7 +958,7 @@ function routeRender(){
 }
 async function routeGetPosition(){
  if(!navigator.geolocation)throw new Error("Este aparelho não disponibiliza GPS pelo navegador.");
- return new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(p=>resolve({lat:p.coords.latitude,lng:p.coords.longitude}),e=>reject(new Error(e.code===1?"Permita o acesso à localização para iniciar a rota.":"Não consegui obter sua localização GPS. Ative a localização e tente novamente.")),{enableHighAccuracy:true,timeout:15000,maximumAge:10000}));
+ return new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(p=>{if(!Number.isFinite(p.coords.latitude)||!Number.isFinite(p.coords.longitude))return reject(new Error("O GPS retornou uma posição inválida."));if(Date.now()-p.timestamp>8000)return reject(new Error("O GPS retornou uma posição antiga. Aguarde a localização atualizar e tente novamente."));resolve({lat:p.coords.latitude,lng:p.coords.longitude});},e=>reject(new Error(e.code===1?"Permita o acesso à localização para iniciar a rota.":e.code===3?"O GPS demorou para responder. Ative a localização precisa e tente novamente.":"Não consegui obter sua localização GPS. Confira a permissão de localização.")),{enableHighAccuracy:true,timeout:25000,maximumAge:0}));
 }
 async function routeGeocode(address,neighborhood){
  if(!geoapifyAvailable())throw new Error("Abra o Shopee Route pelo Gama Drive para ativar a Geoapify padrão.");
@@ -992,7 +992,7 @@ async function routePrepare(){
   if(activeRoute&&!activeRoute.finishedAt){
    history.pushState({shopeeRoute:"screen"},"","#route-screen");routeBackState="screen";$("routeTitle").textContent="Retomar rota";$("routeScreen").classList.remove("hidden");document.querySelector("main").classList.add("hidden");
    try{await routeInitMap();}catch(mapError){console.warn("Mapa indisponível; mantendo execução pela lista.",mapError);}
-   try{routeCurrentPosition=await routeGetPosition();const next=routeCurrentStop();if(next)await routeFetchNavigationLeg(next);}catch(error){console.warn("Não foi possível traçar o caminho até a próxima parada:",error);}
+   try{routeCurrentPosition=await routeGetPosition();if(routeMap){routeMap.setView([routeCurrentPosition.lat,routeCurrentPosition.lng],17,{animate:false});if(routeUserMarker)routeUserMarker.setLatLng([routeCurrentPosition.lat,routeCurrentPosition.lng]);}const next=routeCurrentStop();if(next)await routeFetchNavigationLeg(next);}catch(error){console.warn("Não foi possível traçar o caminho até a próxima parada:",error);}
    routeStartGPS();routeRender();return;
   }
   const groups=groupStops();if(!groups.length)throw new Error("Cadastre ou importe os pacotes antes de montar uma rota.");
@@ -1156,7 +1156,7 @@ function routeStartGPS(){
  if(!navigator.geolocation||routeWatchId!==null)return;
  let routeLastUiRenderAt=0,routeLastGuidanceAt=0,routeLastProgressAt=0,routeLastBearingAt=0,routeLastPanAt=0,routeLastUserIconHeading=null,routeLastMapBearing=null;
 routeWatchId=navigator.geolocation.watchPosition(p=>{
-  const nextPosition={lat:p.coords.latitude,lng:p.coords.longitude};const gpsNow=Date.now(),gpsElapsed=routeLastGpsAt?Math.max(.2,(gpsNow-routeLastGpsAt)/1000):0,gpsMovement=routeLastGpsPoint?routeDistance(routeLastGpsPoint,nextPosition):0,gpsSpeed=Number(p.coords.speed)||0,estimatedSpeed=gpsElapsed>0?gpsMovement/gpsElapsed:0,effectiveSpeed=Math.max(gpsSpeed,estimatedSpeed);const hasGpsHeading=Number.isFinite(p.coords.heading)&&p.coords.heading!==null&&gpsSpeed>0.8;let nextHeading=hasGpsHeading?p.coords.heading:routeHeading;if(routeLastGpsPoint&&effectiveSpeed>0.55&&gpsMovement>1.2){const toRad=v=>v*Math.PI/180,toDeg=v=>v*180/Math.PI;const lat1=toRad(routeLastGpsPoint.lat),lat2=toRad(nextPosition.lat),dLng=toRad(nextPosition.lng-routeLastGpsPoint.lng);const course=(toDeg(Math.atan2(Math.sin(dLng)*Math.cos(lat2),Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLng)))+360)%360;if(!hasGpsHeading)nextHeading=course;else{const delta=((course-nextHeading+540)%360)-180;if(Math.abs(delta)>35)nextHeading=course;}}if(effectiveSpeed>1.0&&Number.isFinite(nextHeading)){const delta=((nextHeading-routeHeading+540)%360)-180;routeHeading=(routeHeading+delta*0.38+360)%360;}routeLastGpsPoint=nextPosition;routeLastGpsAt=gpsNow;routeCurrentPosition=nextPosition;
+  if(!Number.isFinite(p.coords.latitude)||!Number.isFinite(p.coords.longitude)||Date.now()-p.timestamp>8000)return;const nextPosition={lat:p.coords.latitude,lng:p.coords.longitude};const gpsNow=Date.now(),gpsElapsed=routeLastGpsAt?Math.max(.2,(gpsNow-routeLastGpsAt)/1000):0,gpsMovement=routeLastGpsPoint?routeDistance(routeLastGpsPoint,nextPosition):0,gpsSpeed=Number(p.coords.speed)||0,estimatedSpeed=gpsElapsed>0?gpsMovement/gpsElapsed:0,effectiveSpeed=Math.max(gpsSpeed,estimatedSpeed);const hasGpsHeading=Number.isFinite(p.coords.heading)&&p.coords.heading!==null&&gpsSpeed>0.8;let nextHeading=hasGpsHeading?p.coords.heading:routeHeading;if(routeLastGpsPoint&&effectiveSpeed>0.55&&gpsMovement>1.2){const toRad=v=>v*Math.PI/180,toDeg=v=>v*180/Math.PI;const lat1=toRad(routeLastGpsPoint.lat),lat2=toRad(nextPosition.lat),dLng=toRad(nextPosition.lng-routeLastGpsPoint.lng);const course=(toDeg(Math.atan2(Math.sin(dLng)*Math.cos(lat2),Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLng)))+360)%360;if(!hasGpsHeading)nextHeading=course;else{const delta=((course-nextHeading+540)%360)-180;if(Math.abs(delta)>35)nextHeading=course;}}if(effectiveSpeed>1.0&&Number.isFinite(nextHeading)){const delta=((nextHeading-routeHeading+540)%360)-180;routeHeading=(routeHeading+delta*0.38+360)%360;}routeLastGpsPoint=nextPosition;routeLastGpsAt=gpsNow;routeCurrentPosition=nextPosition;
   const now=Date.now(),rotating=routeMap&&typeof routeMap.setBearing==="function"&&routeNavigating&&routeFollowMap;
   if(rotating&&effectiveSpeed>0.55&&now-routeLastBearingAt>280){const targetBearing=-routeHeading;const bearingDelta=routeLastMapBearing===null?Infinity:Math.abs(((targetBearing-routeLastMapBearing+540)%360)-180);if(bearingDelta>1.8){routeMap.setBearing(targetBearing);routeLastMapBearing=targetBearing;routeLastBearingAt=now;}}
   if(routeUserMarker){
@@ -1173,7 +1173,7 @@ routeWatchId=navigator.geolocation.watchPosition(p=>{
    if(now-routeLastProgressAt>=1300){routeDrawProgress();routeLastProgressAt=now;}
   }
   if(now-routeLastUiRenderAt>=700){routeRender();routeLastUiRenderAt=now;}
- },e=>{$("routeDistance").textContent="GPS indisponível; confira a permissão de localização.";},{enableHighAccuracy:true,maximumAge:700,timeout:12000});
+ },e=>{$("routeDistance").textContent="GPS indisponível; confira a permissão de localização.";},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
 }
 function routeStopGPS(){if(routeWatchId!==null){navigator.geolocation.clearWatch(routeWatchId);routeWatchId=null;}}
 function routeEnterFullscreen(){const screen=$("routeScreen");if(!screen||screen.classList.contains("hidden"))return;if(!screen.classList.contains("navigation-fullscreen")){history.pushState({shopeeRoute:"fullscreen"},"","#route-navigation");routeBackState="fullscreen";}screen.classList.add("navigation-fullscreen");screen.classList.remove("show-stop-list");const toggle=$("routeFullscreenToggle");if(toggle){toggle.textContent="↙ Sair da tela cheia";toggle.setAttribute("aria-label","Sair da tela cheia");}const reopen=$("routeReopenMap");if(reopen)reopen.hidden=true;[180,420,850].forEach(delay=>setTimeout(()=>{if(!screen.classList.contains("navigation-fullscreen"))return;if(routeMap){routeMap.invalidateSize({pan:false});const p=routeCurrentPosition;if(p&&routeFollowMap)routeMap.setView([p.lat,p.lng],17,{animate:false});}},delay));}
@@ -1212,6 +1212,7 @@ async function routeStartNavigation(){
  try{
   const stop=routeCurrentStop();if(!stop)throw new Error("Não há paradas pendentes.");
   routeCurrentPosition=await routeGetPosition();
+  if(routeMap){routeMap.setView([routeCurrentPosition.lat,routeCurrentPosition.lng],17,{animate:false});if(routeUserMarker)routeUserMarker.setLatLng([routeCurrentPosition.lat,routeCurrentPosition.lng]);}
   routeNavigating=true;routeFollowMap=true;
   routeEnterFullscreen();
   $("routeStartNavigation").disabled=true;$("routeStopNavigation").disabled=false;
