@@ -347,7 +347,16 @@ window.addEventListener("popstate",event=>{
  mapClosingFromBack=false;
 });
 $("openMapGeoapify")?.addEventListener("click",()=>openAddressMap("geoapify"));
-$("openMapGoogle")?.addEventListener("click",()=>openAddressMap("google"));
+$("openGoogleMapsSearch")?.addEventListener("click",()=>{
+ const input=$("googleMapsWebSearch"),query=input?.value.trim();
+ if(!query){showValidation("bad","Digite um endereço para pesquisar no Google Maps.","");input?.focus();return;}
+ const searchQuery=query.toLowerCase().includes("anápolis")?query:query+", Anápolis - GO";
+ const url="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(searchQuery);
+ const opened=window.open(url,"_blank","noopener,noreferrer");
+ if(!opened)showValidation("bad","O navegador bloqueou a abertura do Google Maps","Permita abrir nova guia ou use o menu do navegador.");
+ else showValidation("success","Google Maps aberto","Encontre o endereço, copie o endereço completo e cole no campo Endereço completo desta parada.");
+});
+
 $("closeAddressMap")?.addEventListener("click",()=>hideAddressMap(true));
 $("addressMapModal")?.addEventListener("click",event=>{if(event.target===$("addressMapModal"))hideAddressMap(true);});
 $("centerMapOnSearch")?.addEventListener("click",()=>{
