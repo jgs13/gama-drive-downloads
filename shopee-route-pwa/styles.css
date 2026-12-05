@@ -348,3 +348,9 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 .route-row-actions{display:flex;flex-wrap:wrap;gap:6px}
 .route-row-actions button{min-height:38px;padding:7px 10px}
 @media(min-width:700px){#routeMapCanvas.map-visible{height:480px}}
+
+/* Estado de entrega na lista: ícones pequenos no canto, sem cobrir o número. */
+.route-stop-number{position:relative;overflow:visible}
+.route-stop-number.route-stop-delivered::after{content:"✓";position:absolute;right:-5px;top:-6px;width:15px;height:15px;display:grid;place-items:center;border:1.5px solid var(--panel2);border-radius:50%;background:#16a34a;color:#fff;font-size:11px;font-weight:950;line-height:1}
+.route-stop-number.route-stop-failed::after{content:"×";position:absolute;right:-5px;top:-6px;width:15px;height:15px;display:grid;place-items:center;border:1.5px solid var(--panel2);border-radius:50%;background:#dc2626;color:#fff;font-size:14px;font-weight:950;line-height:1}
+.route-stop-row.completed{opacity:.78}
