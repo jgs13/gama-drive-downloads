@@ -818,7 +818,7 @@ $("csvButton").onclick=async()=>{
     const pickerRequest=beginExportSavePicker(filename,"Planilha CSV para Circuit","text/csv",".csv");
     const groups=groupStops();
     const rows=[HEADERS,...exportGroupedRows(groups)];
-    const output="\\uFEFF"+rows.map(row=>row.map(csvEscape).join(",")).join("\\r\\n");
+    const output="\uFEFF"+rows.map(row=>row.map(csvEscape).join(",")).join("\r\n");
     const blob=new Blob([output],{type:"text/csv;charset=utf-8"});
     const result=await downloadExportFile(blob,filename,"Planilha CSV para Circuit","text/csv",".csv",pickerRequest);
     if(result.saved){
