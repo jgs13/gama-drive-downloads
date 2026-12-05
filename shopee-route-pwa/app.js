@@ -750,9 +750,9 @@ $("voiceGeoapifySearch").onclick=()=>startVoice("geoapifyAddressSearch","voiceGe
 $("voiceGoogleMapsSearch").onclick=()=>startVoice("googleMapsAddressSearch","voiceGoogleMapsSearch","endereço para pesquisa Google Maps");
 $("voiceStopNumber").onclick=()=>startVoice("stopNumber","voiceStopNumber","número da parada");
 $("voiceNeighborhood").onclick=()=>startVoice("neighborhood","voiceNeighborhood","bairro");
-function showExportDownload(blob,filename){
+function showExportFallback(blob,filename,msg){
   const url=URL.createObjectURL(blob);
-  showValidation("success","Arquivo gerado",`Escolha como salvar ou enviar: ${filename}`);
+  showValidation("success","Arquivo gerado",msg);
   const shareButton=document.createElement("button");
   shareButton.type="button";
   shareButton.className="confirm";
@@ -790,6 +790,55 @@ function showExportDownload(blob,filename){
   $("validationBox").append(shareButton,fallback);
   setTimeout(()=>URL.revokeObjectURL(url),10*60*1000);
 }
+function blobToBase64(blob){
+  return new Promise((resolve,reject)=>{
+    const r=new FileReader();
+    r.onload=()=>{const s=String(r.result||"");const i=s.indexOf(",");resolve(i>=0?s.slice(i+1):"");};
+    r.onerror=()=>reject(r.error||new Error("Falha ao ler o arquivo."));
+    r.readAsDataURL(blob);
+  });
+}
+function saveViaGamaDrive(blob,filename){
+  return new Promise(async(resolve,reject)=>{
+    let done=false;
+    const requestId="shopee-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+    const finish=(fn,v)=>{if(done)return;done=true;window.removeEventListener("message",onMsg);clearTimeout(timer);fn(v);};
+    const onMsg=e=>{
+      const m=e.data;
+      if(e.source!==window.parent||!m||m.type!=="GAMA_SHOPEE_EXPORT_RESULT"||m.requestId!==requestId)return;
+      if(m.ok)finish(resolve);else finish(reject,new Error(m.error||"Falha ao salvar."));
+    };
+    const timer=setTimeout(()=>finish(reject,new Error("O Gama Drive não respondeu.")),120000);
+    window.addEventListener("message",onMsg);
+    try{
+      const data=await blobToBase64(blob);
+      const mime=(blob.type||"application/octet-stream").split(";")[0];
+      const target=(location.ancestorOrigins&&location.ancestorOrigins[0])||"*";
+      window.parent.postMessage({type:"GAMA_SHOPEE_EXPORT",requestId,name:filename,mimeType:mime,data},target);
+    }catch(err){finish(reject,err);}
+  });
+}
+async function showExportDownload(blob,filename){
+  if(window.parent!==window){
+    showValidation("success","Abrindo salvamento",`Escolha onde salvar: ${filename}`);
+    try{
+      await saveViaGamaDrive(blob,filename);
+      showValidation("success","Arquivo salvo",`${filename} foi gravado no local escolhido.`);
+      return true;
+    }catch(err){
+      if(/cancel/i.test(err.message||""))showValidation("bad","Salvamento cancelado","Nenhum arquivo foi salvo.");
+      else showExportFallback(blob,filename,"Falha no salvamento nativo: "+(err.message||"erro desconhecido"));
+      return false;
+    }
+  }
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;a.download=filename;a.style.display="none";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),10*60*1000);
+  showExportFallback(blob,filename,`Download iniciado: ${filename}. Se não aparecer em Downloads, use as opções abaixo.`);
+  return true;
+}
 window.shopeeRouteExportFile=showExportDownload;
 $("exportButton").onclick=async()=>{
   const btn=$("exportButton");btn.disabled=true;btn.textContent="Gerando Excel...";
@@ -803,8 +852,8 @@ $("exportButton").onclick=async()=>{
     sheet.autoFilter={from:"A1",to:`J${Math.max(1,stops.length+1)}`};
     const out=await workbook.xlsx.writeBuffer();
     const blob=new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
-    showExportDownload(blob,filename);
-    btn.textContent="Arquivo pronto";
+    const saved=await showExportDownload(blob,filename);
+    btn.textContent=saved?"Arquivo salvo":"Exportar planilha Excel Shopee";
     setTimeout(()=>btn.textContent="Exportar planilha Excel Shopee",2500);
   }catch(err){
     if(err.name==="AbortError")showValidation("bad","Salvamento cancelado","Você cancelou a escolha do local. Nenhum arquivo foi salvo.");
@@ -821,8 +870,8 @@ $("csvButton").onclick=async()=>{
     const rows=[HEADERS,...exportGroupedRows(groups)];
     const output="\uFEFF"+rows.map(row=>row.map(csvEscape).join(",")).join("\r\n");
     const blob=new Blob([output],{type:"text/csv;charset=utf-8"});
-    showExportDownload(blob,filename);
-    btn.textContent="Arquivo pronto";
+    const saved=await showExportDownload(blob,filename);
+    btn.textContent=saved?"Arquivo salvo":"Exportar CSV agrupado para Circuit";
     setTimeout(()=>btn.textContent="Exportar CSV agrupado para Circuit",2500);
   }catch(err){
     if(err.name==="AbortError")showValidation("bad","Salvamento cancelado","Você cancelou a escolha do local. Nenhum arquivo foi salvo.");
