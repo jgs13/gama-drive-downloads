@@ -8,7 +8,7 @@
  const PENDING_KEY="shopeeRouteSyncPending";
  const KEYS={stops:"shopeeRouteStops",active:"shopeeRouteActivePlan",history:"shopeeRouteHistory"};
  const $=id=>document.getElementById(id);
- let idToken="",licenseKey="",baseState=null,version=0,ready=false,initialized=false,booting=false,guard=false,busy=false,timer=null,pollTimer=null;
+ let idToken="",licenseKey="",baseState=null,version=0,ready=false,initialized=false,booting=false,bootDone=false,guard=false,busy=false,flushRunning=false,changeCounter=0,timer=null,pollTimer=null;
  const status=(label,message,bad=false)=>{
   if($("syncStatus"))$("syncStatus").textContent=label;
   if($("syncMessage")){$("syncMessage").textContent=message;$("syncMessage").classList.toggle("bad",bad);}
@@ -17,6 +17,18 @@
  const copy=value=>JSON.parse(JSON.stringify(value));
  const equal=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
  const strip=value=>{if(!value||typeof value!=="object")return value;const out={...value};delete out._syncUpdatedAt;return out;};
+ const stripDeep=value=>{
+  if(Array.isArray(value))return value.map(stripDeep);
+  if(!value||typeof value!=="object")return value;
+  const out={};
+  for(const [key,item] of Object.entries(value)){if(key!=="_syncUpdatedAt")out[key]=stripDeep(item);}
+  return out;
+ };
+ const mapHasChanges=(a,b)=>{
+  const ids=new Set([...Object.keys(a||{}),...Object.keys(b||{})]);
+  for(const id of ids){if(!equal(stripDeep(a?.[id]),stripDeep(b?.[id])))return true;}
+  return false;
+ };
  const empty=()=>({stops:{},activeRoute:null,history:{}});
  const pack=()=>{
   let stops=parse(KEYS.stops,[]);
@@ -88,6 +100,15 @@
    history:values(state?.history)
   };
  }
+ function applyDeletions(state){
+  const out=copy(state||empty());
+  const ids=parse("shopeeRouteDeletedStops",[]);
+  if(!out.stops||typeof out.stops!=="object")out.stops={};
+  for(const id of new Set(Array.isArray(ids)?ids.map(String):[])){
+   if(out.stops[id]&&!out.stops[id]._deleted)out.stops[id]={_deleted:true,_syncUpdatedAt:Date.now()};
+  }
+  return out;
+ }
  function apply(state){
   const local=unpack(state);guard=true;
   try{
@@ -98,10 +119,12 @@
   }finally{guard=false;}
   window.dispatchEvent(new CustomEvent("shopee-route-sync-apply",{detail:local}));
  }
- async function post(action,data={},token=""){
+ async function post(action,data={},token="",keepalive=false){
   const headers={"Content-Type":"application/json"};
   if(token)headers.Authorization="Bearer "+token;
-  const response=await fetch(API,{method:"POST",headers,body:JSON.stringify({action,data})});
+  const requestBody=JSON.stringify({action,data});
+  const useKeepalive=!!keepalive&&new TextEncoder().encode(requestBody).length<=40000;
+  const response=await fetch(API,{method:"POST",headers,body:requestBody,keepalive:useKeepalive});
   const body=await response.json().catch(()=>({}));
   if(!response.ok||body.error)throw new Error(body.error||("Servidor respondeu "+response.status+"."));
   return body.result||{};
@@ -128,12 +151,12 @@
   localStorage.setItem(AUTH_KEY,JSON.stringify({refreshToken:body.refresh_token||saved.refreshToken,uid:body.user_id||saved.uid}));
   idToken=body.id_token;return idToken;
  }
- async function api(action,data={}){
+ async function api(action,data={},keepalive=false){
   if(!idToken)await refreshToken();
-  try{return await post(action,{...data,licenseKey},idToken);}
+  try{return await post(action,{...data,licenseKey},idToken,keepalive);}
   catch(error){
    if(/401|autenticação|token|sessão/i.test(error.message)){
-    await refreshToken();return post(action,{...data,licenseKey},idToken);
+    await refreshToken();return post(action,{...data,licenseKey},idToken,keepalive);
    }
    throw error;
   }
@@ -170,8 +193,8 @@
   const result=await api("syncShopeeRoute",{operation:"get"});
   return {state:result.state||empty(),version:Number(result.version)||0};
  }
- async function pushState(state,baseVersion){
-  return api("syncShopeeRoute",{operation:"put",state,baseVersion});
+ async function pushState(state,baseVersion,keepalive=false){
+  return api("syncShopeeRoute",{operation:"put",state,baseVersion},keepalive);
  }
  async function saveToCloud(){
   const button=$("saveCloudButton");
@@ -185,13 +208,19 @@
    return;
   }
   busy=true;if(button)button.disabled=true;
+  const startCounter=changeCounter;
   status("Salvando...","Enviando uma cópia completa deste aparelho para sua conta Gama Drive.");
   try{
-   const state=pack();
-   const result=await pushState(state,version);
-   version=Number(result.version)||version+1;
-   baseState=copy(state);
-   status("Salvo na nuvem","Cópia atualizada. Ao entrar em outro aparelho, esta versão será carregada.");
+   const state=applyDeletions(pack());
+   const result=await pushState(state,version,false);
+   version=Number(result.version)||version+1;baseState=copy(state);
+   if(changeCounter===startCounter){
+    localStorage.removeItem(PENDING_KEY);localStorage.removeItem("shopeeRouteDeletedStops");
+    status("Salvo na nuvem","Cópia atualizada. Ao entrar em outro aparelho, esta versão será carregada.");
+   }else{
+    localStorage.setItem(PENDING_KEY,"1");
+    status("Alterações pendentes","A cópia foi enviada, mas houve novas alterações durante o envio. Elas serão sincronizadas em seguida.");
+   }
   }catch(error){
    const conflict=/conflito|versão|version|alterad|desatualiz/i.test(error.message||"");
    status(conflict?"Nuvem alterada":"Não foi possível salvar",
@@ -208,21 +237,33 @@
    await authenticate();
    window.dispatchEvent(new Event("shopee-route-auth-ready"));
    const remote=await getRemote();
-   baseState=copy(remote.state||empty());version=remote.version;
    const cloud=remote.state||empty();
-   const hasCloudData=remote.version>0||
-    Object.keys(cloud.stops||{}).length>0||
-    Object.keys(cloud.history||{}).length>0||
-    !!cloud.activeRoute;
-   if(hasCloudData&&!localStorage.getItem(PENDING_KEY)){
+   version=remote.version;baseState=copy(cloud);
+   const localSnapshot=pack();
+   const hasLocalData=Object.keys(localSnapshot.stops||{}).length>0||Object.keys(localSnapshot.history||{}).length>0||!!localSnapshot.activeRoute;
+   const hasCloudData=remote.version>0||Object.keys(cloud.stops||{}).length>0||Object.keys(cloud.history||{}).length>0||!!cloud.activeRoute;
+   const hasPending=!!localStorage.getItem(PENDING_KEY);
+   const deletedIds=parse("shopeeRouteDeletedStops",[]);
+   const deletionCount=Array.isArray(deletedIds)?new Set(deletedIds.map(String)).size:0;
+   if(hasLocalData){
+    const merged=merge(empty(),localSnapshot,cloud);
+    if(localSnapshot.activeRoute)merged.activeRoute=copy(localSnapshot.activeRoute);
+    const finalState=applyDeletions(merged);
+    const needsPush=mapHasChanges(finalState.stops,cloud.stops)||mapHasChanges(finalState.history,cloud.history)||!equal(stripDeep(finalState.activeRoute),stripDeep(cloud.activeRoute))||deletionCount>0;
+    apply(finalState);
+    if(needsPush||hasPending)localStorage.setItem(PENDING_KEY,"1");
+    else localStorage.removeItem(PENDING_KEY);
+    status(needsPush?"Sincronizando alterações pendentes":"Dados carregados",needsPush?"As alterações locais e as exclusões serão enviadas à nuvem.":"Os dados locais correspondem à cópia da nuvem.");
+   }else if(hasPending){
+    apply(applyDeletions(cloud));
+    status("Sincronizando alterações pendentes","As exclusões pendentes serão enviadas à nuvem.");
+   }else if(hasCloudData){
     apply(cloud);
     status("Dados da nuvem carregados","Esta é a cópia salva na sua conta Gama Drive. Alterações locais são sincronizadas automaticamente.");
-   }else if(hasCloudData&&localStorage.getItem(PENDING_KEY)){
-    status("Sincronizando alterações pendentes","Preservando as alterações feitas neste aparelho e atualizando a nuvem.");
    }else{
     status("Conta conectada","Ainda não há dados salvos na nuvem. Os dados deste aparelho foram mantidos; toque em Salvar na nuvem para criar a primeira cópia.");
    }
-   initialized=true;
+   initialized=true;bootDone=true;
    const button=$("saveCloudButton");if(button)button.disabled=!navigator.onLine;
    if(localStorage.getItem(PENDING_KEY))autoSync();
   }catch(error){
@@ -231,29 +272,63 @@
  }
  let autoTimer=null,autoRunning=false,autoAgain=false;
  async function autoSync(){
-  if(!initialized||!ready||!navigator.onLine)return;
+  if(!bootDone||!initialized||!ready||!navigator.onLine)return;
+  if(!localStorage.getItem(PENDING_KEY))return;
   if(autoRunning){autoAgain=true;return;}
   autoRunning=true;
   try{
    do{
     autoAgain=false;
+    const startCounter=changeCounter;
     const remote=await getRemote();
     const merged=merge(baseState||empty(),pack(),remote.state||empty());
-    const result=await pushState(merged,remote.version);
+    const finalState=applyDeletions(merged);
+    const result=await pushState(finalState,remote.version,false);
     version=Number(result.version)||remote.version+1;
-    baseState=copy(merged);
-    localStorage.removeItem(PENDING_KEY);
-    status("Sincronizado","Histórico e alterações da rota salvos automaticamente neste aparelho e na nuvem.");
-   }while(autoAgain);
+    baseState=copy(finalState);
+    if(changeCounter===startCounter){
+     localStorage.removeItem(PENDING_KEY);localStorage.removeItem("shopeeRouteDeletedStops");
+     status("Sincronizado","Histórico e alterações da rota salvos automaticamente neste aparelho e na nuvem.");
+    }else{
+     localStorage.setItem(PENDING_KEY,"1");autoAgain=true;
+    }
+   }while(autoAgain&&navigator.onLine);
   }catch(error){
    status("Sincronização pendente","Os dados continuam salvos neste aparelho. A nuvem será atualizada quando a conexão estiver disponível. "+(error.message||""),true);
   }finally{autoRunning=false;}
  }
+ async function flushAutoSync(){
+  clearTimeout(autoTimer);
+  if(flushRunning||autoRunning)return;
+  if(!bootDone||!initialized||!ready||!navigator.onLine)return;
+  if(!localStorage.getItem(PENDING_KEY))return;
+  flushRunning=true;autoRunning=true;
+  try{
+   const startCounter=changeCounter;
+   const base=baseState||empty();
+   const merged=merge(base,pack(),base);
+   const finalState=applyDeletions(merged);
+   const result=await pushState(finalState,version,true);
+   version=Number(result.version)||version+1;
+   baseState=copy(finalState);
+   if(changeCounter===startCounter){
+    localStorage.removeItem(PENDING_KEY);localStorage.removeItem("shopeeRouteDeletedStops");
+    status("Sincronizado","As alterações pendentes foram enviadas à nuvem.");
+   }else{
+    localStorage.setItem(PENDING_KEY,"1");
+   }
+  }catch(error){
+   status("Sincronização pendente","O envio de saída não foi confirmado. Os dados continuam salvos neste aparelho. "+(error.message||""),true);
+  }finally{autoRunning=false;flushRunning=false;}
+ }
  window.shopeeRouteSyncNow=autoSync;
  window.addEventListener("shopee-route-local-change",()=>{
+  changeCounter++;
   localStorage.setItem(PENDING_KEY,"1");
   clearTimeout(autoTimer);autoTimer=setTimeout(autoSync,500);
  });
+ window.addEventListener("pagehide",flushAutoSync);
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushAutoSync();});
  const saveButton=$("saveCloudButton");
  if(saveButton)saveButton.addEventListener("click",saveToCloud);
  addEventListener("online",()=>{if(!initialized)boot();else{if($("saveCloudButton"))$("saveCloudButton").disabled=!ready;autoSync();}});
