@@ -118,8 +118,8 @@ window.addEventListener("shopee-route-auth-ready",initializeGeoapifyAutocomplete
 
 // Se o usuário editar manualmente os campos após escolher uma sugestão,
 // descarta os dados vinculados à seleção para evitar CEP/coordenadas desatualizados.
-$("address")?.addEventListener("input",()=>{if(selectedAddressCandidate?._mapSelected){selectedAddressCandidate.display_name=$("address").value.trim();return;}selectedAddressCandidate=null;});
-$("neighborhood")?.addEventListener("input",()=>{if(selectedAddressCandidate?._mapSelected){selectedAddressCandidate._neighborhood=$("neighborhood").value.trim();return;}selectedAddressCandidate=null;});
+$("address")?.addEventListener("input",()=>{if(selectedAddressCandidate?._mapSelected||selectedAddressCandidate?._googleMapsPin){selectedAddressCandidate.display_name=$("address").value.trim();return;}selectedAddressCandidate=null;});
+$("neighborhood")?.addEventListener("input",()=>{if(selectedAddressCandidate?._mapSelected||selectedAddressCandidate?._googleMapsPin){selectedAddressCandidate._neighborhood=$("neighborhood").value.trim();return;}selectedAddressCandidate=null;});
 
 
 /* Google Maps Places: provedor independente, sem substituir a Geoapify. */
@@ -401,16 +401,11 @@ $("useGoogleMapsPin")?.addEventListener("click",async()=>{
  if(status)status.textContent="Lendo o link compartilhado do Google Maps...";
  try{
   const pin=await resolveGoogleMapsSharedLink(raw);
-  let addressResult=null,reverseError=null;
-  try{addressResult=await geoapifyReverse({lat:pin.lat,lng:pin.lng});}
-  catch(error){reverseError=error;}
   const searchText=$("googleMapsWebSearch")?.value.trim()||"";
   const existingAddress=$("address")?.value.trim()||"";
-  const formatted=addressResult?.address||pin.placeName||searchText||existingAddress;
-  if(!formatted){
-   throw new Error(reverseError?"As coordenadas foram encontradas, mas a Geoapify não conseguiu identificar o endereço. Confira a conexão com o Gama Drive e tente novamente.":"Não encontrei o endereço desse pino.");
-  }
-  const neighborhood=addressResult?.neighborhood||$("neighborhood")?.value.trim()||"";
+  const formatted=pin.placeName||searchText||existingAddress;
+  if(!formatted)throw new Error("O Google informou as coordenadas, mas não trouxe o nome/endereço do local. Pesquise o endereço no Google Maps e selecione o resultado antes de usar o pino.");
+  const neighborhood=$("neighborhood")?.value.trim()||"";
   $("address").value=formatted;
   $("neighborhood").value=neighborhood;
   $("address").dispatchEvent(new Event("input",{bubbles:true}));
@@ -419,19 +414,12 @@ $("useGoogleMapsPin")?.addEventListener("click",async()=>{
   $("neighborhood").dispatchEvent(new Event("change",{bubbles:true}));
   selectedAddressCandidate={
    _googleMapsPin:true,display_name:formatted,
-   _postal:addressResult?.postal||"",
-   _lat:pin.lat,_lng:pin.lng,
-   _neighborhood:neighborhood,
-   _city:addressResult?.city||"Anápolis"
+   _postal:"",_lat:pin.lat,_lng:pin.lng,
+   _neighborhood:neighborhood,_city:"Anápolis"
   };
   const coords="Latitude: "+pin.lat.toFixed(6)+" | Longitude: "+pin.lng.toFixed(6);
-  if(addressResult){
-   if(status)status.textContent="Endereço preenchido automaticamente pela Geoapify e pino vinculado. "+coords+". Confira e toque em Salvar pacote.";
-   showValidation("success","Endereço e pino identificados","O endereço, bairro e coordenadas foram preenchidos. Agora toque em Salvar pacote.");
-  }else{
-   if(status)status.textContent="Pino localizado. Endereço preenchido pelo nome do local/link; a consulta reversa da Geoapify não respondeu. "+coords+".";
-   showValidation("success","Pino localizado","As coordenadas foram vinculadas. Confira o endereço preenchido antes de salvar.");
-  }
+  if(status)status.textContent="Endereço/nome e pino recebidos do Google Maps. Geoapify não alterou os dados. "+coords+". Confira e toque em Salvar pacote.";
+  showValidation("success","Pino do Google Maps vinculado","O endereço e as coordenadas foram preservados. Geoapify será usado somente para traçar a navegação.");
  }catch(error){
   if(status)status.textContent=error.message||"Não foi possível ler esse link do Google Maps.";
   showValidation("bad","Não foi possível localizar o pino",error.message||"Verifique o link e tente novamente.");
