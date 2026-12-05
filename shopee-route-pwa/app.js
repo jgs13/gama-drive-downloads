@@ -386,11 +386,21 @@ $("confirmMapAddress")?.addEventListener("click",async()=>{
  finally{button.disabled=false;button.textContent="Confirmar este ponto";}
 });
 
+function registerDeletedStops(ids){
+ let saved=[];
+ try{const parsed=JSON.parse(localStorage.getItem("shopeeRouteDeletedStops")||"[]");if(Array.isArray(parsed))saved=parsed;}catch(_){saved=[];}
+ try{
+  const merged=[...new Set([...saved,...(Array.isArray(ids)?ids:[]).filter(Boolean).map(String)])];
+  localStorage.setItem("shopeeRouteDeletedStops",JSON.stringify(merged.slice(-500)));
+ }catch(_){}
+}
 function save(){
   // Mantém um identificador estável por pacote para a sincronização não interpretar
   // os pacotes antigos como removidos ao adicionar uma nova parada manualmente.
   stops=stops.map(stop=>stop&&stop._syncId?stop:{...stop,_syncId:(()=>{const bytes=new Uint8Array(18);crypto.getRandomValues(bytes);return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");})()});
-  localStorage.setItem("shopeeRouteStops", JSON.stringify(stops));
+  const previous=localStorage.getItem("shopeeRouteStops")||"[]",current=JSON.stringify(stops);
+  localStorage.setItem("shopeeRouteStops",current);
+  if(previous!==current)window.dispatchEvent(new Event("shopee-route-local-change"));
   render(); const b=$("openRoutePlanner");if(b)b.disabled=stops.length===0;
 }
 function normalizeAddress(value){
@@ -516,7 +526,7 @@ function render(){
     const edit=document.createElement("button");edit.className="edit";edit.type="button";edit.textContent="Editar";edit.setAttribute("aria-label",`Editar endereço ${g.address}`);
     edit.onclick=()=>startEditingGroup(g);
     const del=document.createElement("button"); del.className="remove"; del.type="button"; del.textContent="Remover grupo"; del.setAttribute("aria-label",`Remover grupo ${g.address}`);
-    del.onclick=()=>{const members=new Set(g.items);stops=stops.filter(s=>!members.has(s));if(editingItems&&editingItems.some(item=>members.has(item)))cancelEditing();save();};
+    del.onclick=()=>{const members=new Set(g.items);try{registerDeletedStops(g.items.map(item=>item&&item._syncId));}catch(_){}stops=stops.filter(s=>!members.has(s));if(editingItems&&editingItems.some(item=>members.has(item)))cancelEditing();save();};
     actions.append(edit,del);el.append(num,info,actions); $("stopsList").append(el);
   });
 }
@@ -688,7 +698,7 @@ $("stopForm").addEventListener("submit",e=>{
     setGeoapifyStatus("Pacote salvo na rota.");
   }
 });
-$("clearButton").onclick=()=>{if(!stops.length)return;if(confirm("Apagar todos os pacotes desta rota?")){stops=[];save();}};
+$("clearButton").onclick=()=>{if(!stops.length)return;if(confirm("Apagar todos os pacotes desta rota?")){try{registerDeletedStops(stops.map(stop=>stop&&stop._syncId));}catch(_){}stops=[];save();}};
 function spokenStopNumber(transcript){
   const raw=String(transcript||"").trim();
   const digitMatch=raw.match(/\d+/);
