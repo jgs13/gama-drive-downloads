@@ -932,7 +932,7 @@ function routeRender(){
  routeStats();
  const current=routeCurrentStop(),pending=routePending(),pos=current?activeRoute.stops.findIndex(s=>s.id===current.id)+1:0;
  $("routeStopPosition").textContent=current?("Parada "+(current.stopNumber||pos)+" • Ordem "+pos+" de "+activeRoute.stops.length):"Concluída";
- const stopPosition=$("routeStopPosition");stopPosition.style.setProperty("font-weight","900","important");stopPosition.style.setProperty("color","#ffffff","important");stopPosition.style.setProperty("font-size","14px","important");stopPosition.style.setProperty("text-shadow","0 1px 2px #000","important");
+ const stopPosition=$("routeStopPosition");stopPosition.style.setProperty("font-family","Arial Black,system-ui,sans-serif","important");stopPosition.style.setProperty("font-weight","900","important");stopPosition.style.setProperty("-webkit-text-stroke","0.45px currentColor","important");stopPosition.style.setProperty("color","#111827","important");stopPosition.style.setProperty("font-size","15px","important");stopPosition.style.setProperty("text-shadow","none","important");
  $("routeNextAddress").textContent=current?current.address:"Todas as paradas foram processadas";
  $("routeNextDetails").textContent=current?[current.neighborhood,current.observation,current.packages+" pacote(s)"].filter(Boolean).join(" • "):"Você concluiu ou resolveu todas as paradas.";
  $("routeDelivered").disabled=!current;$("routeFailed").disabled=!current;$("routeNext").disabled=!current;
