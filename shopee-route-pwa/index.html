@@ -60,7 +60,13 @@
             <div class="input-action"><input id="googleMapsWebSearch" type="search" autocomplete="off" placeholder="Digite rua, número, bairro ou CEP" aria-label="Pesquisar endereço no Google Maps"><button type="button" class="mic" id="voiceGoogleMapsSearch" aria-label="Falar endereço para pesquisar no Google Maps" title="Falar endereço para pesquisar no Google Maps">🎙</button></div>
             <button type="button" id="openGoogleMapsSearch" aria-label="Pesquisar no Google Maps">Buscar</button>
           </div>
-          <p class="hint">Pesquise no Google Maps, copie o endereço encontrado e cole no campo Endereço completo para salvar a parada.</p>
+          <p class="hint">Pesquise o endereço e marque o imóvel exato no Google Maps. Depois, compartilhe o pino e cole o link abaixo. Você também pode colar latitude, longitude.</p>
+          <label for="googleMapsPinLink">Link compartilhado do pino ou coordenadas</label>
+          <div class="google-web-search-row">
+            <input id="googleMapsPinLink" type="text" inputmode="url" autocomplete="off" placeholder="Cole o link do Google Maps ou -16.3, -48.9" aria-label="Link compartilhado ou coordenadas do pino">
+            <button type="button" id="useGoogleMapsPin" aria-label="Usar localização do pino">Usar pino</button>
+          </div>
+          <p class="hint" id="googleMapsPinStatus" role="status" aria-live="polite">O pino fornece as coordenadas exatas. O endereço digitado na pesquisa será mantido para identificação.</p>
         </div>
         <label for="address">Endereço completo</label>
         <div class="input-action"><input id="address" placeholder="Rua, avenida, número, complemento" autocomplete="street-address" required><button type="button" class="mic" id="voiceAddress" aria-label="Ditado por voz" title="Ditado por voz">🎙</button></div>
