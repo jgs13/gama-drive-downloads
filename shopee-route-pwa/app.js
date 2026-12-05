@@ -351,19 +351,19 @@ function parseGoogleMapsPin(value){
  const raw=String(value||"").trim();
  if(!raw)return null;
  let decoded=raw;
- try{decoded=decodeURIComponent(raw.replace(/\\+/g,"%20"));}catch(_){}
+ try{decoded=decodeURIComponent(raw.replace(/\+/g,"%20"));}catch(_){}
  const patterns=[
-  /!3d(-?\\d{1,2}\\.\\d+)!4d(-?\\d{1,3}\\.\\d+)/i,
-  /@(-?\\d{1,2}\\.\\d+),\\s*(-?\\d{1,3}\\.\\d+)/,
-  /[?&](?:q|query|destination|ll)=(-?\\d{1,2}\\.\\d+)(?:%2C|,)(-?\\d{1,3}\\.\\d+)/i,
-  /(?:^|[^\\d])(-?\\d{1,2}\\.\\d{3,})\\s*[,;]\\s*(-?\\d{1,3}\\.\\d{3,})(?!\\d)/
+  /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/i,
+  /@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/,
+  /[?&](?:q|query|destination|ll)=(-?\d{1,2}\.\d+)(?:%2C|,)(-?\d{1,3}\.\d+)/i,
+  /(?:^|[^\d])(-?\d{1,2}\.\d{3,})\s*[,;]\s*(-?\d{1,3}\.\d{3,})(?!\d)/
  ];
  let lat=null,lng=null;
  for(const pattern of patterns){const match=decoded.match(pattern);if(match){lat=Number(match[1]);lng=Number(match[2]);break;}}
  if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return null;
  let placeName="";
- const placeMatch=decoded.match(/\\/place\\/([^/?#]+)/i);
- if(placeMatch){try{placeName=decodeURIComponent(placeMatch[1].replace(/\\+/g," ")).replace(/\\+/g," ").trim();}catch(_){placeName=placeMatch[1].replace(/\\+/g," ").trim();}}
+ const placeMatch=decoded.match(/\/place\/([^/?#]+)/i);
+ if(placeMatch){try{placeName=decodeURIComponent(placeMatch[1].replace(/\+/g," ")).replace(/\+/g," ").trim();}catch(_){placeName=placeMatch[1].replace(/\+/g," ").trim();}}
  return {lat,lng,placeName};
 }
 $("openGoogleMapsSearch")?.addEventListener("click",()=>{
