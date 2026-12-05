@@ -306,3 +306,7 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 .navigation-fullscreen.guidance-minimized .route-guidance strong{display:block;font-size:13px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px;}
 .navigation-fullscreen.guidance-minimized .route-guidance small{display:none;}
 .navigation-fullscreen.guidance-minimized .route-guidance-toggle{top:50%;right:6px;transform:translateY(-50%);}
+
+
+/* Destaque da identificação da próxima parada no card abaixo do mapa. */
+#routeStopPosition{font-weight:900!important;color:#17212b!important;}
