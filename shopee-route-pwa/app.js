@@ -654,7 +654,8 @@ function exportGroupedRows(groups){
   });
 }
 function render(){
-  const groups=groupStops(), packages=stops.length, repeatedPackages=packages-groups.length;
+  const groups=groupStops();ensureRouteBoundsControls(groups);
+  const packages=stops.length, repeatedPackages=packages-groups.length;
   $("stopCount").textContent = `${packages} ${packages===1?"pacote":"pacotes"}`;
   $("totalStops").textContent=packages;$("uniqueStops").textContent=groups.length;$("duplicates").textContent=repeatedPackages;
   $("emptyState").classList.toggle("hidden", packages>0);
@@ -1077,22 +1078,7 @@ function routeCoord(item){
 }
 function routeGroupId(group,index){return "r"+index+"-"+normalizeAddress(group.address).replace(/[^a-z0-9]/g,"").slice(0,18);}
 function routeCurrentStop(){return activeRoute?.stops.find(s=>s.id===routeSelectedId&&s.status==="pending")||activeRoute?.stops.find(s=>s.status==="pending")||null;}
-async function routeSelectStop(stop){
- if(!stop||stop.status!=="pending")return;
- routeSelectedId=stop.id;routeFollowMap=true;routeNavigating=false;routeRender();
- const screen=$("routeScreen");if(screen&&!screen.classList.contains("hidden"))routeEnterFullscreen();
- $("routeGuidanceLabel").textContent="PREPARANDO DESTINO";$("routeInstruction").textContent="Localizando você e calculando o caminho...";$("routeInstructionDistance").textContent="Aguarde o cálculo da distância e do tempo até a parada.";
- try{
-  routeCurrentPosition=await routeGetPosition();routeRender();routeFocusStop(stop);
-  await routeFetchNavigationLeg(stop);
-  const props=routeNavLeg?.properties||{},meters=Number(props.distance)||0,seconds=Number(props.time)||0;
-  const distanceLabel=meters>=1000?(meters/1000).toFixed(1).replace(".",",")+" km":Math.round(meters)+" m";
-  const minutes=Math.max(1,Math.round(seconds/60));
-  $("routeGuidanceLabel").textContent="DESTINO SELECIONADO";$("routeInstruction").textContent="Destino: "+stop.address;
-  $("routeInstructionDistance").textContent=(meters?distanceLabel:"Distância indisponível")+(seconds?" • aproximadamente "+minutes+" min":" • tempo indisponível")+" • toque em Iniciar para navegar";
-  routeMap?.setView([routeCurrentPosition.lat,routeCurrentPosition.lng],16,{animate:true});
- }catch(error){$("routeGuidanceLabel").textContent="DESTINO SELECIONADO";$("routeInstruction").textContent="Não foi possível calcular a rota";$("routeInstructionDistance").textContent=error.message||String(error);}
-}
+async function routeSelectStop(stop){if(!stop||stop.status!=="pending")return;routeSelectedId=stop.id;routeNavigating=false;routeRender();if($("routeMapCanvas")?.classList.contains("map-visible")&&routeMap)routeFocusStop(stop);$("routeInstruction").textContent="Parada "+(stop.stopNumber||"")+" selecionada";$("routeInstructionDistance").textContent="Toque em Navegar para abrir Google Maps ou Waze. Ao voltar, marque a entrega.";}
 function routePending(){return activeRoute?.stops.filter(s=>s.status==="pending")||[];}
 function routeStats(){
  const all=activeRoute?.stops||[],done=all.filter(s=>s.status==="delivered").length,pending=all.filter(s=>s.status==="pending").length,packages=all.reduce((n,s)=>n+s.packages,0);
@@ -1120,12 +1106,13 @@ function routeRender(){
   info.append(name,details);card.addEventListener("click",event=>{if(!event.target.closest("button"))routeSelectStop(stop);});
   if(stop.observation){const note=document.createElement("p");note.textContent="Obs.: "+stop.observation;info.append(note);}
   const actions=document.createElement("div");actions.className="route-row-actions";
-  const select=document.createElement("button");select.type="button";select.className="edit";select.textContent="Ir até";select.onclick=()=>routeSelectStop(stop);
+  const select=document.createElement("button");select.type="button";select.className="edit";select.textContent="Selecionar";select.onclick=()=>routeSelectStop(stop);
+  const navigate=document.createElement("button");navigate.type="button";navigate.className="edit";navigate.textContent="Navegar";navigate.onclick=()=>routeOpenGoogleMaps(stop);
   const edit=document.createElement("button");edit.type="button";edit.className="edit";edit.textContent="Editar";edit.onclick=()=>routeEditStop(stop);
   const adjust=document.createElement("button");adjust.type="button";adjust.className="edit";adjust.textContent="Ajustar no mapa";adjust.onclick=()=>routeBeginStopMapAdjustment(stop);
   const up=document.createElement("button");up.type="button";up.className="edit";up.textContent="↑";up.disabled=index===0;up.onclick=()=>routeMoveStop(index,-1);
   const down=document.createElement("button");down.type="button";down.className="edit";down.textContent="↓";down.disabled=index===activeRoute.stops.length-1;down.onclick=()=>routeMoveStop(index,1);
-  if(stop.status==="delivered"||stop.status==="failed"){const undo=document.createElement("button");undo.type="button";undo.className="edit";undo.textContent=stop.status==="delivered"?"Desfazer entrega":"Desfazer não entrega";undo.onclick=()=>stop.status==="delivered"?routeUndoDelivered(stop):routeUndoFailed(stop);actions.append(undo);}actions.append(select,edit,adjust,up,down);card.append(badge,info,actions);list.append(card);
+  if(stop.status==="delivered"||stop.status==="failed"){const undo=document.createElement("button");undo.type="button";undo.className="edit";undo.textContent=stop.status==="delivered"?"Desfazer entrega":"Desfazer não entrega";undo.onclick=()=>stop.status==="delivered"?routeUndoDelivered(stop):routeUndoFailed(stop);actions.append(undo);}actions.append(select,navigate,edit,adjust,up,down);card.append(badge,info,actions);list.append(card);
  });
  $("routeConnection").textContent=navigator.onLine?"Online":"Offline — dados salvos";
 }
@@ -1159,35 +1146,29 @@ function routeOptimizeShorter(stops,start){
  return candidate;
 }
 async function routeFetchRoadLine(){return false;}
+function ensureRouteBoundsControls(groups){
+ let panel=$("routeBoundsControls");
+ if(!panel){panel=document.createElement("div");panel.id="routeBoundsControls";panel.className="route-bounds-controls";const title=document.createElement("strong");title.textContent="Pontos de início e fim (opcional)";const hint=document.createElement("p");hint.textContent="Sem parada inicial escolhida, a rota começa pela sua localização. A ordem é estimada pela proximidade dos pinos.";const sl=document.createElement("label");sl.textContent="Começar por esta parada";const start=document.createElement("select");start.id="routeStartStopSelect";const el=document.createElement("label");el.textContent="Terminar nesta parada";const end=document.createElement("select");end.id="routeEndStopSelect";panel.append(title,hint,sl,start,el,end);$("openRoutePlanner")?.parentNode?.insertBefore(panel,$("openRoutePlanner"));}
+ const fill=(select,placeholder)=>{if(!select)return;const prev=select.value;select.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent=placeholder;select.append(empty);groups.forEach((g,i)=>{const o=document.createElement("option");o.value=routeGroupId(g,i);o.textContent=(g.stopNumbers?.length?"Parada "+g.stopNumbers.join("/")+" — ":"")+g.address;select.append(o)});if([...select.options].some(o=>o.value===prev))select.value=prev;};
+ fill($("routeStartStopSelect"),"Minha localização atual");fill($("routeEndStopSelect"),"Sem parada final definida");
+}
 async function routePrepare(){
- const button=$("openRoutePlanner");button.disabled=true;button.textContent="Preparando endereços...";
+ const button=$("openRoutePlanner");button.disabled=true;button.textContent="Preparando rota...";
  try{
-  if(activeRoute&&!activeRoute.finishedAt){
-   history.pushState({shopeeRoute:"screen"},"","#route-screen");routeBackState="screen";$("routeTitle").textContent="Retomar rota";$("routeScreen").classList.remove("hidden");document.querySelector("main").classList.add("hidden");
-   try{await routeInitMap();}catch(mapError){console.warn("Mapa indisponível; mantendo execução pela lista.",mapError);}
-   try{routeCurrentPosition=await routeGetPosition();if(routeMap){routeMap.setView([routeCurrentPosition.lat,routeCurrentPosition.lng],17,{animate:false});if(routeUserMarker)routeUserMarker.setLatLng([routeCurrentPosition.lat,routeCurrentPosition.lng]);}const next=routeCurrentStop();if(next)await routeFetchNavigationLeg(next);}catch(error){console.warn("Não foi possível traçar o caminho até a próxima parada:",error);}
-   routeStartGPS();routeRender();return;
-  }
+  if(activeRoute&&!activeRoute.finishedAt){history.pushState({shopeeRoute:"screen"},"","#route-screen");routeBackState="screen";$("routeTitle").textContent="Retomar rota";$("routeScreen").classList.remove("hidden");document.querySelector("main").classList.add("hidden");routeRender();return;}
   const groups=groupStops();if(!groups.length)throw new Error("Cadastre ou importe os pacotes antes de montar uma rota.");
-  if(!navigator.onLine)throw new Error("Para preparar a rota, conecte-se à internet. Depois de criada, a execução e os registros funcionam offline.");
-  const start=await routeGetPosition(),routeStops=[];
-  for(let i=0;i<groups.length;i++){
-   const group=groups[i],first=group.items[0],c=coordinates(first)||coordinates(group);
-   const coord=c||await routeGeocode(group.address,group.neighborhood);
-   routeStops.push({id:routeGroupId(group,i),stopNumber:(group.stopNumbers||[]).join(", "),address:group.address||first.address,neighborhood:group.neighborhood||first.neighborhood||"",observation:[...new Set(group.items.map(x=>String(x.observation||"").trim()).filter(Boolean))].join(" / "),packages:group.items.length,lat:coord.lat,lng:coord.lng,status:"pending",sourceIndexes:group._sourceIndexes||[]});
-   button.textContent="Localizando paradas "+(i+1)+"/"+groups.length+"...";
-  }
-  activeRoute={createdAt:new Date().toISOString(),start,stops:routeOptimizeNearest(routeStops,start),geometry:[],currentIndex:0};
-  routeSelectedId=activeRoute.stops[0]?.id||null;routeSave();
-  // A rota preparada passa a ter sua própria cópia. A lista de entrada fica vazia
-  // para que os próximos pacotes pertençam exclusivamente à próxima rota.
-  stops=[];save();
-  history.pushState({shopeeRoute:"screen"},"","#route-screen");routeBackState="screen";$("routeTitle").textContent="Rota em andamento";$("routeScreen").classList.remove("hidden");document.querySelector("main").classList.add("hidden");
-  try{await routeInitMap();}catch(mapError){console.warn("Mapa indisponível; rota seguirá pela lista e GPS.",mapError);}
-  routeCurrentPosition=start;try{if(routeCurrentStop())await routeFetchNavigationLeg(routeCurrentStop());}catch(error){console.warn("Não foi possível traçar o caminho até a próxima parada:",error);}
-  routeStartGPS();routeRender();
+  const startId=$("routeStartStopSelect")?.value||"",endId=$("routeEndStopSelect")?.value||"";if(startId&&startId===endId)throw new Error("A parada inicial e a parada final não podem ser a mesma.");
+  const routeStops=[],missing=[];groups.forEach((g,i)=>{const first=g.items[0],coord=coordinates(first)||coordinates(g);if(!coord){missing.push(g.address||first.address||("Parada "+(i+1)));return;}routeStops.push({id:routeGroupId(g,i),stopNumber:(g.stopNumbers||[]).join(", "),address:g.address||first.address,neighborhood:g.neighborhood||first.neighborhood||"",observation:[...new Set(g.items.map(x=>String(x.observation||"").trim()).filter(Boolean))].join(" / "),packages:g.items.length,lat:coord.lat,lng:coord.lng,status:"pending",sourceIndexes:g._sourceIndexes||[]});});
+  if(missing.length)throw new Error("Faltam pinos em "+missing.length+" parada(s): "+missing.slice(0,5).join("; ")+(missing.length>5?"…":"")+". Cole o link do pino do Google Maps ou as coordenadas e salve. Nenhum pacote foi apagado.");
+  const firstStop=startId?routeStops.find(x=>x.id===startId):null,lastStop=endId?routeStops.find(x=>x.id===endId):null;if(startId&&!firstStop)throw new Error("A parada inicial selecionada não foi encontrada.");if(endId&&!lastStop)throw new Error("A parada final selecionada não foi encontrada.");
+  const origin=firstStop?{lat:firstStop.lat,lng:firstStop.lng}:await routeGetPosition();
+  const middle=routeStops.filter(x=>x.id!==firstStop?.id&&x.id!==lastStop?.id);
+  const ordered=[...(firstStop?[firstStop]:[]),...routeOptimizeNearest(middle,origin),...(lastStop?[lastStop]:[])];
+  activeRoute={createdAt:new Date().toISOString(),start:origin,stops:ordered,geometry:[],currentIndex:0,startStopId:firstStop?.id||null,endStopId:lastStop?.id||null};
+  routeSelectedId=activeRoute.stops[0]?.id||null;routeSave();stops=[];save();
+  history.pushState({shopeeRoute:"screen"},"","#route-screen");routeBackState="screen";$("routeTitle").textContent="Rota organizada";$("routeScreen").classList.remove("hidden");document.querySelector("main").classList.add("hidden");$("routeMapCanvas")?.classList.remove("map-visible");if($("routeToggleMap"))$("routeToggleMap").textContent="Ver mapa das paradas";routeRender();
  }catch(error){showValidation("bad","Não foi possível preparar a rota",error.message||String(error));}
- finally{button.disabled=stops.length===0;button.textContent="Preparar e iniciar rota";}
+ finally{button.disabled=stops.length===0;button.textContent="Reotimizar rota";}
 }
 async function routeInitMap(){
  const L=await loadLeaflet();if(!routeMap){
@@ -1304,7 +1285,7 @@ function routeDraw(){
  const bounds=[];
  activeRoute.stops.forEach((s,i)=>{
   const displayStop=s.stopNumber||String(i+1);const markerStateClass=(s.status==="delivered"?" delivered":s.status==="failed"?" failed":"")+(s.id===routeSelectedId?" selected":"");const markerContent=s.status==="failed"?'<span class="route-failed-x" aria-label="Não entregue">×</span>':displayStop;const numberIcon=window.L.divIcon({className:"route-number-marker-wrap",html:'<span class="route-number-marker'+markerStateClass+'">'+markerContent+'</span>',iconSize:[34,34],iconAnchor:[17,17]});
-  const popup=document.createElement("div");popup.className="route-marker-popup";const title=document.createElement("strong");title.textContent="Parada "+displayStop+" • Ordem "+(i+1)+" — "+s.address;const meta=document.createElement("p");meta.textContent=s.packages+" pacote(s) • "+(s.status==="pending"?"Pendente":s.status==="delivered"?"Entregue":"Não entregue");const actions=document.createElement("div");actions.className="route-marker-actions";const go=document.createElement("button");go.type="button";go.textContent="Ir até";go.onclick=()=>{routeSelectStop(s);routeMap.closePopup();};const edit=document.createElement("button");edit.type="button";edit.textContent="Editar parada";edit.onclick=()=>{routeMap.closePopup();routeEditStop(s);};const move=document.createElement("button");move.type="button";move.textContent="Mover localização";move.onclick=()=>routeStartInlineStopMove(s,marker,displayStop);actions.append(go,edit,move);if(s.status==="delivered"||s.status==="failed"){const undo=document.createElement("button");undo.type="button";undo.textContent=s.status==="delivered"?"Desfazer entrega":"Desfazer não entrega";undo.onclick=()=>{routeMap.closePopup();if(s.status==="delivered")routeUndoDelivered(s);else routeUndoFailed(s);};actions.append(undo);}popup.append(title,meta,actions);const marker=window.L.marker([s.lat,s.lng],{icon:numberIcon,draggable:true}).addTo(routeStopsLayer||routeMap).bindPopup(popup);marker.dragging.disable();marker.__routeStopId=s.id;
+  const popup=document.createElement("div");popup.className="route-marker-popup";const title=document.createElement("strong");title.textContent="Parada "+displayStop+" • Ordem "+(i+1)+" — "+s.address;const meta=document.createElement("p");meta.textContent=s.packages+" pacote(s) • "+(s.status==="pending"?"Pendente":s.status==="delivered"?"Entregue":"Não entregue");const actions=document.createElement("div");actions.className="route-marker-actions";const go=document.createElement("button");go.type="button";go.textContent="Selecionar";go.onclick=()=>{routeSelectStop(s);routeMap.closePopup();};const nav=document.createElement("button");nav.type="button";nav.textContent="Navegar";nav.onclick=()=>{routeMap.closePopup();routeOpenGoogleMaps(s);};const edit=document.createElement("button");edit.type="button";edit.textContent="Editar parada";edit.onclick=()=>{routeMap.closePopup();routeEditStop(s);};const move=document.createElement("button");move.type="button";move.textContent="Mover localização";move.onclick=()=>routeStartInlineStopMove(s,marker,displayStop);actions.append(go,nav,edit,move);if(s.status==="delivered"||s.status==="failed"){const undo=document.createElement("button");undo.type="button";undo.textContent=s.status==="delivered"?"Desfazer entrega":"Desfazer não entrega";undo.onclick=()=>{routeMap.closePopup();if(s.status==="delivered")routeUndoDelivered(s);else routeUndoFailed(s);};actions.append(undo);}popup.append(title,meta,actions);const marker=window.L.marker([s.lat,s.lng],{icon:numberIcon,draggable:true}).addTo(routeStopsLayer||routeMap).bindPopup(popup);marker.dragging.disable();marker.__routeStopId=s.id;
   if(routeAddressLabelsVisible){
    const addressLabel=document.createElement("span");addressLabel.className="route-address-label";addressLabel.textContent=routeMarkerAddressLabel(s);
    if(addressLabel.textContent)marker.bindTooltip(addressLabel,{permanent:true,direction:"right",offset:[18,0],opacity:1,className:"route-address-tooltip"+(routeAddressBold?" route-address-bold":"")+(routeMapDark?" route-address-dark":""),pane:"tooltipPane"});
@@ -1398,28 +1379,9 @@ function routeInstallStopCardSheet(){
 }
 function routeInstallMapControls(){const screen=$("routeScreen"),top=screen?.querySelector(".route-topline");if(!top)return;if(!$("routeShowStops")){const stops=document.createElement("button");stops.id="routeShowStops";stops.type="button";stops.className="subtle";stops.textContent="☷ Paradas";stops.onclick=()=>{screen.classList.toggle("show-stop-list");stops.textContent=screen.classList.contains("show-stop-list")?"Fechar paradas":"☷ Paradas";};top.append(stops);}if(!$("routeHistoryButton")){const historyButton=document.createElement("button");historyButton.id="routeHistoryButton";historyButton.type="button";historyButton.className="subtle";historyButton.textContent="◷ Histórico";historyButton.onclick=routeOpenHistory;top.append(historyButton);}if(!$("routeFullscreenToggle")){const fullscreen=document.createElement("button");fullscreen.id="routeFullscreenToggle";fullscreen.type="button";fullscreen.className="subtle";fullscreen.textContent="⛶ Tela cheia";fullscreen.onclick=()=>{if(screen.classList.contains("navigation-fullscreen"))routeExitFullscreen();else routeEnterFullscreen();};top.append(fullscreen);}if(!$("routeRecenterMap")){const recenter=document.createElement("button");recenter.id="routeRecenterMap";recenter.type="button";recenter.className="subtle";recenter.textContent="◎ Centralizar";recenter.onclick=()=>{routeFollowMap=true;const p=routeCurrentPosition||activeRoute?.start;if(p&&routeMap){routeMap.setView([p.lat,p.lng],17,{animate:true});if(routeNavigating&&typeof routeMap.setBearing==="function")routeMap.setBearing(-routeHeading);}};top.append(recenter);}if(!$("routeGuidanceToggle")){const toggle=document.createElement("button");toggle.id="routeGuidanceToggle";toggle.type="button";toggle.className="route-guidance-toggle";toggle.textContent="−";toggle.setAttribute("aria-label","Minimizar instrução de navegação");toggle.setAttribute("aria-expanded","true");toggle.onclick=()=>{const minimized=screen.classList.toggle("guidance-minimized");toggle.textContent=minimized?"+":"−";toggle.setAttribute("aria-label",minimized?"Expandir instrução de navegação":"Minimizar instrução de navegação");toggle.setAttribute("aria-expanded",String(!minimized));};$("routeGuidance")?.append(toggle);}if(!$("routeReopenMap")){const reopen=document.createElement("button");reopen.id="routeReopenMap";reopen.type="button";reopen.className="route-reopen-map";reopen.textContent="⌖  ABRIR MAPA";reopen.setAttribute("aria-label","Voltar para o mapa em tela cheia");reopen.onclick=routeEnterFullscreen;screen.append(reopen);}}
 function routeOpenGoogleMaps(stop){
- const destination=Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lng))
-  ?Number(stop.lat)+","+Number(stop.lng)
-  :stop.address;
- const url="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(destination)+"&travelmode=driving&dir_action=navigate";
- window.location.href=url;
+ if(!stop)return;const overlay=document.createElement("div");overlay.className="route-edit-overlay";overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");const sheet=document.createElement("div");sheet.className="route-edit-sheet";const title=document.createElement("h2");title.textContent="Escolher aplicativo de navegação";const address=document.createElement("p");address.textContent=stop.address+" • "+(stop.packages||1)+" pacote(s)";const destination=Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lng))?Number(stop.lat)+","+Number(stop.lng):stop.address;const google=document.createElement("button");google.type="button";google.className="route-edit-save";google.textContent="Abrir no Google Maps";const waze=document.createElement("button");waze.type="button";waze.className="route-edit-save";waze.textContent="Abrir no Waze";const cancel=document.createElement("button");cancel.type="button";cancel.className="route-edit-cancel";cancel.textContent="Cancelar";const close=()=>overlay.remove();google.onclick=()=>{location.href="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(destination)+"&travelmode=driving&dir_action=navigate";};waze.onclick=()=>{location.href=Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lng))?"https://waze.com/ul?ll="+encodeURIComponent(stop.lat+","+stop.lng)+"&navigate=yes":"https://waze.com/ul?q="+encodeURIComponent(stop.address)+"&navigate=yes";};cancel.onclick=close;overlay.onclick=e=>{if(e.target===overlay)close();};sheet.append(title,address,google,waze,cancel);overlay.append(sheet);document.body.append(overlay);
 }
-async function routeStartNavigation(){
- if(!activeRoute)return;
- try{
-  const stop=routeCurrentStop();if(!stop)throw new Error("Não há paradas pendentes.");
-  routeCurrentPosition=await routeGetPosition();
-  if(routeMap){routeMap.setView([routeCurrentPosition.lat,routeCurrentPosition.lng],17,{animate:false});if(routeUserMarker)routeUserMarker.setLatLng([routeCurrentPosition.lat,routeCurrentPosition.lng]);}
-  routeNavigating=true;routeFollowMap=true;
-  routeEnterFullscreen();
-  $("routeStartNavigation").disabled=true;$("routeStopNavigation").disabled=false;
-  $("routeGuidanceLabel").textContent="CALCULANDO ROTA";
-  $("routeInstruction").textContent="Calculando caminho pelas ruas...";
-  routeStartGPS();if(routeMap){routeMap.setView([routeCurrentPosition.lat,routeCurrentPosition.lng],17,{animate:false});if(typeof routeMap.setBearing==="function")routeMap.setBearing(-routeHeading);if(routeUserMarker)routeUserMarker.setLatLng([routeCurrentPosition.lat,routeCurrentPosition.lng]);}
-  await routeFetchNavigationLeg(stop);
-  routeLastInstruction=-1;routeUpdateGuidance();
- }catch(error){routePauseNavigation();alert(error.message||String(error));}
-}
+async function routeStartNavigation(){const stop=routeCurrentStop();if(!stop){alert("Não há paradas pendentes.");return;}routeOpenGoogleMaps(stop);}
 function routePauseNavigation(){
  routeNavigating=false;$("routeStartNavigation").disabled=false;$("routeStopNavigation").disabled=true;
  $("routeInstruction").textContent="Navegação pausada";$("routeInstructionDistance").textContent="Toque em Iniciar rota para continuar";routeFollowMap=true;
@@ -1598,21 +1560,10 @@ function routeAdjustStopOnMap(stop){
  if(!source){editingRouteStopOnMap=null;alert("Configure a chave Geoapify ou Google Maps para ajustar a parada no mapa.");return;}
  openAddressMap(source);
 }
-async function routeReoptimize(){
- if(!activeRoute)return;
- try{
-  if(!navigator.onLine)throw new Error("Conecte-se à internet para recalcular a sequência da rota.");
-  if(!routeCurrentPosition)routeCurrentPosition=await routeGetPosition();
-  const done=activeRoute.stops.filter(s=>s.status!=="pending"),currentOrder=routePending(),currentDistance=routeSequenceDistance(currentOrder,routeCurrentPosition),candidate=routeOptimizeShorter(currentOrder,routeCurrentPosition),candidateDistance=routeSequenceDistance(candidate,routeCurrentPosition);
-  const accepted=candidateDistance<=currentDistance+1;
-  const optimized=accepted?candidate:currentOrder;
-  activeRoute.stops=done.concat(optimized);activeRoute.start=routeCurrentPosition;activeRoute.geometry=[];activeRoute.currentLeg=null;activeRoute.currentLegFor=null;activeRoute.currentLegGeometry=null;routeNavLeg=null;activeRoute.instructions=[];routeLastInstruction=-1;
-  routeSelectedId=optimized[0]?.id||null;routeSave();routeRender();routeDraw();
-  if(routeNavigating&&optimized[0]){routeFollowMap=true;await routeFetchNavigationLeg(optimized[0]);routeUpdateGuidance();}
-  alert(accepted?"Rota reotimizada. Os números das paradas foram preservados.":"A sequência atual já é igual ou mais curta pela distância estimada. Ela foi mantida.");
- }catch(error){alert(error.message||String(error));}
-}
+async function routeReoptimize(){if(!activeRoute)return;try{const done=activeRoute.stops.filter(x=>x.status!=="pending"),pending=routePending(),lastDone=[...done].reverse().find(x=>Number.isFinite(Number(x.lat))&&Number.isFinite(Number(x.lng))),origin=lastDone?{lat:Number(lastDone.lat),lng:Number(lastDone.lng)}:activeRoute.start,fixedEnd=pending.find(x=>x.id===activeRoute.endStopId),candidates=pending.filter(x=>x.id!==activeRoute.endStopId),ordered=routeOptimizeShorter(candidates,origin);if(fixedEnd)ordered.push(fixedEnd);activeRoute.stops=done.concat(ordered);activeRoute.geometry=[];activeRoute.currentLeg=null;activeRoute.currentLegFor=null;activeRoute.currentLegGeometry=null;activeRoute.instructions=[];routeSelectedId=ordered[0]?.id||null;routeSave();routeRender();if(routeMap){routeDraw();if(ordered[0])routeFocusStop(ordered[0]);}alert("Ordem reotimizada pela proximidade dos pinos. A parada final escolhida foi mantida.");}catch(error){alert(error.message||String(error));}}
+
 $("openRoutePlanner")?.addEventListener("click",routePrepare);
+$("routeToggleMap")?.addEventListener("click",async()=>{const canvas=$("routeMapCanvas"),show=!canvas.classList.contains("map-visible");canvas.classList.toggle("map-visible",show);$("routeToggleMap").textContent=show?"Ocultar mapa":"Ver mapa das paradas";if(show){try{await routeInitMap();routeDraw();}catch(error){canvas.classList.remove("map-visible");$("routeToggleMap").textContent="Ver mapa das paradas";alert("Não foi possível abrir o mapa: "+(error.message||error));}}});
 $("closeRouteScreen")?.addEventListener("click",()=>{routePauseNavigation();routeExitFullscreen();routeStopGPS();$("routeScreen").classList.add("hidden");document.querySelector("main").classList.remove("hidden");});
 $("routeStartNavigation")?.addEventListener("click",routeStartNavigation);
 routeInstallMapControls();
