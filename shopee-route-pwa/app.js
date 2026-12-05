@@ -397,10 +397,24 @@ async function resolveGoogleMapsSharedLink(value){
  if(url.protocol!=="https:"||!isGoogleMapsHost)throw new Error("Esse não parece ser um link compartilhado do Google Maps.");
  const response=await fetch(GOOGLE_MAPS_PIN_RESOLVER,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:raw})});
  let data={};try{data=await response.json();}catch(_){}
- if(!response.ok)throw new Error(data.error||"O Google não informou as coordenadas desse pino. Tente compartilhar novamente pelo Maps.");
+ if(!response.ok)throw new Error(data.error||"O Google não informou os dados desse local.");
  const lat=Number(data.lat),lng=Number(data.lng);
- if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)throw new Error("O link foi aberto, mas não retornou uma localização válida.");
- return {lat,lng,placeName:String(data.placeName||"").trim(),resolvedUrl:String(data.resolvedUrl||"")};
+ const hasCoordinates=Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180;
+ return {lat:hasCoordinates?lat:null,lng:hasCoordinates?lng:null,needsGeocode:!hasCoordinates,placeName:String(data.placeName||"").trim(),resolvedUrl:String(data.resolvedUrl||"")};
+}
+async function geocodeGoogleMapsPlaceName(placeName){
+ const query=String(placeName||"").trim();
+ if(!query)throw new Error("O Google não informou o nome do local para localizar o pino.");
+ if(!googleMapsKey())throw new Error("O link trouxe o nome do local, mas falta configurar a chave do Google Maps para converter esse nome em coordenadas.");
+ const maps=await loadGoogleLibrary("maps");
+ if(!mapGeocoder)mapGeocoder=new maps.Geocoder();
+ const response=await new Promise((resolve,reject)=>mapGeocoder.geocode({address:query+", Anápolis, Goiás, Brasil",componentRestrictions:{country:"BR"},region:"BR"},(results,status)=>{
+  if(status==="OK"&&results?.length)resolve(results);
+  else reject(new Error("O Google não conseguiu localizar esse local pelo nome: "+status));
+ }));
+ const best=response[0],location=best.geometry?.location;
+ if(!location)throw new Error("O Google encontrou o nome, mas não retornou a posição geográfica.");
+ return {lat:typeof location.lat==="function"?location.lat():location.lat,lng:typeof location.lng==="function"?location.lng():location.lng,formattedAddress:best.formatted_address||query,components:best.address_components||[]};
 }
 $("useGoogleMapsPin")?.addEventListener("click",async()=>{
  const link=$("googleMapsPinLink"),status=$("googleMapsPinStatus"),button=$("useGoogleMapsPin");
@@ -409,11 +423,18 @@ $("useGoogleMapsPin")?.addEventListener("click",async()=>{
  button.disabled=true;button.textContent="Localizando...";
  if(status)status.textContent="Lendo o link compartilhado do Google Maps...";
  try{
-  const pin=await resolveGoogleMapsSharedLink(raw);
+  let pin=await resolveGoogleMapsSharedLink(raw);
   const searchText=$("googleMapsWebSearch")?.value.trim()||"";
   const existingAddress=$("address")?.value.trim()||"";
-  const formatted=pin.placeName||searchText||existingAddress;
-  if(!formatted)throw new Error("O Google informou as coordenadas, mas não trouxe o nome/endereço do local. Pesquise o endereço no Google Maps e selecione o resultado antes de usar o pino.");
+  let formatted=pin.placeName||searchText||existingAddress;
+  if(pin.needsGeocode){
+   if(!formatted)throw new Error("O Google abriu o link, mas não informou o nome do local. Não vou inventar coordenadas.");
+   if(status)status.textContent="O Google não colocou as coordenadas no link. Localizando o nome do local pela própria API do Google Maps...";
+   const located=await geocodeGoogleMapsPlaceName(formatted);
+   pin={...pin,lat:located.lat,lng:located.lng};
+   formatted=located.formattedAddress||formatted;
+  }
+  if(!formatted)throw new Error("O Google informou as coordenadas, mas não trouxe o nome/endereço do local.");
   const neighborhood=$("neighborhood")?.value.trim()||"";
   $("address").value=formatted;
   $("neighborhood").value=neighborhood;
