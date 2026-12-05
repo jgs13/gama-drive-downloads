@@ -4,11 +4,12 @@ const ALLOWED_HOSTS = new Set(["maps.app.goo.gl", "goo.gl", "www.google.com", "g
 
 function coordinatesFrom(value) {
   const text = String(value || "").replace(/&amp;/g, "&");
+  // Aceita apenas formatos de coordenadas explícitos do URL do Google Maps.
+  // Não procura pares numéricos soltos no HTML: podem ser o centro do mapa, não o pino.
   const patterns = [
     /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/i,
     /@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/,
-    /[?&](?:q|query|destination|ll|center)=(-?\d{1,2}\.\d+)(?:%2C|,|%252C)(-?\d{1,3}\.\d+)/i,
-    /(?:^|[^\d])(-?\d{1,2}\.\d{3,})\s*[,;]\s*(-?\d{1,3}\.\d{3,})(?!\d)/
+    /[?&](?:q|query|destination|ll|center)=(-?\d{1,2}\.\d+)(?:%2C|,|%252C)(-?\d{1,3}\.\d+)/i
   ];
   for (const pattern of patterns) {
     const match = text.match(pattern);
@@ -24,6 +25,16 @@ function placeNameFrom(value) {
   if (!match) return "";
   try { return decodeURIComponent(match[1].replace(/\+/g, " ")).trim(); }
   catch (_) { return match[1].replace(/\+/g, " ").trim(); }
+}
+function googlePageTitleFrom(html) {
+  const source = String(html || "");
+  const match = source.match(/<title[^>]*>([\s\S]*?)<\/title>/i) ||
+    source.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i);
+  if (!match) return "";
+  const title = match[1].replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"').replace(/<[^>]+>/g, "").trim()
+    .replace(/\s*[-|–]\s*Google Maps\s*$/i, "").trim();
+  return !title || /^Google Maps$/i.test(title) ? "" : title;
 }
 
 module.exports = async function handler(req, res) {
@@ -65,12 +76,12 @@ module.exports = async function handler(req, res) {
 
     let html = "";
     try { html = (await response.text()).slice(0, 1800000); } catch (_) {}
-    const pin = coordinatesFrom(resolvedUrl) || coordinatesFrom(html);
+    const pin = coordinatesFrom(resolvedUrl);
     if (!pin) return res.status(422).json({ error: "O Google abriu o link, mas não disponibilizou as coordenadas desse pino. Compartilhe novamente o local pelo Google Maps." });
 
     return res.status(200).json({
       ...pin,
-      placeName: placeNameFrom(resolvedUrl) || placeNameFrom(html),
+      placeName: placeNameFrom(resolvedUrl) || googlePageTitleFrom(html),
       resolvedUrl
     });
   } catch (error) {
