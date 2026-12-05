@@ -957,7 +957,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 (function installRouteMapFix(){
  "use strict";
  if(typeof routeInitMap!=="function"||typeof routeDrawProgress!=="function")return;
- var roadOverlay=null;
+ var roadOverlay=null,lastRoadFeature=null;
  var originalInit=routeInitMap;
  routeInitMap=async function(){
   var result=await originalInit.apply(this,arguments);
@@ -977,12 +977,14 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   if(typeof routeMap==="undefined"||!routeMap||typeof window.L==="undefined")return;
   var feature=(typeof activeRoute!=="undefined"&&activeRoute&&(activeRoute.currentLegGeometry||activeRoute.currentLeg))||
     (typeof routeNavLeg!=="undefined"?routeNavLeg:null);
+  if(feature&&feature===lastRoadFeature&&roadOverlay)return;
   var geometry=feature&&feature.geometry;
   var raw=geometry&&geometry.coordinates;
   if(!raw||!raw.length)return;
   var lines=geometry.type==="MultiLineString"?raw:[raw];
   var paths=lines.map(function(line){return line.filter(function(p){return Array.isArray(p)&&Number.isFinite(Number(p[0]))&&Number.isFinite(Number(p[1]));}).map(function(p){return [Number(p[1]),Number(p[0])];});}).filter(function(line){return line.length>1;});
   if(!paths.length)return;
+  lastRoadFeature=feature;
   if(!roadOverlay)roadOverlay=window.L.polyline(paths,{color:"#087cff",weight:8,opacity:1,lineCap:"round",lineJoin:"round",smoothFactor:1,interactive:false}).addTo(routeMap);
   else roadOverlay.setLatLngs(paths);
   roadOverlay.bringToFront();
