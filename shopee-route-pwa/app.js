@@ -1125,7 +1125,7 @@ function routeRender(){
  const list=$("routeStopsList");list.replaceChildren();
  activeRoute.stops.forEach((stop,index)=>{
   const card=document.createElement("article");card.className="route-stop-row "+(stop.id===current?.id?"selected ":"")+(stop.status!=="pending"?"completed":"");
-  const badge=document.createElement("span");badge.className="route-stop-number";badge.textContent=stop.stopNumber||String(index+1);badge.title="Parada original";
+  const badge=document.createElement("span");badge.className="route-stop-number"+(stop.status==="delivered"?" route-stop-delivered":stop.status==="failed"?" route-stop-failed":"");badge.textContent=stop.stopNumber||String(index+1);badge.title=stop.status==="delivered"?"Entregue":stop.status==="failed"?"Não entregue":"Parada original";
   const info=document.createElement("div");info.className="route-stop-info";
   const name=document.createElement("strong");name.textContent=stop.address;
   const details=document.createElement("p");details.textContent=[stop.neighborhood,stop.packages+" pacote(s)",stop.status==="delivered"?"Entregue":stop.status==="failed"?"Não entregue":"Pendente"].filter(Boolean).join(" • ");
@@ -1133,7 +1133,7 @@ function routeRender(){
   if(stop.observation){const note=document.createElement("p");note.textContent="Obs.: "+stop.observation;info.append(note);}
   const actions=document.createElement("div");actions.className="route-row-actions";
   const select=document.createElement("button");select.type="button";select.className="edit";select.textContent="Selecionar";select.onclick=()=>routeSelectStop(stop);
-  const navigate=document.createElement("button");navigate.type="button";navigate.className="edit";navigate.textContent="Navegar";navigate.onclick=()=>routeOpenGoogleMaps(stop);
+  const navigate=document.createElement("button");navigate.type="button";navigate.className="edit";navigate.textContent="Navegar";navigate.onclick=()=>routeOpenListNavigation(stop);
   const edit=document.createElement("button");edit.type="button";edit.className="edit";edit.textContent="Editar";edit.onclick=()=>routeEditStop(stop);
   const adjust=document.createElement("button");adjust.type="button";adjust.className="edit";adjust.textContent="Ajustar no mapa";adjust.onclick=()=>routeBeginStopMapAdjustment(stop);
   const up=document.createElement("button");up.type="button";up.className="edit";up.textContent="↑";up.disabled=index===0;up.onclick=()=>routeMoveStop(index,-1);
@@ -1324,12 +1324,47 @@ function routeDraw(){
 function routeFocusStop(stop){
  if(routeMap){routeMap.setView([stop.lat,stop.lng],17,{animate:true});}
 }
+function routeExtractGoogleMapsCoordinates(value){
+ const raw=String(value||"").trim();if(!raw)return null;
+ const patterns=[
+  /@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/,
+  /[?&](?:q|query|ll|center|destination)=(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/i,
+  /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/,
+  /(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/
+ ];
+ for(const pattern of patterns){const m=raw.match(pattern);if(m){const lat=Number(m[1]),lng=Number(m[2]);if(Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180)return {lat,lng};}}
+ return null;
+}
 function routeBeginStopMapAdjustment(stop){
- if(!routeMap||!routeStopsLayer){alert("O mapa ainda não está pronto. Aguarde carregar e tente novamente.");return;}
- let targetMarker=null;routeStopsLayer.eachLayer(marker=>{if(marker.__routeStopId===stop.id)targetMarker=marker;});
- if(!targetMarker){routeDraw();routeStopsLayer.eachLayer(marker=>{if(marker.__routeStopId===stop.id)targetMarker=marker;});}
- if(!targetMarker){alert("Não encontrei o marcador desta parada no mapa.");return;}
- routeFocusStop(stop);routeStartInlineStopMove(stop,targetMarker,stop.stopNumber||String(activeRoute.stops.indexOf(stop)+1));
+ if(!stop)return;
+ const overlay=document.createElement("div");overlay.className="route-edit-overlay";overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");
+ const sheet=document.createElement("div");sheet.className="route-edit-sheet";
+ const title=document.createElement("h2");title.textContent="Ajustar localização no Google Maps";
+ const address=document.createElement("p");address.textContent=stop.address||"Endereço da parada";
+ const help=document.createElement("p");help.textContent="O Google Maps será aberto neste endereço. Ajuste o pino no aplicativo, copie o link compartilhado e volte aqui para colar.";
+ const input=document.createElement("input");input.type="url";input.className="route-edit-input";input.placeholder="Cole aqui o link do pino ou as coordenadas";
+ const status=document.createElement("p");status.className="hint";status.textContent="Aceita links completos do Google Maps com coordenadas ou latitude, longitude.";
+ const open=document.createElement("button");open.type="button";open.className="route-edit-save";open.textContent="Abrir endereço no Google Maps";
+ const apply=document.createElement("button");apply.type="button";apply.className="route-edit-save";apply.textContent="Aplicar localização";
+ const cancel=document.createElement("button");cancel.type="button";cancel.className="route-edit-cancel";cancel.textContent="Cancelar";
+ const close=()=>overlay.remove();
+ open.onclick=()=>{
+  const query=stop.address||"";
+  const web="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(query);
+  const intent="intent://maps/search/?api=1&query="+encodeURIComponent(query)+"#Intent;scheme=https;package=com.google.android.apps.maps;S.browser_fallback_url="+encodeURIComponent(web)+";end";
+  window.location.href=intent;
+ };
+ apply.onclick=()=>{
+  const point=routeExtractGoogleMapsCoordinates(input.value);
+  if(!point){status.textContent="Não encontrei latitude e longitude nesse link. No Google Maps, copie o link completo do pino (não apenas o link curto) ou cole as coordenadas no formato -16.3, -48.9.";status.classList.add("bad");return;}
+  stop.lat=point.lat;stop.lng=point.lng;stop.updatedAt=new Date().toISOString();
+  activeRoute.geometry=[];activeRoute.currentLeg=null;activeRoute.currentLegFor=null;activeRoute.currentLegGeometry=null;activeRoute.instructions=[];
+  routeSave();routeRender();if(routeMap)routeDraw();
+  status.textContent="Localização atualizada: "+point.lat+", "+point.lng;status.classList.remove("bad");
+  apply.disabled=true;apply.textContent="Localização aplicada";
+ };
+ cancel.onclick=close;overlay.onclick=e=>{if(e.target===overlay)close();};
+ sheet.append(title,address,help,open,input,apply,status,cancel);overlay.append(sheet);document.body.append(overlay);
 }
 function routeStartGPS(){
   if(routeMap&&!routeMap.__manualPanBound){routeMap.on("dragstart",()=>{routeFollowMap=false;});routeMap.__manualPanBound=true;}
@@ -1403,6 +1438,32 @@ function routeInstallStopCardSheet(){
  handle.addEventListener("click",()=>{if(Math.abs(lastY-startY)<12)setCollapsed(!card.classList.contains("is-collapsed"));});
 }
 function routeInstallMapControls(){const screen=$("routeScreen"),top=screen?.querySelector(".route-topline");if(!top)return;if(!$("routeShowStops")){const stops=document.createElement("button");stops.id="routeShowStops";stops.type="button";stops.className="subtle";stops.textContent="☷ Paradas";stops.onclick=()=>{screen.classList.toggle("show-stop-list");stops.textContent=screen.classList.contains("show-stop-list")?"Fechar paradas":"☷ Paradas";};top.append(stops);}if(!$("routeHistoryButton")){const historyButton=document.createElement("button");historyButton.id="routeHistoryButton";historyButton.type="button";historyButton.className="subtle";historyButton.textContent="◷ Histórico";historyButton.onclick=routeOpenHistory;top.append(historyButton);}if(!$("routeRecenterMap")){const recenter=document.createElement("button");recenter.id="routeRecenterMap";recenter.type="button";recenter.className="subtle";recenter.textContent="◎ Centralizar";recenter.onclick=()=>{routeFollowMap=true;const p=routeCurrentPosition||activeRoute?.start;if(p&&routeMap){routeMap.setView([p.lat,p.lng],17,{animate:true});if(routeNavigating&&typeof routeMap.setBearing==="function")routeMap.setBearing(-routeHeading);}};top.append(recenter);}if(!$("routeGuidanceToggle")){const toggle=document.createElement("button");toggle.id="routeGuidanceToggle";toggle.type="button";toggle.className="route-guidance-toggle";toggle.textContent="−";toggle.setAttribute("aria-label","Minimizar instrução de navegação");toggle.setAttribute("aria-expanded","true");toggle.onclick=()=>{const minimized=screen.classList.toggle("guidance-minimized");toggle.textContent=minimized?"+":"−";toggle.setAttribute("aria-label",minimized?"Expandir instrução de navegação":"Minimizar instrução de navegação");toggle.setAttribute("aria-expanded",String(!minimized));};$("routeGuidance")?.append(toggle);}}
+function routeOpenListNavigation(stop){
+ if(!stop)return;
+ const overlay=document.createElement("div");overlay.className="route-edit-overlay";overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");
+ const sheet=document.createElement("div");sheet.className="route-edit-sheet";
+ const title=document.createElement("h2");title.textContent="Escolher aplicativo de navegação";
+ const address=document.createElement("p");address.textContent=(stop.address||"Destino")+(stop.packages?" • "+stop.packages+" pacote(s)":"");
+ const hasPin=stop.lat!==null&&stop.lat!==undefined&&stop.lng!==null&&stop.lng!==undefined&&Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lng));
+ const destination=hasPin?Number(stop.lat)+","+Number(stop.lng):(stop.address||"");
+ const google=document.createElement("button");google.type="button";google.className="route-edit-save";google.textContent="Abrir no Google Maps";
+ const waze=document.createElement("button");waze.type="button";waze.className="route-edit-save";waze.textContent="Abrir no Waze";
+ const cancel=document.createElement("button");cancel.type="button";cancel.className="route-edit-cancel";cancel.textContent="Cancelar";
+ const close=()=>overlay.remove();
+ google.onclick=()=>{
+  const web="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(destination)+"&travelmode=driving";
+  const intent="intent://navigation?q="+encodeURIComponent(destination)+"&mode=d#Intent;scheme=google.navigation;package=com.google.android.apps.maps;S.browser_fallback_url="+encodeURIComponent(web)+";end";
+  close();window.location.href=intent;
+ };
+ waze.onclick=()=>{
+  const web=hasPin?"https://waze.com/ul?ll="+encodeURIComponent(destination)+"&navigate=yes":"https://waze.com/ul?q="+encodeURIComponent(destination)+"&navigate=yes";
+  const path=hasPin?"?ll="+encodeURIComponent(destination)+"&navigate=yes":"?q="+encodeURIComponent(destination)+"&navigate=yes";
+  const intent="intent://"+path+"#Intent;scheme=waze;package=com.waze;S.browser_fallback_url="+encodeURIComponent(web)+";end";
+  close();window.location.href=intent;
+ };
+ cancel.onclick=close;overlay.onclick=e=>{if(e.target===overlay)close();};
+ sheet.append(title,address,google,waze,cancel);overlay.append(sheet);document.body.append(overlay);
+}
 function routeOpenGoogleMaps(stop){
  if(!stop)return;const overlay=document.createElement("div");overlay.className="route-edit-overlay";overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");const sheet=document.createElement("div");sheet.className="route-edit-sheet";const title=document.createElement("h2");title.textContent="Escolher aplicativo de navegação";const address=document.createElement("p");address.textContent=stop.address+" • "+(stop.packages||1)+" pacote(s)";const destination=Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lng))?Number(stop.lat)+","+Number(stop.lng):stop.address;const google=document.createElement("button");google.type="button";google.className="route-edit-save";google.textContent="Abrir no Google Maps";const waze=document.createElement("button");waze.type="button";waze.className="route-edit-save";waze.textContent="Abrir no Waze";const cancel=document.createElement("button");cancel.type="button";cancel.className="route-edit-cancel";cancel.textContent="Cancelar";const close=()=>overlay.remove();google.onclick=()=>{location.href="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(destination)+"&travelmode=driving&dir_action=navigate";};waze.onclick=()=>{
  const hasPin=stop.lat!==null&&stop.lat!==undefined&&stop.lng!==null&&stop.lng!==undefined&&Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lng));
