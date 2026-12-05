@@ -932,6 +932,7 @@ function routeRender(){
  routeStats();
  const current=routeCurrentStop(),pending=routePending(),pos=current?activeRoute.stops.findIndex(s=>s.id===current.id)+1:0;
  $("routeStopPosition").textContent=current?("Parada "+(current.stopNumber||pos)+" • Ordem "+pos+" de "+activeRoute.stops.length):"Concluída";
+ const stopPosition=$("routeStopPosition");stopPosition.style.setProperty("font-weight","900","important");stopPosition.style.setProperty("color","#17212b","important");
  $("routeNextAddress").textContent=current?current.address:"Todas as paradas foram processadas";
  $("routeNextDetails").textContent=current?[current.neighborhood,current.observation,current.packages+" pacote(s)"].filter(Boolean).join(" • "):"Você concluiu ou resolveu todas as paradas.";
  $("routeDelivered").disabled=!current;$("routeFailed").disabled=!current;$("routeNext").disabled=!current;
