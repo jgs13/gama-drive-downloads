@@ -347,14 +347,50 @@ window.addEventListener("popstate",event=>{
  mapClosingFromBack=false;
 });
 $("openMapGeoapify")?.addEventListener("click",()=>openAddressMap("geoapify"));
-$("openGoogleMapsSearch")?.addEventListener("click",()=>{
- const input=$("googleMapsWebSearch"),query=input?.value.trim();
+$("openGoogleMapsSearch")?.addEventListener("click",async()=>{
+ const input=$("googleMapsWebSearch"),button=$("openGoogleMapsSearch"),query=input?.value.trim();
  if(!query){showValidation("bad","Digite um endereço para pesquisar no Google Maps.","");input?.focus();return;}
  const searchQuery=query.toLowerCase().includes("anápolis")?query:query+", Anápolis - GO";
  const url="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(searchQuery);
  const opened=window.open(url,"_blank","noopener,noreferrer");
  if(!opened)showValidation("bad","O navegador bloqueou a abertura do Google Maps","Permita abrir nova guia ou use o menu do navegador.");
- else showValidation("success","Google Maps aberto","Encontre o endereço, copie o endereço completo e cole no campo Endereço completo desta parada.");
+ if(!geoapifyAvailable()){
+  setGeoapifyStatus("Google Maps aberto. Para preencher latitude e longitude automaticamente, conecte o Shopee Route pelo Gama Drive e tente novamente.",true);
+  return;
+ }
+ if(button)button.disabled=true;
+ setGeoapifyStatus("Google Maps aberto. Buscando latitude e longitude do endereço...");
+ try{
+  const params=new URLSearchParams({
+   text:searchQuery,format:"json",lang:"pt",limit:"1",
+   filter:"countrycode:br",bias:"proximity:-48.9530,-16.3281"
+  });
+  const response=await geoapifyRequest("search",params);
+  if(!response.ok)throw new Error("Geoapify respondeu HTTP "+response.status+".");
+  const data=await response.json(),place=data.results?.[0];
+  const lat=Number(place?.lat),lng=Number(place?.lon);
+  if(!place||!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)throw new Error("Não encontrei coordenadas confiáveis para esse endereço. Escolha uma sugestão na busca Geoapify ou marque o ponto no mapa.");
+  const details=geoapifyAddressData(place);
+  const formatted=place.formatted||searchQuery;
+  $("address").value=formatted;
+  $("neighborhood").value=details.neighborhood||$("neighborhood").value.trim();
+  $("address").dispatchEvent(new Event("change",{bubbles:true}));
+  $("neighborhood").dispatchEvent(new Event("change",{bubbles:true}));
+  selectedAddressCandidate={
+   _geoapify:true,display_name:formatted,_postal:details.postal,
+   _lat:lat,_lng:lng,_neighborhood:details.neighborhood||"",
+   _city:details.city||"Anápolis",_houseNumberVerified:!!details.number,
+   _requestedHouseNumber:details.number
+  };
+  input.value=formatted;
+  setGeoapifyStatus("Coordenadas encontradas e vinculadas ao pacote. Latitude: "+lat.toFixed(6)+" | Longitude: "+lng.toFixed(6)+". Confira o endereço e toque em Salvar pacote.");
+  showValidation("success","Endereço localizado","Latitude e longitude foram preenchidas para a exportação Excel.");
+ }catch(error){
+  setGeoapifyStatus("Não foi possível obter as coordenadas: "+(error.message||error),true);
+  showValidation("bad","Coordenadas não encontradas","Use a busca de sugestões Geoapify ou marque o ponto no mapa. O endereço não foi salvo automaticamente.");
+ }finally{
+  if(button)button.disabled=false;
+ }
 });
 
 $("closeAddressMap")?.addEventListener("click",()=>hideAddressMap(true));
