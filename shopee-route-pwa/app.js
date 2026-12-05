@@ -802,7 +802,7 @@ function startVoice(targetId,buttonId,fieldName){
 }
 $("voiceAddress").onclick=()=>startVoice("address","voiceAddress","endereço");
 $("voiceGeoapifySearch").onclick=()=>startVoice("geoapifyAddressSearch","voiceGeoapifySearch","endereço para pesquisa");
-$("voiceGoogleMapsSearch").onclick=()=>startVoice("googleMapsAddressSearch","voiceGoogleMapsSearch","endereço para pesquisa Google Maps");
+$("voiceGoogleMapsSearch").onclick=()=>startVoice("googleMapsWebSearch","voiceGoogleMapsSearch","endereço para pesquisa Google Maps");
 $("voiceStopNumber").onclick=()=>startVoice("stopNumber","voiceStopNumber","número da parada");
 $("voiceNeighborhood").onclick=()=>startVoice("neighborhood","voiceNeighborhood","bairro");
 function showExportFallback(blob,filename,msg){
