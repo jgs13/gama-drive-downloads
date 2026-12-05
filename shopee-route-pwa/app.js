@@ -752,23 +752,33 @@ $("voiceStopNumber").onclick=()=>startVoice("stopNumber","voiceStopNumber","núm
 $("voiceNeighborhood").onclick=()=>startVoice("neighborhood","voiceNeighborhood","bairro");
 function showExportDownload(blob,filename){
   const url=URL.createObjectURL(blob);
-  showValidation("success","Arquivo pronto",`Toque no botão abaixo para baixar: ${filename}`);
-  const link=document.createElement("a");
-  link.href=url;
-  link.download=filename;
-  link.className="confirm";
-  link.textContent="Baixar arquivo agora";
-  link.style.display="block";
-  link.style.textAlign="center";
-  link.style.textDecoration="none";
-  link.style.lineHeight="46px";
-  link.style.minHeight="46px";
-  link.style.borderRadius="11px";
-  link.style.fontWeight="750";
-  link.style.marginTop="10px";
-  link.setAttribute("role","button");
-  $("validationBox").append(link);
-  // Mantém o arquivo disponível enquanto o usuário toca no botão.
+  showValidation("success","Arquivo gerado",`Toque em “Compartilhar / salvar arquivo” para abrir as opções do Android: ${filename}`);
+  const shareButton=document.createElement("button");
+  shareButton.type="button";
+  shareButton.className="confirm";
+  shareButton.textContent="Compartilhar / salvar arquivo";
+  shareButton.style.display="block";
+  shareButton.style.width="100%";
+  shareButton.style.minHeight="46px";
+  shareButton.style.borderRadius="11px";
+  shareButton.style.fontWeight="750";
+  shareButton.style.marginTop="10px";
+  shareButton.onclick=async()=>{
+    try{
+      const file=new File([blob],filename,{type:blob.type||"application/octet-stream"});
+      if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){
+        await navigator.share({files:[file],title:filename});
+        showValidation("success","Arquivo enviado","Use a opção escolhida no Android para salvar ou enviar o arquivo.");
+      }else{
+        const opened=window.open(url,"_blank");
+        if(!opened)showValidation("bad","Compartilhamento indisponível","Este navegador não liberou o compartilhamento nem a abertura do arquivo. Abra o Shopee Route no Chrome para exportar.");
+      }
+    }catch(err){
+      if(err.name!=="AbortError")showValidation("bad","Não foi possível compartilhar",err.message||"Tente abrir o Shopee Route no Chrome.");
+    }
+  };
+  $("validationBox").append(shareButton);
+  // Mantém o arquivo disponível enquanto o usuário escolhe onde salvar.
   setTimeout(()=>URL.revokeObjectURL(url),10*60*1000);
 }
 $("exportButton").onclick=async()=>{
