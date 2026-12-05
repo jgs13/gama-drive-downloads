@@ -327,3 +327,6 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 #stopForm .google-web-search-row .input-action .mic{flex:0 0 46px;width:46px;min-width:46px;min-height:44px;margin:0}
 #stopForm .google-web-search-row>#openGoogleMapsSearch{display:block!important;flex:0 0 76px;width:76px;min-width:76px;min-height:44px;margin:0;padding:0 8px;border:0;border-radius:9px;background:#1874ff;color:#fff;font-size:12px;font-weight:800;line-height:1}
 #stopForm .google-web-search .hint{margin-top:7px;font-size:11px}
+#stopForm .google-web-search-row>#googleMapsPinLink{display:block;flex:1 1 auto;min-width:0;width:100%;min-height:44px}
+#stopForm .google-web-search-row>#useGoogleMapsPin{display:block;flex:0 0 88px;width:88px;min-width:88px;min-height:44px;margin:0;padding:0 8px;border:0;border-radius:9px;background:#1874ff;color:#fff;font-size:12px;font-weight:800;line-height:1}
+#stopForm #googleMapsPinStatus{margin-top:7px;font-size:11px;line-height:1.45}
