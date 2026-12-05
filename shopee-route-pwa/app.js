@@ -1159,7 +1159,7 @@ routeWatchId=navigator.geolocation.watchPosition(p=>{
     routeLastUserIconHeading=iconHeading;
    }
   }
-  if(routeNavigating&&routeFollowMap&&routeMap&&now-routeLastPanAt>650){const center=routeMap.getCenter();if(routeMap.distance(center,[routeCurrentPosition.lat,routeCurrentPosition.lng])>18){routeMap.panTo([routeCurrentPosition.lat,routeCurrentPosition.lng],{animate:false});routeLastPanAt=now;}}
+  if(routeNavigating&&routeFollowMap&&routeMap&&now-routeLastPanAt>650){const center=routeMap.getCenter(),target=[routeCurrentPosition.lat,routeCurrentPosition.lng];const currentZoom=routeMap.getZoom();const targetZoom=effectiveSpeed<2.2?17:effectiveSpeed<6.5?16:effectiveSpeed<12.5?15:14;const moved=routeMap.distance(center,target)>8;const zoomChanged=Math.abs(currentZoom-targetZoom)>=0.5;if(moved||zoomChanged){routeMap.setView(target,zoomChanged?targetZoom:currentZoom,{animate:false});routeLastPanAt=now;}}
   if(routeNavigating){
    if(now-routeLastGuidanceAt>=900){routeUpdateGuidance();routeLastGuidanceAt=now;}
    if(now-routeLastProgressAt>=1300){routeDrawProgress();routeLastProgressAt=now;}
