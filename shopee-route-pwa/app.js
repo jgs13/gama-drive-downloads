@@ -813,8 +813,7 @@ function saveViaGamaDrive(blob,filename){
     try{
       const data=await blobToBase64(blob);
       const mime=(blob.type||"application/octet-stream").split(";")[0];
-      const target=(location.ancestorOrigins&&location.ancestorOrigins[0])||"*";
-      window.parent.postMessage({type:"GAMA_SHOPEE_EXPORT",requestId,name:filename,mimeType:mime,data},target);
+      window.parent.postMessage({type:"GAMA_SHOPEE_EXPORT",requestId,name:filename,mimeType:mime,data},"*");
     }catch(err){finish(reject,err);}
   });
 }
