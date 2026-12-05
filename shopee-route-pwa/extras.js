@@ -903,8 +903,7 @@ function boot(){
  const top=$("routeScreen")?.querySelector(".route-topline");if(top&&!$("chRouteMenu")){const m=document.createElement("button");m.id="chRouteMenu";m.type="button";m.className="subtle";m.textContent="☰";m.setAttribute("aria-label","Abrir menu de rotas");m.onclick=()=>drawer(true);top.prepend(m)}
  $("closeRouteScreen")?.addEventListener("click",()=>setTimeout(()=>{if(historyView){activeRoute=previousActive;historyView=false;$("chBackHome")?.remove()}$("routeScreen").classList.add("hidden");$("circuitHome").hidden=false;document.querySelector("main").classList.add("hidden");refreshHistory();homeMap?.invalidateSize()},0));
  $("finishRoute")?.addEventListener("click",()=>setTimeout(()=>{if($("routeScreen").classList.contains("hidden")||activeRoute?.finishedAt){$("routeScreen").classList.add("hidden");$("circuitHome").hidden=false;document.querySelector("main").classList.add("hidden")}refreshHistory()},0));
- if(typeof activeRoute!=="undefined"&&activeRoute&&!activeRoute.finishedAt){$("circuitHome").hidden=true;$("openRoutePlanner")?.click()}
- else{$("routeScreen").classList.add("hidden");document.querySelector("main").classList.add("hidden");$("circuitHome").hidden=false;initHomeMap()}
+ $("routeScreen").classList.add("hidden");document.querySelector("main").classList.add("hidden");$("circuitHome").hidden=false;initHomeMap();
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
 })();
