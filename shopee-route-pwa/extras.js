@@ -963,7 +963,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   var result=await originalInit.apply(this,arguments);
   if(typeof routeMap!=="undefined"&&routeMap){
    // Mantém o mapa norte-acima: a rotação do Leaflet deixa áreas sem tiles em alguns celulares.
-   try{routeMap.setBearing=undefined;routeMap.options.rotate=false;}catch(_){}
+   /* A rotação é controlada pelo GPS durante a navegação; não desativar setBearing aqui. */
    setTimeout(function(){
     try{
      routeMap.invalidateSize({pan:false});
