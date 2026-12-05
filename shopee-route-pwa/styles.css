@@ -291,3 +291,18 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 .group-edit-suggestions{display:grid;gap:6px;}.group-edit-suggestion{width:100%;text-align:left;padding:12px;border:1px solid var(--border,#34445a);border-radius:12px;background:rgba(70,100,145,.16);color:inherit;font:inherit;min-height:48px;}
 .group-edit-actions{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:12px;}.group-edit-actions button{min-height:50px;}
 @media(min-width:700px){.group-edit-modal{align-items:center;padding:20px;}.group-edit-sheet{border-radius:24px;max-height:88dvh;}}
+
+
+/* Ajustes de navegação: manter centralização acessível e reduzir a faixa superior. */
+.navigation-fullscreen .route-topline{flex-wrap:nowrap;justify-content:flex-start;gap:6px;padding:6px 8px;background:linear-gradient(#07101db8,transparent);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;}
+.navigation-fullscreen .route-topline::-webkit-scrollbar{display:none}
+.navigation-fullscreen #routeRecenterMap{order:-1;position:sticky;left:0;z-index:3;background:#fff;color:#17324a;border:1px solid #d3dce5;box-shadow:0 2px 10px #0002;font-weight:800;}
+.navigation-fullscreen #routeHistoryButton,.navigation-fullscreen #routeShowStops{display:none!important}
+.navigation-fullscreen .route-topline button{min-height:36px;padding:0 10px;font-size:11px;white-space:nowrap;flex:0 0 auto}
+.navigation-fullscreen .route-guidance{padding-right:48px;transition:padding .18s ease,min-height .18s ease;}
+.route-guidance-toggle{position:absolute;right:9px;top:9px;width:34px;min-width:34px;height:34px;min-height:34px;padding:0;border:1px solid #d3dce5;border-radius:10px;background:#edf3f8;color:#18334c;font-size:21px;font-weight:800;line-height:1;z-index:3;}
+.navigation-fullscreen.guidance-minimized .route-guidance{width:auto;max-width:calc(100% - 24px);right:auto;padding:8px 44px 8px 12px;border-radius:13px;}
+.navigation-fullscreen.guidance-minimized .route-guidance-label{font-size:9px;}
+.navigation-fullscreen.guidance-minimized .route-guidance strong{display:block;font-size:13px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px;}
+.navigation-fullscreen.guidance-minimized .route-guidance small{display:none;}
+.navigation-fullscreen.guidance-minimized .route-guidance-toggle{top:50%;right:6px;transform:translateY(-50%);}
