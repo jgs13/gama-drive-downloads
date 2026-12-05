@@ -77,11 +77,17 @@ module.exports = async function handler(req, res) {
     let html = "";
     try { html = (await response.text()).slice(0, 1800000); } catch (_) {}
     const pin = coordinatesFrom(resolvedUrl);
-    if (!pin) return res.status(422).json({ error: "O Google abriu o link, mas não disponibilizou as coordenadas desse pino. Compartilhe novamente o local pelo Google Maps." });
+    const placeName = placeNameFrom(resolvedUrl) || googlePageTitleFrom(html);
+    // Alguns compartilhamentos do Google entregam apenas o nome/URL do lugar.
+    // Nesse caso, o cliente consulta a Geocoding API do próprio Google Maps.
+    if (!pin && !placeName) {
+      return res.status(422).json({ error: "O Google não informou coordenadas nem o nome desse local no compartilhamento." });
+    }
 
     return res.status(200).json({
-      ...pin,
-      placeName: placeNameFrom(resolvedUrl) || googlePageTitleFrom(html),
+      ...(pin || {}),
+      needsGeocode: !pin,
+      placeName,
       resolvedUrl
     });
   } catch (error) {
