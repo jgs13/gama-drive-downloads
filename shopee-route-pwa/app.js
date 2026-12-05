@@ -61,8 +61,15 @@ async function fetchGeoapifySuggestions(query,key,signal){
   return items;
 }
 function initializeGeoapifyAutocomplete(){
- const key=geoapifyKey(),available=geoapifyAvailable(),input=$("geoapifyAddressSearch"),results=$("geoapifyAddressResults"),voiceButton=$("voiceGeoapifySearch");
+ const input=$("geoapifyAddressSearch"),results=$("geoapifyAddressResults"),voiceButton=$("voiceGeoapifySearch");
  if(!input||!results)return;
+ // Geoapify não escolhe nem altera endereços: fica reservada ao cálculo da navegação.
+ input.disabled=true;if(voiceButton)voiceButton.disabled=true;
+ input.placeholder="Use a pesquisa do Google Maps para definir o endereço";
+ results.replaceChildren();results.classList.remove("visible");
+ setGeoapifyStatus("Geoapify será usada somente para traçar a navegação. Cadastre endereços pela pesquisa do Google Maps.");
+ return;
+ const key=geoapifyKey(),available=geoapifyAvailable();
  input.disabled=!available;if(voiceButton)voiceButton.disabled=!available;
  input.placeholder=available?"Digite rua, número, bairro ou CEP em Anápolis":"Conecte o Shopee Route pelo Gama Drive para ativar a Geoapify";
  results.replaceChildren();
@@ -257,7 +264,7 @@ async function geoapifyReverse(point){
 }
 function updateMapAddressPreview(point){
  const request=++mapAddressRequest;clearTimeout(mapAddressTimer);setMapAddressPreview("Atualizando endereço...");
- mapAddressTimer=setTimeout(async()=>{try{const result=geoapifyMapSource?await geoapifyReverse(point):await reverseGeocodeMapPoint(point);if(request!==mapAddressRequest)return;setMapAddressPreview([result.address,result.neighborhood,result.city].filter(Boolean).join(" • ")||"Endereço não identificado neste ponto");}catch(error){if(request===mapAddressRequest)setMapAddressPreview("Não foi possível identificar este ponto: "+(error.message||error));}},550);
+ mapAddressTimer=setTimeout(async()=>{try{const result=await reverseGeocodeMapPoint(point);if(request!==mapAddressRequest)return;setMapAddressPreview([result.address,result.neighborhood,result.city].filter(Boolean).join(" • ")||"Endereço não identificado neste ponto");}catch(error){if(request===mapAddressRequest)setMapAddressPreview("Não foi possível identificar este ponto: "+(error.message||error));}},550);
 }
 function setMapStatus(message,bad=false){const el=$("mapSelectionStatus");if(el){el.textContent=message;el.classList.toggle("bad",bad);}}
 function loadLeaflet(){
@@ -304,7 +311,9 @@ function openGoogleAddressMap(){
  }).catch(error=>setMapStatus("Google Maps indisponível: "+(error.message||error),true));
 }
 function openAddressMap(source){mapSource=source;if(source==="geoapify"){openGeoapifyMap();return;}openGoogleAddressMap();}
-function reverseGeocodeMapPoint(point){
+async function reverseGeocodeMapPoint(point){
+ if(!googleMapsKey())throw new Error("Salve a chave do Google Maps para identificar o endereço.");
+ if(!mapGeocoder){const maps=await loadGoogleLibrary("maps");mapGeocoder=new maps.Geocoder();}
  return new Promise((resolve,reject)=>mapGeocoder.geocode({location:point},(results,status)=>{
   if(status!=="OK"||!results?.length){reject(new Error("Falha na consulta reversa do Google: "+status));return;}
   const best=results.find(r=>r.types?.includes("street_address"))||results.find(r=>r.types?.includes("premise"))||results[0],parts=best.address_components||[],get=type=>parts.find(p=>p.types.includes(type))?.long_name||"";
@@ -444,7 +453,7 @@ $("confirmMapAddress")?.addEventListener("click",async()=>{
   if(editingRouteStopOnMap){
    const stop=editingRouteStopOnMap;
    let result;
-   try{result=geoapifyMapSource?await geoapifyReverse(point):await reverseGeocodeMapPoint(point);}catch(error){throw new Error("Não foi possível identificar o endereço neste ponto: "+(error.message||error));}
+   try{result=await reverseGeocodeMapPoint(point);}catch(error){throw new Error("Não foi possível identificar o endereço neste ponto: "+(error.message||error));}
    stop.lat=point.lat;stop.lng=point.lng;
    if(result.address)stop.address=result.address;
    if(result.neighborhood)stop.neighborhood=result.neighborhood;
@@ -455,7 +464,7 @@ $("confirmMapAddress")?.addEventListener("click",async()=>{
    return;
   }
   let result;
-  try{result=geoapifyMapSource?await geoapifyReverse(point):await reverseGeocodeMapPoint(point);}catch(error){throw new Error("Não foi possível confirmar o endereço: "+(error.message||error));}
+  try{result=await reverseGeocodeMapPoint(point);}catch(error){throw new Error("Não foi possível confirmar o endereço: "+(error.message||error));}
   if(result.address)$("address").value=result.address;
   if(result.neighborhood)$("neighborhood").value=result.neighborhood;
   $("address").dispatchEvent(new Event("change",{bubbles:true}));$("neighborhood").dispatchEvent(new Event("change",{bubbles:true}));
