@@ -376,7 +376,7 @@ $("openGoogleMapsSearch")?.addEventListener("click",()=>{
  const status=$("googleMapsPinStatus");
  if(status)status.textContent="Google Maps aberto. Marque o imóvel exato, compartilhe o pino e cole o link no campo abaixo.";
 });
-const GOOGLE_MAPS_PIN_RESOLVER="https://shopee-route-pin-resolver.vercel.app/api/resolve-maps-link";
+const GOOGLE_MAPS_PIN_RESOLVER="https://shopee-route-pin-resolver-jardellgama13-7224.vercel.app/api/resolve-maps-link";
 async function resolveGoogleMapsSharedLink(value){
  const raw=String(value||"").trim();
  const direct=parseGoogleMapsPin(raw);
