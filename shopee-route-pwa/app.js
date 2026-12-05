@@ -750,13 +750,34 @@ $("voiceGeoapifySearch").onclick=()=>startVoice("geoapifyAddressSearch","voiceGe
 $("voiceGoogleMapsSearch").onclick=()=>startVoice("googleMapsAddressSearch","voiceGoogleMapsSearch","endereço para pesquisa Google Maps");
 $("voiceStopNumber").onclick=()=>startVoice("stopNumber","voiceStopNumber","número da parada");
 $("voiceNeighborhood").onclick=()=>startVoice("neighborhood","voiceNeighborhood","bairro");
+async function sendExportToGamaDrive(blob,filename){
+  const base64=await new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");
+    reader.onerror=()=>reject(new Error("Não foi possível preparar o arquivo para salvar."));
+    reader.readAsDataURL(blob);
+  });
+  const requestId="shopee-export-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{window.removeEventListener("message",onReply);reject(new Error("O Gama Drive não respondeu ao pedido de salvamento. Feche e abra o Shopee Route e tente novamente."));},60000);
+    function onReply(event){
+      if(event.source!==window.parent||event.data?.type!=="GAMA_SHOPEE_EXPORT_RESULT"||event.data?.requestId!==requestId)return;
+      clearTimeout(timer);window.removeEventListener("message",onReply);
+      if(event.data.ok)resolve();
+      else reject(new Error(event.data.error||"O Gama Drive não conseguiu salvar o arquivo."));
+    }
+    window.addEventListener("message",onReply);
+    window.parent.postMessage({type:"GAMA_SHOPEE_EXPORT",requestId,name:filename,mimeType:blob.type||"application/octet-stream",data:base64},"*");
+  });
+}
 function showExportDownload(blob,filename){
-  const url=URL.createObjectURL(blob);
-  showValidation("success","Arquivo gerado",`Escolha como salvar ou enviar: ${filename}`);
+  const embedded=window.parent!==window;
+  const url=embedded?"":URL.createObjectURL(blob);
+  showValidation("success","Arquivo gerado",embedded?`O arquivo ${filename} está pronto para ser salvo no aparelho.`:`Escolha como salvar ou enviar: ${filename}`);
   const shareButton=document.createElement("button");
   shareButton.type="button";
   shareButton.className="confirm";
-  shareButton.textContent="Compartilhar / salvar arquivo";
+  shareButton.textContent=embedded?"Salvar pelo Gama Drive":"Compartilhar / salvar arquivo";
   shareButton.style.display="block";
   shareButton.style.width="100%";
   shareButton.style.minHeight="46px";
@@ -764,7 +785,13 @@ function showExportDownload(blob,filename){
   shareButton.style.fontWeight="750";
   shareButton.style.marginTop="10px";
   shareButton.onclick=async()=>{
+    shareButton.disabled=true;
     try{
+      if(embedded){
+        await sendExportToGamaDrive(blob,filename);
+        showValidation("success","Arquivo salvo","O seletor de salvamento do Android confirmou a operação.");
+        return;
+      }
       const file=new File([blob],filename,{type:blob.type||"application/octet-stream"});
       const canShareFiles=!!navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}));
       if(canShareFiles){
@@ -775,20 +802,18 @@ function showExportDownload(blob,filename){
         if(!opened)showValidation("bad","Abertura bloqueada","Abra o Shopee Route no Chrome para salvar o arquivo.");
       }
     }catch(err){
-      if(err.name!=="AbortError")showValidation("bad","Falha ao abrir opções de salvamento",err.message||"Abra o Shopee Route no Chrome e tente novamente.");
-    }
+      if(err.name!=="AbortError")showValidation("bad","Falha ao salvar arquivo",err.message||"Tente novamente.");
+    }finally{shareButton.disabled=false;}
   };
-  const fallback=document.createElement("a");
-  fallback.href=url;
-  fallback.download=filename;
-  fallback.textContent="Tentar baixar pelo navegador";
-  fallback.style.display="block";
-  fallback.style.marginTop="12px";
-  fallback.style.textAlign="center";
-  fallback.style.padding="12px";
-  fallback.style.textDecoration="underline";
-  $("validationBox").append(shareButton,fallback);
-  setTimeout(()=>URL.revokeObjectURL(url),10*60*1000);
+  $("validationBox").append(shareButton);
+  if(!embedded){
+    const fallback=document.createElement("a");
+    fallback.href=url;fallback.download=filename;fallback.textContent="Tentar baixar pelo navegador";
+    fallback.style.display="block";fallback.style.marginTop="12px";fallback.style.textAlign="center";
+    fallback.style.padding="12px";fallback.style.textDecoration="underline";
+    $("validationBox").append(fallback);
+    setTimeout(()=>URL.revokeObjectURL(url),10*60*1000);
+  }
 }
 window.shopeeRouteExportFile=showExportDownload;
 $("exportButton").onclick=async()=>{
