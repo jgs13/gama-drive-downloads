@@ -1018,7 +1018,7 @@ async function routePrepare(){
 }
 async function routeInitMap(){
  const L=await loadLeaflet();if(!routeMap){
-  routeMap=L.map("routeMapCanvas",{zoomControl:true,scrollWheelZoom:true,rotate:!!L.Map.prototype.setBearing,bearing:0,rotateControl:false}).setView([activeRoute.start.lat,activeRoute.start.lng],13);
+  routeMap=L.map("routeMapCanvas",{zoomControl:true,scrollWheelZoom:true,rotate:!!L.Map.prototype.setBearing,bearing:0,rotateControl:false}).setView([activeRoute.start.lat,activeRoute.start.lng],17);
   routeMapTileLayer=L.tileLayer(routeMapDark?"https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png":"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:routeMapDark?"© OpenStreetMap © CARTO":"© OpenStreetMap contributors",maxZoom:19,subdomains:"abcd"}).addTo(routeMap);
   routeMap.getContainer().classList.toggle("route-map-dark",routeMapDark);
   routePastLine=L.polyline([],{color:"#8b98a8",weight:6,opacity:.38,lineCap:"round",lineJoin:"round"}).addTo(routeMap);
@@ -1152,32 +1152,56 @@ function routeBeginStopMapAdjustment(stop){
  routeFocusStop(stop);routeStartInlineStopMove(stop,targetMarker,stop.stopNumber||String(activeRoute.stops.indexOf(stop)+1));
 }
 function routeStartGPS(){
- if(routeMap&&!routeMap.__manualPanBound){routeMap.on("dragstart",()=>{routeFollowMap=false;});routeMap.__manualPanBound=true;}
- if(!navigator.geolocation||routeWatchId!==null)return;
- let routeLastUiRenderAt=0,routeLastGuidanceAt=0,routeLastProgressAt=0,routeLastBearingAt=0,routeLastPanAt=0,routeLastUserIconHeading=null,routeLastMapBearing=null;
-routeWatchId=navigator.geolocation.watchPosition(p=>{
-  if(!Number.isFinite(p.coords.latitude)||!Number.isFinite(p.coords.longitude)||Date.now()-p.timestamp>8000)return;const nextPosition={lat:p.coords.latitude,lng:p.coords.longitude};const gpsNow=Date.now(),gpsElapsed=routeLastGpsAt?Math.max(.2,(gpsNow-routeLastGpsAt)/1000):0,gpsMovement=routeLastGpsPoint?routeDistance(routeLastGpsPoint,nextPosition):0,gpsSpeed=Number(p.coords.speed)||0,estimatedSpeed=gpsElapsed>0?gpsMovement/gpsElapsed:0,effectiveSpeed=Math.max(gpsSpeed,estimatedSpeed);const hasGpsHeading=Number.isFinite(p.coords.heading)&&p.coords.heading!==null&&gpsSpeed>0.8;let nextHeading=hasGpsHeading?p.coords.heading:routeHeading;if(routeLastGpsPoint&&effectiveSpeed>0.55&&gpsMovement>1.2){const toRad=v=>v*Math.PI/180,toDeg=v=>v*180/Math.PI;const lat1=toRad(routeLastGpsPoint.lat),lat2=toRad(nextPosition.lat),dLng=toRad(nextPosition.lng-routeLastGpsPoint.lng);const course=(toDeg(Math.atan2(Math.sin(dLng)*Math.cos(lat2),Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLng)))+360)%360;if(!hasGpsHeading)nextHeading=course;else{const delta=((course-nextHeading+540)%360)-180;if(Math.abs(delta)>35)nextHeading=course;}}if(effectiveSpeed>1.0&&Number.isFinite(nextHeading)){const delta=((nextHeading-routeHeading+540)%360)-180;routeHeading=(routeHeading+delta*0.38+360)%360;}routeLastGpsPoint=nextPosition;routeLastGpsAt=gpsNow;routeCurrentPosition=nextPosition;
-  const now=Date.now(),rotating=routeMap&&typeof routeMap.setBearing==="function"&&routeNavigating&&routeFollowMap;
-  if(rotating&&effectiveSpeed>0.55&&now-routeLastBearingAt>280){const targetBearing=-routeHeading;const bearingDelta=routeLastMapBearing===null?Infinity:Math.abs(((targetBearing-routeLastMapBearing+540)%360)-180);if(bearingDelta>1.8){routeMap.setBearing(targetBearing);routeLastMapBearing=targetBearing;routeLastBearingAt=now;}}
-  if(routeUserMarker){
-   routeUserMarker.setLatLng([routeCurrentPosition.lat,routeCurrentPosition.lng]);
-   const iconHeading=rotating?0:Math.round(routeHeading/4)*4;
-   if(routeLastUserIconHeading===null||Math.abs(((iconHeading-routeLastUserIconHeading+540)%360)-180)>=4){
-    routeUserMarker.setIcon(window.L.divIcon({className:"route-user-arrow-wrap",html:'<span class="route-user-arrow" style="transform:rotate('+iconHeading+'deg)"></span>',iconSize:[34,34],iconAnchor:[17,17]}));
-    routeLastUserIconHeading=iconHeading;
+  if(routeMap&&!routeMap.__manualPanBound){routeMap.on("dragstart",()=>{routeFollowMap=false;});routeMap.__manualPanBound=true;}
+  if(!navigator.geolocation||routeWatchId!==null)return;
+  let routeLastUiRenderAt=0,routeLastGuidanceAt=0,routeLastProgressAt=0,routeLastBearingAt=0,routeLastPanAt=0,routeLastUserIconHeading=null,routeLastMapBearing=null,hasUsableHeading=false;
+  routeWatchId=navigator.geolocation.watchPosition(p=>{
+   if(!Number.isFinite(p.coords.latitude)||!Number.isFinite(p.coords.longitude)||Date.now()-p.timestamp>8000)return;
+   const nextPosition={lat:p.coords.latitude,lng:p.coords.longitude},gpsNow=Date.now();
+   const gpsElapsed=routeLastGpsAt?Math.max(.2,(gpsNow-routeLastGpsAt)/1000):0;
+   const gpsMovement=routeLastGpsPoint?routeDistance(routeLastGpsPoint,nextPosition):0;
+   const gpsSpeed=Number(p.coords.speed)||0,estimatedSpeed=gpsElapsed>0?gpsMovement/gpsElapsed:0,effectiveSpeed=Math.max(gpsSpeed,estimatedSpeed);
+   const accuracy=Number(p.coords.accuracy)||50;
+   let nextHeading=null;
+   if(Number.isFinite(p.coords.heading)&&p.coords.heading!==null&&gpsSpeed>0.6)nextHeading=p.coords.heading;
+   else if(routeLastGpsPoint&&gpsMovement>Math.max(2.5,Math.min(accuracy,25)*0.35)&&effectiveSpeed>0.5){
+    const toRad=v=>v*Math.PI/180,toDeg=v=>v*180/Math.PI;
+    const lat1=toRad(routeLastGpsPoint.lat),lat2=toRad(nextPosition.lat),dLng=toRad(nextPosition.lng-routeLastGpsPoint.lng);
+    nextHeading=(toDeg(Math.atan2(Math.sin(dLng)*Math.cos(lat2),Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLng)))+360)%360;
    }
-  }
-  if(routeNavigating&&routeFollowMap&&routeMap&&now-routeLastPanAt>450){const center=routeMap.getCenter(),target=[routeCurrentPosition.lat,routeCurrentPosition.lng];const currentZoom=routeMap.getZoom();const targetZoom=effectiveSpeed<2.2?17:effectiveSpeed<6.5?16:effectiveSpeed<12.5?15:14;const moved=routeMap.distance(center,target)>5;const zoomChanged=Math.abs(currentZoom-targetZoom)>=1;if(zoomChanged)routeMap.setZoom(targetZoom,{animate:true,duration:.35});if(moved){routeMap.panTo(target,{animate:true,duration:.5,easeLinearity:.12,noMoveStart:true});routeLastPanAt=now;}else if(zoomChanged)routeLastPanAt=now;}
-  if(routeNavigating){
-   if(now-routeLastGuidanceAt>=900){routeUpdateGuidance();routeLastGuidanceAt=now;}
-   if(now-routeLastProgressAt>=1300){routeDrawProgress();routeLastProgressAt=now;}
-  }
-  if(now-routeLastUiRenderAt>=700){routeRender();routeLastUiRenderAt=now;}
- },e=>{$("routeDistance").textContent="GPS indisponível; confira a permissão de localização.";},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
-}
-function routeStopGPS(){if(routeWatchId!==null){navigator.geolocation.clearWatch(routeWatchId);routeWatchId=null;}}
-function routeEnterFullscreen(){const screen=$("routeScreen");if(!screen||screen.classList.contains("hidden"))return;if(!screen.classList.contains("navigation-fullscreen")){history.pushState({shopeeRoute:"fullscreen"},"","#route-navigation");routeBackState="fullscreen";}screen.classList.add("navigation-fullscreen");screen.classList.remove("show-stop-list");const toggle=$("routeFullscreenToggle");if(toggle){toggle.textContent="↙ Sair da tela cheia";toggle.setAttribute("aria-label","Sair da tela cheia");}const reopen=$("routeReopenMap");if(reopen)reopen.hidden=true;[180,420,850].forEach(delay=>setTimeout(()=>{if(!screen.classList.contains("navigation-fullscreen"))return;if(routeMap){routeMap.invalidateSize({pan:false});const p=routeCurrentPosition;if(p&&routeFollowMap)routeMap.setView([p.lat,p.lng],17,{animate:false});}},delay));}
-function routeExitFullscreen(){const screen=$("routeScreen");if(!screen)return;screen.classList.remove("navigation-fullscreen","show-stop-list");const toggle=$("routeFullscreenToggle");if(toggle){toggle.textContent="⛶ Tela cheia";toggle.setAttribute("aria-label","Voltar para tela cheia");}const reopen=$("routeReopenMap");if(reopen)reopen.hidden=false;if(routeMap)[180,420].forEach(delay=>setTimeout(()=>routeMap?.invalidateSize({pan:false}),delay));}
+   if(Number.isFinite(nextHeading)){
+    if(!hasUsableHeading){routeHeading=nextHeading;hasUsableHeading=true;}
+    else{const delta=((nextHeading-routeHeading+540)%360)-180;routeHeading=(routeHeading+delta*0.28+360)%360;}
+   }
+   routeLastGpsPoint=nextPosition;routeLastGpsAt=gpsNow;routeCurrentPosition=nextPosition;
+   const now=Date.now(),rotating=routeMap&&typeof routeMap.setBearing==="function"&&routeNavigating&&routeFollowMap;
+   if(rotating&&hasUsableHeading&&now-routeLastBearingAt>180){
+    const targetBearing=-routeHeading,bearingDelta=routeLastMapBearing===null?Infinity:Math.abs(((targetBearing-routeLastMapBearing+540)%360)-180);
+    if(bearingDelta>1){routeMap.setBearing(targetBearing);routeLastMapBearing=targetBearing;routeLastBearingAt=now;}
+   }
+   if(routeUserMarker){
+    routeUserMarker.setLatLng([routeCurrentPosition.lat,routeCurrentPosition.lng]);
+    const iconHeading=rotating?0:Math.round(routeHeading/4)*4;
+    if(routeLastUserIconHeading===null||Math.abs(((iconHeading-routeLastUserIconHeading+540)%360)-180)>=4){
+     routeUserMarker.setIcon(window.L.divIcon({className:"route-user-arrow-wrap",html:'<span class="route-user-arrow" style="transform:rotate('+iconHeading+'deg)"></span>',iconSize:[34,34],iconAnchor:[17,17]}));
+     routeLastUserIconHeading=iconHeading;
+    }
+   }
+   if(routeNavigating&&routeFollowMap&&routeMap&&now-routeLastPanAt>350){
+    const center=routeMap.getCenter(),target=[routeCurrentPosition.lat,routeCurrentPosition.lng];
+    if(routeMap.distance(center,target)>1.5)routeMap.panTo(target,{animate:true,duration:.32,easeLinearity:.18,noMoveStart:true});
+    routeLastPanAt=now;
+   }
+   if(routeNavigating){
+    if(now-routeLastGuidanceAt>=900){routeUpdateGuidance();routeLastGuidanceAt=now;}
+    if(now-routeLastProgressAt>=1300){routeDrawProgress();routeLastProgressAt=now;}
+   }
+   if(now-routeLastUiRenderAt>=700){routeRender();routeLastUiRenderAt=now;}
+  },e=>{$("routeDistance").textContent="GPS indisponível; confira a permissão de localização.";},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+ }
+ function routeStopGPS(){if(routeWatchId!==null){navigator.geolocation.clearWatch(routeWatchId);routeWatchId=null;}}
+function routeEnterFullscreen(){const screen=$("routeScreen");if(!screen||screen.classList.contains("hidden"))return;if(!screen.classList.contains("navigation-fullscreen")){history.pushState({shopeeRoute:"fullscreen"},"","#route-navigation");routeBackState="fullscreen";}screen.classList.add("navigation-fullscreen");screen.classList.remove("show-stop-list");const toggle=$("routeFullscreenToggle");if(toggle){toggle.textContent="↙ Sair da tela cheia";toggle.setAttribute("aria-label","Sair da tela cheia");}const reopen=$("routeReopenMap");if(reopen)reopen.hidden=true;[180,420,850].forEach(delay=>setTimeout(()=>{if(!screen.classList.contains("navigation-fullscreen"))return;if(routeMap){routeMap.invalidateSize({pan:false});const p=routeCurrentPosition;if(p&&routeFollowMap)routeMap.panTo([p.lat,p.lng],{animate:false});}},delay));}
+ function routeExitFullscreen(){const screen=$("routeScreen");if(!screen)return;screen.classList.remove("navigation-fullscreen","show-stop-list");const toggle=$("routeFullscreenToggle");if(toggle){toggle.textContent="⛶ Tela cheia";toggle.setAttribute("aria-label","Voltar para tela cheia");}const reopen=$("routeReopenMap");if(reopen)reopen.hidden=false;if(routeMap)[180,420].forEach(delay=>setTimeout(()=>routeMap?.invalidateSize({pan:false}),delay));}
 function routeOpenHistory(){
  const items=JSON.parse(localStorage.getItem(ROUTE_HISTORY_KEY)||"[]");
  let panel=$("routeHistoryPanel");if(panel){panel.remove();return;}
