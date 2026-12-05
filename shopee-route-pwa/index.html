@@ -16,7 +16,7 @@
   <header class="topbar">
     <div class="brand-mark">SR</div>
     <div><strong>Shopee Route</strong><small>Rotas • Anápolis-GO</small></div>
-    <span class="status" id="connectionStatus">Conectado</span>
+    <span class="status" id="connectionStatus">Conectado</span><button class="subtle" id="openRouteHistory" type="button">Histórico</button>
   </header>
   <main>
     <section class="intro">
@@ -150,7 +150,7 @@
         <div><strong id="routePendingCount">0</strong><span>Pendentes</span></div>
         <div><strong id="routePackageCount">0</strong><span>Pacotes</span></div>
       </div>
-      <div id="routeMapCanvas" aria-label="Mapa da rota"></div>
+      <button class="secondary route-map-toggle" id="routeToggleMap" type="button">Ver mapa das paradas</button><div id="routeMapCanvas" aria-label="Mapa das paradas"></div>
       <div class="route-guidance panel" id="routeGuidance"><span class="route-guidance-label" id="routeGuidanceLabel">NAVEGAÇÃO</span><strong id="routeInstruction">Toque em Iniciar rota para começar</strong><small id="routeInstructionDistance">A rota será guiada pelo GPS</small></div>
       <div class="route-current panel" id="routeCurrentCard">
         <button class="route-sheet-handle" id="routeSheetHandle" type="button" aria-label="Recolher ou expandir o card da próxima parada" aria-expanded="true"><span></span><small>PRÓXIMA PARADA</small></button>
