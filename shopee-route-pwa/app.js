@@ -802,7 +802,30 @@ function startVoice(targetId,buttonId,fieldName){
 }
 $("voiceAddress").onclick=()=>startVoice("address","voiceAddress","endereço");
 $("voiceGeoapifySearch").onclick=()=>startVoice("geoapifyAddressSearch","voiceGeoapifySearch","endereço para pesquisa");
-$("voiceGoogleMapsSearch").onclick=()=>startVoice("googleMapsWebSearch","voiceGoogleMapsSearch","endereço para pesquisa Google Maps");
+$("voiceGoogleMapsSearch").addEventListener("click",()=>{
+ const input=$("googleMapsWebSearch"),button=$("voiceGoogleMapsSearch");
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!input||!button)return;
+ if(!SpeechRecognition){showValidation("bad","Ditado não disponível","Abra o Shopee Route no Chrome atualizado e permita o microfone.");return;}
+ const recognition=new SpeechRecognition();
+ recognition.lang="pt-BR";recognition.continuous=false;recognition.interimResults=false;recognition.maxAlternatives=5;
+ button.disabled=true;button.textContent="Ouvindo…";button.setAttribute("aria-pressed","true");
+ recognition.onresult=event=>{
+  const results=Array.from(event.results?.[0]||[]);
+  const transcript=results.map(item=>String(item.transcript||"").trim()).find(Boolean)||"";
+  if(!transcript){showValidation("bad","Não reconheci o endereço","Fale novamente, de forma clara.");return;}
+  input.value=transcript;
+  input.dispatchEvent(new Event("input",{bubbles:true}));
+  input.dispatchEvent(new Event("change",{bubbles:true}));
+  input.focus();
+ };
+ recognition.onerror=event=>{
+  const messages={"not-allowed":"Permita o acesso ao microfone nas configurações do navegador.","no-speech":"Não detectei sua fala. Toque no microfone e tente novamente.","audio-capture":"O celular não disponibilizou o microfone.","network":"Falha de conexão durante o reconhecimento de voz."};
+  showValidation("bad","Falha no ditado",messages[event.error]||"Não consegui reconhecer o endereço. Tente novamente.");
+ };
+ recognition.onend=()=>{button.disabled=false;button.textContent="🎙";button.setAttribute("aria-pressed","false");};
+ try{recognition.start();}catch(error){button.disabled=false;button.textContent="🎙";button.setAttribute("aria-pressed","false");showValidation("bad","Não foi possível iniciar o microfone","Toque novamente em alguns segundos.");}
+});
 $("voiceStopNumber").onclick=()=>startVoice("stopNumber","voiceStopNumber","número da parada");
 $("voiceNeighborhood").onclick=()=>startVoice("neighborhood","voiceNeighborhood","bairro");
 function showExportFallback(blob,filename,msg){
