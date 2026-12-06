@@ -30,13 +30,15 @@
       <button class="primary" id="saveCloudButton" type="button" disabled>Salvar na nuvem</button>
       <p class="hint">O botão envia uma cópia completa dos dados deste aparelho. No outro aparelho, entre pela mesma conta para carregar a última cópia salva. Se a nuvem tiver sido atualizada por outro aparelho desde seu último acesso, o salvamento será bloqueado para evitar sobrescrever dados mais recentes.</p>
     </section>
-    <section class="panel">
-      <div class="section-head"><div><h2>Importar planilha Shopee</h2><p>Selecione uma ou mais planilhas e reúna os pacotes em uma única rota.</p></div></div>
+    <section class="panel" id="importPanel">
+      <div class="section-head"><div><h2>Importar planilha Shopee</h2><p>Selecione uma ou mais planilhas e reúna os pacotes em uma única rota.</p></div><button class="subtle panel-toggle" id="toggleImportPanel" type="button" aria-expanded="true" aria-controls="importPanelBody" aria-label="Recolher caixa de importação">−</button></div>
+      <div id="importPanelBody" class="panel-body">
       <label for="shopeeFile">Arquivos originais da Shopee (.xlsx) — selecione um ou vários</label>
       <input id="shopeeFile" type="file" multiple accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
       <button class="secondary" id="importButton" type="button">Importar e agrupar pacotes</button>
       <p class="hint">Cada linha com endereço válido será contada como 1 pacote. Os arquivos selecionados serão reunidos; endereços iguais serão agrupados em uma única parada. A importação substitui a rota que estiver aberta.</p>
       <div id="importStatus" class="validation hidden" aria-live="polite"></div>
+      </div>
     </section>
     <section class="panel">
       <div class="section-head"><div><h2 id="formTitle">Adicionar pacote manualmente</h2><p>Informe os dados que você tem.</p></div><span class="counter" id="stopCount">0 pacotes</span></div>
@@ -203,7 +205,7 @@
     }
   </script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <script src="./app.js?v=157"></script>
+  <script src="./app.js?v=158"></script>
   <script src="./sync.js"></script>
   <script src="./circuit.js"></script>
   <script src="./spoke.js"></script>

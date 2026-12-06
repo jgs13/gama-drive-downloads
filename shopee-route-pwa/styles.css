@@ -361,3 +361,8 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 .route-stop-status-actions button{min-height:38px;margin:0;padding:6px 8px;font-size:12px;font-weight:850;border-radius:9px}
 .route-stop-status-actions button.route-list-delivered{background:#e4f5e9!important;background-color:#e4f5e9!important;border:1px solid #65b982!important;color:#247a43!important;opacity:1!important}
 .route-stop-status-actions button.route-list-failed{background:#fde8e8!important;background-color:#fde8e8!important;border:1px solid #e58a8a!important;color:#b83232!important;opacity:1!important}
+
+/* Caixa "Importar planilha Shopee" recolhível: o botão + / − fica no cabeçalho. */
+.panel-toggle{flex-shrink:0;width:38px;min-width:38px;height:38px;min-height:38px;padding:0;font-size:20px;font-weight:800;line-height:1}
+.panel.is-collapsed .panel-body{display:none}
+.panel.is-collapsed .section-head{margin-bottom:0}

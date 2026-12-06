@@ -744,9 +744,30 @@ $("importButton").onclick=async()=>{
     stops=imported;save();
     showImportStatus("good","Rotas reunidas",`${files.length} ${files.length===1?"planilha importada":"planilhas importadas"}: ${imported.length} pacotes reunidos e agrupados em ${unique} paradas. Cada linha dos arquivos foi preservada como um pacote.`);
     $("shopeeFile").value="";
+    /* Importação concluída: mostra a confirmação por 2 segundos e recolhe a caixa sozinha. Em caso de erro, ela fica aberta para tentar de novo. */
+    setTimeout(()=>{if(typeof window.collapseImportPanel==="function")window.collapseImportPanel();},2000);
   }catch(err){showImportStatus("bad","Falha ao importar planilhas",err.message||"Não foi possível ler os arquivos.");}
   finally{btn.disabled=false;btn.textContent="Importar e agrupar pacotes";}
 };
+/* Caixa "Importar planilha Shopee" recolhível: botão + / − no cabeçalho, com a escolha lembrada neste aparelho. */
+(function initImportPanelToggle(){
+  const panel=$("importPanel"),toggle=$("toggleImportPanel"),body=$("importPanelBody");
+  if(!panel||!toggle||!body)return;
+  const KEY="shopeeRouteImportCollapsed";
+  const setCollapsed=collapsed=>{
+    panel.classList.toggle("is-collapsed",collapsed);
+    toggle.textContent=collapsed?"+":"−";
+    toggle.setAttribute("aria-expanded",String(!collapsed));
+    toggle.setAttribute("aria-label",collapsed?"Expandir caixa de importação":"Recolher caixa de importação");
+    try{localStorage.setItem(KEY,collapsed?"1":"0");}catch(_){}
+  };
+  let collapsed=false;
+  try{collapsed=localStorage.getItem(KEY)==="1";}catch(_){}
+  setCollapsed(collapsed);
+  toggle.addEventListener("click",()=>setCollapsed(!panel.classList.contains("is-collapsed")));
+  /* Recolher sozinha depois de uma importação concluída. */
+  window.collapseImportPanel=function(){setCollapsed(true);};
+})();
 let groupEditItems=null;
 let groupEditCandidate=null;
 function closeGroupEditor(){
