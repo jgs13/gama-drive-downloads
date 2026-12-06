@@ -1449,12 +1449,15 @@ function routeInstallStopCardSheet(){
  handle.addEventListener("click",()=>{if(Math.abs(lastY-startY)<12)setCollapsed(!card.classList.contains("is-collapsed"));});
 }
 function routeInstallMapControls(){const screen=$("routeScreen"),top=screen?.querySelector(".route-topline");if(!top)return;if(!$("routeShowStops")){const stops=document.createElement("button");stops.id="routeShowStops";stops.type="button";stops.className="subtle";stops.textContent="☷ Paradas";stops.onclick=()=>{screen.classList.toggle("show-stop-list");stops.textContent=screen.classList.contains("show-stop-list")?"Fechar paradas":"☷ Paradas";};top.append(stops);}if(!$("routeHistoryButton")){const historyButton=document.createElement("button");historyButton.id="routeHistoryButton";historyButton.type="button";historyButton.className="subtle";historyButton.textContent="◷ Histórico";historyButton.onclick=routeOpenHistory;top.append(historyButton);}if(!$("routeRecenterMap")){const recenter=document.createElement("button");recenter.id="routeRecenterMap";recenter.type="button";recenter.className="subtle";recenter.textContent="◎ Centralizar";recenter.onclick=()=>{routeFollowMap=true;const p=routeCurrentPosition||activeRoute?.start;if(p&&routeMap){routeMap.setView([p.lat,p.lng],17,{animate:true});if(routeNavigating&&typeof routeMap.setBearing==="function")routeMap.setBearing(-routeHeading);}};top.append(recenter);}if(!$("routeGuidanceToggle")){const toggle=document.createElement("button");toggle.id="routeGuidanceToggle";toggle.type="button";toggle.className="route-guidance-toggle";toggle.textContent="−";toggle.setAttribute("aria-label","Minimizar instrução de navegação");toggle.setAttribute("aria-expanded","true");toggle.onclick=()=>{const minimized=screen.classList.toggle("guidance-minimized");toggle.textContent=minimized?"+":"−";toggle.setAttribute("aria-label",minimized?"Expandir instrução de navegação":"Minimizar instrução de navegação");toggle.setAttribute("aria-expanded",String(!minimized));};$("routeGuidance")?.append(toggle);}}
+function routeOpenExternalNavigationUrl(url){
+ if(!url)return false;
+ const opened=window.open(String(url),"_blank","noopener,noreferrer");
+ return !!opened;
+}
 function routeLaunchAndroidApp(appUri,fallbackUrl){
- const fallback=()=>{window.location.href=fallbackUrl;};
- let fallbackTimer=setTimeout(()=>{if(document.visibilityState==="visible")fallback();},1200);
- const clearFallback=()=>clearTimeout(fallbackTimer);
- document.addEventListener("visibilitychange",function onVisibility(){if(document.visibilityState==="hidden"){clearFallback();document.removeEventListener("visibilitychange",onVisibility);}});
- window.location.href=appUri;
+ // Abre fora da tela atual, usando o mesmo padrão do botão do pino que já funciona no mapa.
+ // Não navegar na própria WebView evita a tela preta e preserva o histórico do Shopee Route.
+ return routeOpenExternalNavigationUrl(fallbackUrl);
 }
 function routeOpenGoogleMapsSearch(query){
  const q=String(query||"").trim();if(!q){alert("Informe o endereço para pesquisar no Google Maps.");return;}
@@ -1474,8 +1477,8 @@ function routeOpenListNavigation(stop){
  const waze=document.createElement("button");waze.type="button";waze.className="route-edit-save";waze.textContent="Abrir no Waze";
  const cancel=document.createElement("button");cancel.type="button";cancel.className="route-edit-cancel";cancel.textContent="Cancelar";
  const close=()=>overlay.remove();
- google.onclick=()=>{const url="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(dest)+"&travelmode=driving&dir_action=navigate";close();window.location.assign(url);};
- waze.onclick=()=>{const url=hasPin?"https://waze.com/ul?ll="+encodeURIComponent(dest)+"&navigate=yes":"https://waze.com/ul?q="+encodeURIComponent(dest)+"&navigate=yes";close();window.location.assign(url);};
+ google.onclick=()=>{const url="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(dest)+"&travelmode=driving&dir_action=navigate";close();routeOpenExternalNavigationUrl(url);};
+ waze.onclick=()=>{const url=hasPin?"https://waze.com/ul?ll="+encodeURIComponent(dest)+"&navigate=yes":"https://waze.com/ul?q="+encodeURIComponent(dest)+"&navigate=yes";close();routeOpenExternalNavigationUrl(url);};
  cancel.onclick=close;overlay.onclick=e=>{if(e.target===overlay)close();};
  sheet.append(title,address,google,waze,cancel);overlay.append(sheet);document.body.append(overlay);
 }
@@ -1491,8 +1494,8 @@ function routeOpenGoogleMaps(stop){
  const waze=document.createElement("button");waze.type="button";waze.className="route-edit-save";waze.textContent="Abrir no Waze";
  const cancel=document.createElement("button");cancel.type="button";cancel.className="route-edit-cancel";cancel.textContent="Cancelar";
  const close=()=>overlay.remove();
- google.onclick=()=>{const url="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(dest)+"&travelmode=driving&dir_action=navigate";close();window.location.assign(url);};
- waze.onclick=()=>{const url=hasPin?"https://waze.com/ul?ll="+encodeURIComponent(dest)+"&navigate=yes":"https://waze.com/ul?q="+encodeURIComponent(dest)+"&navigate=yes";close();window.location.assign(url);};
+ google.onclick=()=>{const url="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(dest)+"&travelmode=driving&dir_action=navigate";close();routeOpenExternalNavigationUrl(url);};
+ waze.onclick=()=>{const url=hasPin?"https://waze.com/ul?ll="+encodeURIComponent(dest)+"&navigate=yes":"https://waze.com/ul?q="+encodeURIComponent(dest)+"&navigate=yes";close();routeOpenExternalNavigationUrl(url);};
  cancel.onclick=close;overlay.onclick=e=>{if(e.target===overlay)close();};
  sheet.append(title,address,google,waze,cancel);overlay.append(sheet);document.body.append(overlay);
 }
