@@ -81,7 +81,7 @@ footer{color:#7a8aa0}
    #routeScreen e o !important garantem que nenhuma regra antiga do styles.css
    (mesma especificidade, 48dvh) encolha o mapa — foi o que aconteceu no print
    da v173, onde o mapa ficou pequeno e sobrou uma faixa cinza até a folha. */
-#routeScreen:not(.navigation-fullscreen) #routeMapCanvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;border:0;border-radius:0}
+#routeScreen:not(.navigation-fullscreen) #routeMapCanvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;border:0;border-radius:0}
 .route-screen:not(.navigation-fullscreen) .route-map-toggle{display:none}
 /* Folha inferior com busca, resumo e lista, sobre o mapa. Estados: mini (só a
    alça e a busca, 116px), peek (só busca e resumo), half (metade da tela,

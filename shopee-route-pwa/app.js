@@ -1510,11 +1510,14 @@ function routeToggleMapDark(){
    cortou o mapa no print da v175, quando o aparelho serviu CSS desatualizado).
    O mesmo já está inline no index.html; aqui vale mesmo se o HTML estiver
    desatualizado e só o JS for novo. Chamar antes de criar o Leaflet, para ele
-   já medir o tamanho certo na inicialização. */
+   já medir o tamanho certo na inicialização. (v177) Também zera o
+   max-height: sem o max-height:none, o max-height:460px esquecido no
+   styles.css travava o mapa em 460px mesmo com height:100%!important — foi
+   a causa real do mapa cortado no print pós-v176. */
 function routeForceMapFullscreen(){
  const screen=$("routeScreen"),canvas=$("routeMapCanvas");
  if(screen){screen.style.position="fixed";screen.style.inset="0";}
- if(canvas){canvas.style.position="absolute";canvas.style.inset="0";canvas.style.width="100%";canvas.style.height="100%";}
+ if(canvas){canvas.style.position="absolute";canvas.style.inset="0";canvas.style.width="100%";canvas.style.height="100%";canvas.style.maxHeight="none";canvas.style.minHeight="0";}
 }
 async function routeInitMap(){
  if(routeMap||routeMapInitializing)return;

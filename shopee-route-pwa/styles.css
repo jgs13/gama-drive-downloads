@@ -53,7 +53,7 @@ button{min-height:48px;border:0;border-radius:13px;padding:0 16px;font:inherit;f
 .route-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
 .route-metrics>div{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-md);padding:13px 8px;text-align:center}
 .route-metrics strong{display:block;font-size:26px;color:var(--accent);line-height:1.1;letter-spacing:-.5px}.route-metrics span{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
-#routeMapCanvas{height:38dvh;min-height:230px;border-radius:14px;overflow:hidden;background:#101827;border:1px solid var(--line)}
+#routeMapCanvas{border-radius:14px;overflow:hidden;background:#101827;border:1px solid var(--line)}
 #routeMapCanvas .leaflet-container{width:100%;height:100%;z-index:1}
 .route-current{margin-top:12px}.route-current-head{display:flex;justify-content:space-between;color:var(--muted);font-size:11px}
 .route-kicker{color:var(--accent);font-weight:800;letter-spacing:.08em}
@@ -121,8 +121,10 @@ button{min-height:48px;border:0;border-radius:13px;padding:0 16px;font:inherit;f
 
 .route-history-overlay{position:absolute;inset:0;z-index:12000;background:#07101dcc;display:flex;align-items:center;justify-content:center;padding:16px}.route-history-card{width:min(100%,620px);max-height:82dvh;overflow:auto;background:#fff;color:#17212b;border-radius:18px;padding:16px;box-shadow:0 15px 50px #0007}.route-history-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.route-history-head strong{font-size:18px}.route-history-head button{background:#e9eef4;color:#263646;min-height:38px}.route-history-item{padding:12px 0;border-top:1px solid #e1e7ed}.route-history-item strong{font-size:13px}.route-history-item p{margin:4px 0;color:#536273;font-size:12px}.route-history-item small{display:block;color:#647384;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
 
-/* Mapa de navegação: visual limpo inspirado em apps de entrega. */
-.route-screen:not(.navigation-fullscreen) #routeMapCanvas{height:52dvh;min-height:320px;border:0;border-radius:18px;box-shadow:0 5px 22px #10243a18}
+/* Mapa de navegação: visual limpo inspirado em apps de entrega. (v177) Sem
+   altura aqui: o 52dvh antigo cortava o mapa a ~60% da tela — o tamanho é
+   só das regras de tela cheia (circuit.css + estilo inline do index.html). */
+.route-screen:not(.navigation-fullscreen) #routeMapCanvas{border:0;border-radius:18px;box-shadow:0 5px 22px #10243a18}
 .route-screen:not(.navigation-fullscreen) .route-guidance{border:0;border-left:4px solid #1676d2;border-radius:14px;background:#fff;color:#17212b;box-shadow:0 3px 16px #10243a12;padding:14px 16px}
 .route-screen:not(.navigation-fullscreen) .route-guidance-label{color:#1676d2}
 .route-screen:not(.navigation-fullscreen) .route-guidance strong{color:#17212b}
@@ -137,7 +139,7 @@ button{min-height:48px;border:0;border-radius:13px;padding:0 16px;font:inherit;f
 .navigation-fullscreen .route-topline{padding-top:calc(10px + env(safe-area-inset-top,0px))}
 .navigation-fullscreen .route-guidance{box-shadow:0 6px 26px #10243a25}
 .navigation-fullscreen .route-current{box-shadow:0 6px 26px #10243a25}
-@media(max-width:480px){.route-screen:not(.navigation-fullscreen){padding:10px}.route-screen:not(.navigation-fullscreen) #routeMapCanvas{height:48dvh;min-height:290px}.route-reopen-map{right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));min-height:50px}}
+@media(max-width:480px){.route-screen:not(.navigation-fullscreen){padding:10px}.route-reopen-map{right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));min-height:50px}}
 
 /* Paradas entregues ficam cinza no mapa. */
 .route-number-marker.delivered{background:#8b949e;border-color:#fff;color:#fff}
@@ -354,7 +356,13 @@ button{min-height:48px;border:0;border-radius:13px;padding:0 16px;font:inherit;f
 .route-bounds-controls select{width:100%;min-height:48px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#17212b;font-size:14px}
 .route-map-toggle{width:100%;margin:8px 0 12px}
 #routeMapCanvas{display:none!important}
-#routeMapCanvas.map-visible{display:block!important;min-height:300px;height:42vh;max-height:460px;border-radius:14px;overflow:hidden}
+/* (v177) Só liga/desliga o mapa — SEM altura aqui: a regra antiga tinha
+   height:42vh e max-height:460px, e esse max-height travava o mapa em 460px,
+   anulando o height:100%!important da tela cheia (v174) e o estilo inline
+   (v176). Foi o que deixou o mapa cortado a ~60% da tela no print pós-v176.
+   O tamanho do mapa agora é só das regras de tela cheia (circuit.css e o
+   estilo inline do index.html), sem nenhum teto. */
+#routeMapCanvas.map-visible{display:block!important}
 .route-row-actions{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;flex:1 1 100%}
 .route-row-actions button{min-height:38px;padding:7px 10px}
 @media(min-width:700px){#routeMapCanvas.map-visible{height:480px}}
