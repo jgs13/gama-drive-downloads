@@ -358,10 +358,9 @@ window.addEventListener("popstate",event=>{
   return;
  }
  mapClosingFromBack=false;
- if(Date.now()<=routeExitBackArmedUntil){routeExitBackArmedUntil=0;return;}
+ // Voltar na tela principal mantém o Shopee Route aberto.
+ routeExitBackArmedUntil=0;
  history.pushState({shopeeRoute:"home"},"",location.href);
- routeExitBackArmedUntil=Date.now()+2500;
- alert("Para sair do Shopee Route, aperte Voltar novamente.");
 });
 $("openMapGeoapify")?.addEventListener("click",()=>openAddressMap("geoapify"));
 function parseGoogleMapsPin(value){
