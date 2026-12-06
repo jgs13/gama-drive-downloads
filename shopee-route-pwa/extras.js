@@ -995,13 +995,27 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
  };
  function drawRoadOverlay(){
   if(typeof routeMap==="undefined"||!routeMap||typeof window.L==="undefined")return;
-  var feature=(typeof activeRoute!=="undefined"&&activeRoute&&(activeRoute.currentLegGeometry||activeRoute.currentLeg))||
+  var legFeature=(typeof activeRoute!=="undefined"&&activeRoute&&(activeRoute.currentLegGeometry||activeRoute.currentLeg))||
     (typeof routeNavLeg!=="undefined"?routeNavLeg:null);
-  var geometry=feature&&feature.geometry;
-  var raw=geometry&&geometry.coordinates;
-  if(!raw||!raw.length)return;
-  var lines=geometry.type==="MultiLineString"?raw:[raw];
-  var paths=lines.map(function(line){return line.filter(function(p){return Array.isArray(p)&&Number.isFinite(Number(p[0]))&&Number.isFinite(Number(p[1]));}).map(function(p){return [Number(p[1]),Number(p[0])];});}).filter(function(line){return line.length>1;});
+  var hasFull=typeof activeRoute!=="undefined"&&activeRoute&&activeRoute.geometry&&activeRoute.geometry.length;
+  // Traçado completo quando existe; mas se ele ainda é só retas e já existe o
+  // trecho atual real, o overlay mostra só o trecho (o routeLine desenha as
+  // retas embaixo) para não aparecerem duas linhas divergentes no trecho atual.
+  var geometries=[];
+  if(hasFull&&!(activeRoute.geometryStraight&&legFeature)){
+   activeRoute.geometry.forEach(function(feature){if(feature&&feature.geometry)geometries.push(feature.geometry);});
+  }else if(legFeature&&legFeature.geometry){
+   geometries.push(legFeature.geometry);
+  }else if(hasFull){
+   activeRoute.geometry.forEach(function(feature){if(feature&&feature.geometry)geometries.push(feature.geometry);});
+  }
+  var paths=[];
+  geometries.forEach(function(geometry){
+   var raw=geometry&&geometry.coordinates;
+   if(!raw||!raw.length)return;
+   var lines=geometry.type==="MultiLineString"?raw:[raw];
+   lines.forEach(function(line){var path=line.filter(function(p){return Array.isArray(p)&&Number.isFinite(Number(p[0]))&&Number.isFinite(Number(p[1]));}).map(function(p){return [Number(p[1]),Number(p[0])];});if(path.length>1)paths.push(path);});
+  });
   if(!paths.length)return;
   if(!roadOverlay)roadOverlay=window.L.polyline(paths,{color:"#087cff",weight:8,opacity:1,lineCap:"round",lineJoin:"round",smoothFactor:1,interactive:false}).addTo(routeMap);
   else roadOverlay.setLatLngs(paths);

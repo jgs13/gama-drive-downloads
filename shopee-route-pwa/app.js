@@ -1272,7 +1272,86 @@ function routeOptimizeShorter(stops,start){
  }
  return candidate;
 }
-async function routeFetchRoadLine(){return false;}
+/* Traçado completo da rota no mapa.
+   A mesma API de rotas do trecho atual (Geoapify, via geoapifyRequest), mas com
+   todos os pontos de passagem numa só chamada (em pedaços de até 20 waypoints).
+   O traçado fica em activeRoute.geometry e é persistido por routeSave(), então
+   sobrevive a fechar e reabrir o app. Sem internet ou se a API falhar, desenha
+   linhas retas ligando as paradas em ordem — sempre melhor que nada — e tenta
+   o traçado real de novo quando voltar a ficar online. */
+let routeRoadLineToken=0,routeRoadLineTimer=null,routeRoadLineBusy=false,routeRoadLineFailedFor="";
+function routeRoadLinePoints(){
+ if(!activeRoute||!activeRoute.stops?.length)return null;
+ const points=[];
+ const push=(lat,lng)=>{lat=Number(lat);lng=Number(lng);if(!Number.isFinite(lat)||!Number.isFinite(lng))return;const last=points[points.length-1];if(last&&routeDistance(last,{lat,lng})<10)return;points.push({lat,lng});};
+ if(activeRoute.start)push(activeRoute.start.lat,activeRoute.start.lng);
+ activeRoute.stops.forEach(s=>push(s.lat,s.lng));
+ return points.length>1?points:null;
+}
+function routeRoadLineSignature(){
+ const points=routeRoadLinePoints();if(!points)return "";
+ return JSON.stringify(points.map(p=>[Math.round(p.lat*1e5)/1e5,Math.round(p.lng*1e5)/1e5]));
+}
+function routeRoadLineIsFresh(){
+ if(!activeRoute||!activeRoute.geometry?.length||activeRoute.geometryStraight)return false;
+ return activeRoute.geometrySignature===routeRoadLineSignature();
+}
+function routeStraightRoadFeature(points){
+ return {type:"Feature",properties:{},geometry:{type:"LineString",coordinates:points.map(p=>[p.lng,p.lat])}};
+}
+function routeApplyStraightRoadLine(){
+ const points=routeRoadLinePoints();if(!points)return false;
+ activeRoute.geometry=[routeStraightRoadFeature(points)];
+ activeRoute.geometryStraight=true;
+ activeRoute.geometrySignature=routeRoadLineSignature();
+ routeSave();
+ return true;
+}
+function routeScheduleRoadLine(){
+ if(!activeRoute||!routeMap||routeRoadLineTimer||routeRoadLineBusy||routeRoadLineIsFresh())return;
+ if(routeRoadLineFailedFor&&routeRoadLineFailedFor===routeRoadLineSignature())return;
+ routeRoadLineTimer=setTimeout(()=>{routeRoadLineTimer=null;routeFetchRoadLine().catch(()=>{});},400);
+}
+async function routeFetchRoadLine(){
+ if(!activeRoute)return false;
+ const points=routeRoadLinePoints();if(!points)return false;
+ const signature=routeRoadLineSignature();
+ if(routeRoadLineIsFresh())return true;
+ if(routeRoadLineBusy)return false;
+ routeRoadLineBusy=true;
+ const token=++routeRoadLineToken;
+ try{
+  // Resposta imediata: retas ligando as paradas em ordem.
+  routeApplyStraightRoadLine();routeDraw();
+  if(!navigator.onLine||!geoapifyAvailable()){routeRoadLineFailedFor=signature;return false;}
+  const features=[];
+  let start=0;
+  while(start<points.length-1){
+   const chunk=points.slice(start,Math.min(start+20,points.length));
+   const params=new URLSearchParams({waypoints:chunk.map(p=>p.lat+","+p.lng).join("|"),mode:"drive"});
+   const response=await geoapifyRequest("routing",params);
+   if(token!==routeRoadLineToken)return false;
+   if(!response.ok){let detail="";try{const e=await response.json();detail=e.message||e.error||"";}catch(_){}throw new Error(detail||"Geoapify não conseguiu calcular o caminho (HTTP "+response.status+").");}
+   const data=await response.json(),feature=data.features?.[0];
+   if(!feature)throw new Error("O serviço não retornou um caminho para esta rota.");
+   features.push(feature);
+   start+=chunk.length-1;
+  }
+  if(token!==routeRoadLineToken)return false;
+  activeRoute.geometry=features;
+  activeRoute.geometryStraight=false;
+  activeRoute.geometrySignature=signature;
+  routeRoadLineFailedFor="";
+  routeSave();routeDraw();
+  return true;
+ }catch(error){
+  console.warn("Não foi possível calcular o traçado completo:",error);
+  routeRoadLineFailedFor=signature;
+  return false;
+ }finally{
+  routeRoadLineBusy=false;
+ }
+}
 function ensureRouteBoundsControls(groups){
  let panel=$("routeBoundsControls");
  if(!panel){panel=document.createElement("div");panel.id="routeBoundsControls";panel.className="route-bounds-controls";const title=document.createElement("strong");title.textContent="Pontos de início e fim (opcional)";const hint=document.createElement("p");hint.textContent="Sem parada inicial escolhida, a rota começa pela sua localização. A ordem é estimada pela proximidade dos pinos.";const sl=document.createElement("label");sl.textContent="Começar por esta parada";const start=document.createElement("select");start.id="routeStartStopSelect";const el=document.createElement("label");el.textContent="Terminar nesta parada";const end=document.createElement("select");end.id="routeEndStopSelect";panel.append(title,hint,sl,start,el,end);$("openRoutePlanner")?.parentNode?.insertBefore(panel,$("openRoutePlanner"));}
@@ -1337,15 +1416,17 @@ async function routeInitMap(){
 function routeDrawProgress(){
  if(!routeMap||!activeRoute||!routeLine)return;
  routeLine.clearLayers();if(routePastLine)routePastLine.setLatLngs([]);
+ // Traçado completo da rota (todas as paradas, em ordem) quando existe.
+ if(activeRoute.geometry?.length){
+  activeRoute.geometry.forEach(feature=>routeLine.addData(feature));
+ }
+ // Trecho atual por cima: vem da posição do GPS e é mais recente que o traçado completo.
  if(activeRoute.currentLegGeometry){
-  // Exibe o trajeto completo da perna atual. Não recorta a linha no ponto GPS:
-  // perto da parada isso deixava visível apenas os últimos metros.
   const geometry=activeRoute.currentLegGeometry.geometry;
   if(geometry?.coordinates?.length)routeLine.addData(activeRoute.currentLegGeometry);
   else routeLine.addData(routeNavLeg||activeRoute.currentLegGeometry);
- }else if(activeRoute.geometry?.length){
-  activeRoute.geometry.forEach(feature=>routeLine.addData(feature));
- }else{
+ }
+ if(!activeRoute.geometry?.length&&!activeRoute.currentLegGeometry){
   const next=routeCurrentStop(),from=routeCurrentPosition||activeRoute.start;
   if(next&&from)routeLine.addData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[[from.lng,from.lat],[next.lng,next.lat]]}});
  }
@@ -1408,7 +1489,10 @@ function routeStartInlineStopMove(stop,marker,displayStop){
 let routeDrawSignature="";
 function routeDraw(){
  if(!routeMap||!activeRoute)return;
+ // Sem traçado ainda, mostra na hora as retas ligando as paradas em ordem.
+ if(!activeRoute.geometry?.length)routeApplyStraightRoadLine();
  routeDrawProgress();
+ routeScheduleRoadLine();
  const signature=JSON.stringify([activeRoute.stops.map(s=>[s.id,s.lat,s.lng,s.stopNumber,s.status,s.packages,s.address,s.observation]),routeSelectedId,routeAddressLabelsVisible,routeAddressBold,routeMapDark]);
  if(signature===routeDrawSignature)return;
  routeDrawSignature=signature;
@@ -1809,7 +1893,7 @@ $("routeFailed")?.addEventListener("click",()=>routeMark("failed"));
 $("routeNext")?.addEventListener("click",async()=>{const pending=routePending(),current=routeCurrentStop(),index=pending.findIndex(s=>s.id===current?.id),next=pending[index+1]||pending[0];if(!next)return;const wasNavigating=routeNavigating;routeSelectedId=next.id;routeSave();routeRender();routeFocusStop(next);if(wasNavigating){setGuidanceText("routeInstruction","Calculando caminho para a próxima parada...");setGuidanceText("routeGuidanceLabel","CALCULANDO ROTA");try{await routeFetchNavigationLeg(next);routeNavigating=true;routeFollowMap=true;routeUpdateGuidance();}catch(error){routePauseNavigation();alert(error.message||String(error));}}});
 $("rebuildRoute")?.addEventListener("click",routeReoptimize);
 $("finishRoute")?.addEventListener("click",()=>{if(!activeRoute)return;if(!confirm("Finalizar esta rota? O histórico ficará salvo neste aparelho."))return;activeRoute.finishedAt=new Date().toISOString();try{const historyItems=JSON.parse(localStorage.getItem(ROUTE_HISTORY_KEY)||"[]");historyItems.unshift({id:activeRoute.createdAt||String(Date.now()),createdAt:activeRoute.createdAt,finishedAt:activeRoute.finishedAt,stops:activeRoute.stops.map(s=>({address:s.address,packages:s.packages,status:s.status,neighborhood:s.neighborhood})),total:activeRoute.stops.length,delivered:activeRoute.stops.filter(s=>s.status==="delivered").length,failed:activeRoute.stops.filter(s=>s.status==="failed").length});localStorage.setItem(ROUTE_HISTORY_KEY,JSON.stringify(historyItems.slice(0,50)));window.dispatchEvent(new Event("shopee-route-local-change"));}catch(e){console.warn("Não foi possível salvar o histórico",e);}routeSave();routePauseNavigation();routeStopGPS();const clear=confirm("Rota finalizada. Deseja também LIMPAR a relação de paradas deste aparelho?\n\nOK = limpar paradas e rota atual.\nCancelar = manter a relação salva.\n\nO histórico permanecerá salvo.");if(clear){stops=[];localStorage.setItem("shopeeRouteStops",JSON.stringify(stops));localStorage.removeItem(ACTIVE_ROUTE_KEY);activeRoute=null;routeSelectedId=null;render();$("routeScreen").classList.add("hidden");document.querySelector("main").classList.remove("hidden");routeExitFullscreen();}else{$("routeTitle").textContent="Rota finalizada";$("routeDelivered").disabled=true;$("routeFailed").disabled=true;$("routeNext").disabled=true;}});
-window.addEventListener("online",()=>{if(activeRoute){$("routeConnection").textContent="Online";if(!activeRoute.geometry?.length)routeFetchRoadLine();}});
+window.addEventListener("online",()=>{if(activeRoute){$("routeConnection").textContent="Online";if(!activeRoute.geometry?.length||activeRoute.geometryStraight)routeFetchRoadLine();}});
 window.addEventListener("offline",()=>{if(activeRoute)$("routeConnection").textContent="Offline — dados salvos";});
 $("openRoutePlanner")?.toggleAttribute("disabled",stops.length===0);
 
