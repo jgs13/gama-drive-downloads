@@ -1,4 +1,4 @@
-/* Shopee Route — recursos extras no estilo Spoke/Circuit. Carregar DEPOIS de circuit.js. */
+/* Gama Route — recursos extras no estilo Spoke/Circuit. Carregar DEPOIS de circuit.js. */
 (()=>{
 "use strict";
 const $=id=>document.getElementById(id),sheet=window.shopeeSheet;

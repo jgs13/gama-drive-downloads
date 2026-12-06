@@ -1,5 +1,5 @@
 // Resolve links curtos compartilhados pelo Google Maps para coordenadas do pino.
-// Projeto exclusivo do Shopee Route; não utiliza nem altera a API do Gama Drive.
+// Projeto exclusivo do Gama Route; não utiliza nem altera a API do Gama Drive.
 const ALLOWED_HOSTS = new Set(["maps.app.goo.gl", "goo.gl", "www.google.com", "google.com", "maps.google.com"]);
 
 function coordinatesFrom(value) {

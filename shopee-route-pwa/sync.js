@@ -1,4 +1,4 @@
-/* Shopee Route — sincronização autenticada pela sessão do Gama Drive. */
+/* Gama Route — sincronização autenticada pela sessão do Gama Drive. */
 (()=>{
  "use strict";
  const API="https://gama-admin.vercel.app/api/client";
@@ -147,7 +147,7 @@
  }
  async function refreshToken(){
   const saved=parse(AUTH_KEY,null);
-  if(!saved?.refreshToken)throw new Error("Abra o Shopee Route pelo menu Mais do Gama Drive para conectar sua conta.");
+  if(!saved?.refreshToken)throw new Error("Abra o Gama Route pelo menu Mais do Gama Drive para conectar sua conta.");
   const response=await fetch("https://securetoken.googleapis.com/v1/token?key="+FIREBASE_API_KEY,{
    method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
    body:"grant_type=refresh_token&refresh_token="+encodeURIComponent(saved.refreshToken)
@@ -192,7 +192,7 @@
    licenseKey=localStorage.getItem(LICENSE_KEY)||"";
    await refreshToken();
   }
-  if(!licenseKey)throw new Error("Abra o Shopee Route pelo menu Mais do Gama Drive para conectar sua licença.");
+  if(!licenseKey)throw new Error("Abra o Gama Route pelo menu Mais do Gama Drive para conectar sua licença.");
   ready=true;
  }
  async function getRemote(){
@@ -205,7 +205,7 @@
  async function saveToCloud(){
   if(busy)return;
   if(!initialized||!ready){
-   status("Aguardando conta","Entre no Shopee Route pelo Gama Drive antes de salvar.",true);
+   status("Aguardando conta","Entre no Gama Route pelo Gama Drive antes de salvar.",true);
    return;
   }
   if(!navigator.onLine){
@@ -276,7 +276,7 @@
    setSaveDisabled(!navigator.onLine);
    if(localStorage.getItem(PENDING_KEY))autoSync();
   }catch(error){
-   status("Aguardando conexão",error.message||"Abra o Shopee Route pelo Gama Drive.",true);
+   status("Aguardando conexão",error.message||"Abra o Gama Route pelo Gama Drive.",true);
   }finally{booting=false;}
  }
  let autoTimer=null,autoRunning=false,autoAgain=false;

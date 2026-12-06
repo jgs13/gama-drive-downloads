@@ -1,4 +1,4 @@
-/* Shopee Route - extras.js
+/* Gama Route - extras.js
    Novidades (carregado depois do app.js, sem alterar o que já funciona):
    1) Importar outra planilha (.xlsx/.csv) escolhendo as colunas de endereço e as que aparecem
    2) Colunas visíveis (nas paradas e na planilha personalizada)
@@ -362,7 +362,7 @@
       var out = await wb.xlsx.writeBuffer();
       var blob = new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
       var filename = "Shopee_Rota_Personalizada_" + new Date().toISOString().slice(0, 10) + ".xlsx";
-      if (typeof window.shopeeRouteExportFile !== "function") throw new Error("O módulo de exportação não carregou. Feche e abra o Shopee Route novamente.");
+      if (typeof window.shopeeRouteExportFile !== "function") throw new Error("O módulo de exportação não carregou. Feche e abra o Gama Route novamente.");
       window.shopeeRouteExportFile(blob, filename);
     } catch (err) {
       alert("Erro ao exportar: " + (err.message || err));
@@ -1043,7 +1043,7 @@ async function initHomeMap(){
    homeLocationMarker.bringToFront();homeMap.setView([lat,lng],16,{animate:true});
    if(button)button.title="Sua localização atual";
   },e=>{
-   if(showError){const message=e.code===1?"Permita a localização do Shopee Route nas configurações do navegador/aparelho.":e.code===3?"O GPS demorou para responder. Ative a localização e tente novamente.":"Não foi possível obter sua localização. Confira se o GPS do aparelho está ativado.";alert(message);}
+   if(showError){const message=e.code===1?"Permita a localização do Gama Route nas configurações do navegador/aparelho.":e.code===3?"O GPS demorou para responder. Ative a localização e tente novamente.":"Não foi possível obter sua localização. Confira se o GPS do aparelho está ativado.";alert(message);}
    if(button){button.disabled=false;button.textContent="◎";}
   },{enableHighAccuracy:true,timeout:20000,maximumAge:5000});
  }
@@ -1279,7 +1279,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   });
   add("↗ Compartilhar rota",async()=>{
    const value=routeText(item);
-   try{if(navigator.share)await navigator.share({title:"Rota Shopee Route",text:value});else{await navigator.clipboard.writeText(value);alert("Compartilhamento não disponível. Dados copiados para você enviar.");}}
+   try{if(navigator.share)await navigator.share({title:"Rota Gama Route",text:value});else{await navigator.clipboard.writeText(value);alert("Compartilhamento não disponível. Dados copiados para você enviar.");}}
    catch(e){if(e.name!=="AbortError")alert("Não foi possível compartilhar esta rota.");}
   });
   add("Excluir esta rota do histórico",()=>{
