@@ -290,13 +290,19 @@ html[data-theme="dark"] .route-edit-option{background:#172438;color:#eaf1fa;bord
    hidden; sem navegação ativa a faixa fica escondida. */
 .route-guidance[hidden]{display:none}
 .route-nav-footer{display:none}
-.navigation-fullscreen .route-nav-footer:not([hidden]){display:flex;position:absolute;z-index:1000;left:12px;right:12px;bottom:calc(198px + env(safe-area-inset-bottom,0px));align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border:0;border-radius:14px;background:#fff;color:#17212b;box-shadow:0 5px 24px #0003}
+/* (v178) A barra fica logo acima do cartão da próxima parada: o cartão
+   recolhido em navegação tem ~60px de altura e fica a 6px do rodapé, então
+   78px = 60 + 6 + 12 de respiro. O valor antigo (198px) era uma estimativa
+   da v170 e deixava a barra flutuando no meio do mapa, como no print da
+   v177. O JS (gamaRoutePositionNavFooter) mede o topo real do cartão e
+   ajusta quando ele abre — este valor é só o ponto de partida. */
+.navigation-fullscreen .route-nav-footer:not([hidden]){display:flex;position:absolute;z-index:1000;left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom,0px));align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border:0;border-radius:14px;background:#fff;color:#17212b;box-shadow:0 5px 24px #0003}
 .navigation-fullscreen .route-nav-footer-main{display:flex;flex-direction:column;gap:1px}
 .navigation-fullscreen .route-nav-footer-main strong{font-size:16px;color:#1676d2}
 .navigation-fullscreen .route-nav-footer-main small{font-size:11px;color:#647384}
 .navigation-fullscreen .route-nav-footer-distance{font-size:13px;font-weight:800;color:#15202b;white-space:nowrap}
 .navigation-fullscreen.show-stop-list .route-nav-footer{display:none}
-@media(max-width:480px){.navigation-fullscreen .route-nav-footer:not([hidden]){bottom:calc(199px + env(safe-area-inset-bottom,0px))}}
+@media(max-width:480px){.navigation-fullscreen .route-nav-footer:not([hidden]){bottom:calc(78px + env(safe-area-inset-bottom,0px))}}
 /* Busca de endereço com microfone (reaproveita a ditadura por voz existente). */
 .route-add-search-row{display:flex;gap:8px;align-items:center}
 .route-add-search-row .route-edit-input{flex:1;margin-bottom:0}

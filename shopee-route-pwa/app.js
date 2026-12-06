@@ -1341,6 +1341,9 @@ function routeRender(){
  }
  if(rebuildBtn)rebuildBtn.hidden=!!window.historyView;
  $("routeConnection").textContent=navigator.onLine?"Online":"Offline — dados salvos";
+ /* (v178) O conteúdo do cartão pode mudar de altura (endereço maior, cartão
+    recolhido/aberto); a barra de navegação acompanha o topo do cartão. */
+ routePositionNavFooter();
 }
 async function routeGetPosition(){
  if(!navigator.geolocation)throw new Error("Este aparelho não disponibiliza GPS pelo navegador.");
@@ -1487,10 +1490,15 @@ async function routePrepare(){
    chave de API ele pinta "API KEY" na diagonal do mapa. O Esri só tem dados
    até o zoom 16 em Anápolis (acima disso devolve "Map data not yet
    available"), por isso maxNativeZoom:16 — o Leaflet amplia os azulejos do
-   zoom 16 para 17-19 em vez de pedir azulejos inexistentes. */
+   zoom 16 para 17-19 em vez de pedir azulejos inexistentes. (v178)
+   updateWhenIdle:false: na navegação o mapa acompanha o GPS sem parar, e com
+   o padrão (só carregar azulejo com o mapa parado) os cantos ficavam cinzas
+   sem azulejo, como no canto superior esquerdo do print da v177.
+   keepBuffer:4: mais azulejos pré-carregados ao redor da área visível, para
+   o mapa girado (setBearing) não deixar buraco nos cantos. */
 function routeCreateTileLayer(L){
- if(routeMapDark)return L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",{attribution:"Esri, HERE, Garmin, © OpenStreetMap contributors",maxZoom:19,maxNativeZoom:16,keepBuffer:3});
- return L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap contributors",maxZoom:19,subdomains:"abcd",keepBuffer:3});
+ if(routeMapDark)return L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",{attribution:"Esri, HERE, Garmin, © OpenStreetMap contributors",maxZoom:19,maxNativeZoom:16,updateWhenIdle:false,keepBuffer:4});
+ return L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap contributors",maxZoom:19,subdomains:"abcd",updateWhenIdle:false,keepBuffer:4});
 }
 /* Alternar o mapa claro/escuro (botão de camadas flutuante e interruptor do mapa). */
 let routeMapInitializing=false;
@@ -1607,6 +1615,23 @@ window.gamaRouteInvalidateMap=function(){
  if(typeof routeMap!=="undefined"&&routeMap){try{routeMap.invalidateSize({pan:false});}catch(_){}}
  if(typeof routeMapTileLayer!=="undefined"&&routeMapTileLayer&&routeMapTileLayer.redraw){try{routeMapTileLayer.redraw();}catch(_){}}
 };
+/* (v178) Encostar a barra de navegação (tempo restante, chegada, distância)
+   logo acima do cartão da próxima parada. A posição antiga era um valor fixo
+   de 198px (estimativa da v170) e deixava a barra flutuando no meio do mapa:
+   o cartão recolhido em navegação tem só ~60px de altura. Mede o topo real
+   do cartão (vale recolhido e aberto), em vez de chutar um valor fixo; fora
+   da navegação, limpa o estilo inline e volta a valer o CSS. */
+let routeLastNavFooterBottom=-1;
+function routePositionNavFooter(){
+ const footer=$("routeNavFooter"),card=$("routeCurrentCard"),screen=$("routeScreen");
+ if(!footer||!card||!screen)return;
+ if(!screen.classList.contains("navigation-fullscreen")||footer.hidden){footer.style.bottom="";routeLastNavFooterBottom=-1;return;}
+ const rect=card.getBoundingClientRect();
+ if(!rect||rect.height<=0)return;
+ const bottom=Math.max(8,Math.round(screen.clientHeight-rect.top)+12);
+ if(bottom!==routeLastNavFooterBottom){footer.style.bottom=bottom+"px";routeLastNavFooterBottom=bottom;}
+}
+window.gamaRoutePositionNavFooter=routePositionNavFooter;
 /* Centralizar o mapa num ponto deixando-o visível acima da folha (v173). */
 function routeCenterMapOn(lat,lng,zoom){
  if(!routeMap)return;
@@ -1861,9 +1886,11 @@ function routeStartGPS(){
      routeLastUserIconHeading=iconHeading;
     }
    }
-   if(routeNavigating&&routeFollowMap&&routeMap&&now-routeLastPanAt>350){
+   /* (v178) Acompanhar o GPS com menos atraso: o mapa se move a cada correção
+      do GPS em vez de esperar 350ms, para o movimento ficar mais fluido. */
+   if(routeNavigating&&routeFollowMap&&routeMap&&now-routeLastPanAt>250){
     const center=routeMap.getCenter(),target=[routeCurrentPosition.lat,routeCurrentPosition.lng];
-    if(routeMap.distance(center,target)>1.5)routeMap.panTo(target,{animate:true,duration:.32,easeLinearity:.18,noMoveStart:true});
+    if(routeMap.distance(center,target)>1.5)routeMap.panTo(target,{animate:true,duration:.3,easeLinearity:.18,noMoveStart:true});
     routeLastPanAt=now;
    }
    if(routeNavigating){
@@ -1891,7 +1918,7 @@ function routeInstallStopCardSheet(){
  const closeBtn=$("routeCurrentClose");
  if(closeBtn&&!closeBtn.dataset.bound){closeBtn.dataset.bound="true";closeBtn.addEventListener("click",routeHideStopCard);}
  let startY=0,lastY=0,dragging=false;
- const setCollapsed=collapsed=>{card.classList.toggle("is-collapsed",collapsed);handle.setAttribute("aria-expanded",String(!collapsed));};
+ const setCollapsed=collapsed=>{card.classList.toggle("is-collapsed",collapsed);handle.setAttribute("aria-expanded",String(!collapsed));routePositionNavFooter();setTimeout(routePositionNavFooter,280);};
  handle.addEventListener("pointerdown",event=>{startY=event.clientY;lastY=startY;dragging=true;handle.setPointerCapture?.(event.pointerId);});
  handle.addEventListener("pointermove",event=>{if(dragging)lastY=event.clientY;});
  const finish=()=>{if(!dragging)return;dragging=false;const delta=lastY-startY;if(delta>35)setCollapsed(true);else if(delta< -35)setCollapsed(false);};
