@@ -19,21 +19,13 @@
     <span class="status" id="connectionStatus">Conectado</span><button class="subtle" id="openRouteHistory" type="button">Histórico</button>
   </header>
   <main>
-    <section class="intro">
-      <div class="intro-text">
+    <section class="intro" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+      <div class="intro-text" style="min-width:0;flex:1">
       <p class="eyebrow">CONTROLE DE ENTREGAS</p>
       <h1>Monte sua rota.</h1>
       <p>Importe a planilha, agrupe os endereços repetidos e veja quantos pacotes e paradas reais existem.</p>
       </div>
-      <button class="cloud-save-hero" id="saveCloudHeroButton" type="button" disabled aria-label="Salvar na nuvem" title="Salvar na nuvem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 16l-4-4-4 4"/><path d="M12 12v9"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg><span>Salvar</span></button>
-    </section>
-    <section class="panel" id="syncPanel">
-      <div class="section-head"><div><h2>Carregar dados da nuvem</h2><p>Sincronização automática com a nuvem.</p></div><span class="counter" id="syncStatus">Aguardando conta</span><button class="subtle panel-toggle" id="toggleSyncPanel" type="button" aria-expanded="true" aria-controls="syncPanelBody" aria-label="Recolher caixa da nuvem">−</button></div>
-      <div id="syncPanelBody" class="panel-body">
-      <p class="hint" id="syncMessage" aria-live="polite">Sincronizando automaticamente.</p>
-      <button class="primary" id="saveCloudButton" type="button" disabled>Salvar na nuvem</button>
-      <details class="sync-details"><summary>Sobre a nuvem</summary><p class="hint">Salvar na nuvem envia uma cópia completa dos dados deste aparelho. No outro aparelho, entre pela mesma conta para carregar a última cópia salva. Se a nuvem tiver sido atualizada por outro aparelho desde seu último acesso, o salvamento será bloqueado para evitar sobrescrever dados mais recentes.</p></details>
-      </div>
+      <button class="cloud-save-hero" id="saveCloudHeroButton" type="button" disabled aria-label="Salvar na nuvem" title="Salvar na nuvem" style="flex-shrink:0;width:60px;min-height:60px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#1874ff;color:#fff;border:0;border-radius:16px;box-shadow:0 6px 18px rgba(24,116,255,.28);cursor:pointer;font-size:11px;font-weight:800;line-height:1"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 16l-4-4-4 4"/><path d="M12 12v9"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg><span>Salvar</span></button>
     </section>
     <section class="panel" id="importPanel">
       <div class="section-head"><div><h2>Importar planilha Shopee</h2><p>Selecione uma ou mais planilhas e reúna os pacotes em uma única rota.</p></div><button class="subtle panel-toggle" id="toggleImportPanel" type="button" aria-expanded="true" aria-controls="importPanelBody" aria-label="Recolher caixa de importação">−</button></div>

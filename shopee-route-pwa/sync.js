@@ -13,11 +13,12 @@
   if($("syncStatus"))$("syncStatus").textContent=label;
   if($("syncMessage")){$("syncMessage").textContent=message;$("syncMessage").classList.toggle("bad",bad);}
  };
- /* O botão de salvar no topo (ao lado de "Monte sua rota.") faz a mesma coisa que o botão da caixa da nuvem: os dois ficam habilitados/desabilitados juntos. */
+ /* O botão de salvar no topo (ao lado de "Monte sua rota.") é o único botão de salvar na nuvem. */
  const setSaveDisabled=disabled=>{
-  const main=$("saveCloudButton");if(main)main.disabled=disabled;
   const hero=$("saveCloudHeroButton");if(hero)hero.disabled=disabled;
  };
+ /* O botão mostra o andamento do salvamento no próprio rótulo, porque não há mais caixa da nuvem na tela. */
+ const setHeroLabel=text=>{const h=$("saveCloudHeroButton");const s=h&&h.querySelector("span");if(s)s.textContent=text;};
  const parse=(key,fallback)=>{try{const value=JSON.parse(localStorage.getItem(key)||"null");return value===null?fallback:value;}catch(_){return fallback;}};
  const copy=value=>JSON.parse(JSON.stringify(value));
  const equal=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
@@ -202,7 +203,6 @@
   return api("syncShopeeRoute",{operation:"put",state,baseVersion},keepalive);
  }
  async function saveToCloud(){
-  const button=$("saveCloudButton");
   if(busy)return;
   if(!initialized||!ready){
    status("Aguardando conta","Entre no Shopee Route pelo Gama Drive antes de salvar.",true);
@@ -212,8 +212,9 @@
    status("Sem conexão","Conecte-se à internet para salvar a cópia na nuvem.",true);
    return;
   }
-  busy=true;setSaveDisabled(true);
+  busy=true;setSaveDisabled(true);setHeroLabel("Salvando");
   const startCounter=changeCounter;
+  let saved=false;
   status("Salvando...","Enviando uma cópia completa deste aparelho para sua conta Gama Drive.");
   try{
    const state=applyDeletions(pack());
@@ -221,7 +222,9 @@
    version=Number(result.version)||version+1;baseState=copy(state);
    if(changeCounter===startCounter){
     localStorage.removeItem(PENDING_KEY);localStorage.removeItem("shopeeRouteDeletedStops");
+    saved=true;
     status("Salvo na nuvem","Cópia atualizada. Ao entrar em outro aparelho, esta versão será carregada.");
+    setHeroLabel("Salvo ✓");setTimeout(()=>setHeroLabel("Salvar"),2500);
    }else{
     localStorage.setItem(PENDING_KEY,"1");
     status("Alterações pendentes","A cópia foi enviada, mas houve novas alterações durante o envio. Elas serão sincronizadas em seguida.");
@@ -233,6 +236,7 @@
     true);
   }finally{
    busy=false;setSaveDisabled(!initialized||!navigator.onLine);
+   if(!saved)setHeroLabel("Salvar");
   }
  }
  async function boot(){
@@ -334,10 +338,8 @@
  });
  window.addEventListener("pagehide",flushAutoSync);
  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushAutoSync();});
- const saveButton=$("saveCloudButton");
- if(saveButton)saveButton.addEventListener("click",saveToCloud);
  const heroButton=$("saveCloudHeroButton");
- if(heroButton)heroButton.addEventListener("click",()=>{const b=$("saveCloudButton");if(b&&!b.disabled)b.click();});
+ if(heroButton)heroButton.addEventListener("click",saveToCloud);
  addEventListener("online",()=>{if(!initialized)boot();else{setSaveDisabled(!ready);autoSync();}});
  addEventListener("offline",()=>{
   setSaveDisabled(true);

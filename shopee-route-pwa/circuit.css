@@ -64,15 +64,3 @@ footer{color:#7a8aa0}
 .cloud-save-hero svg{width:24px;height:24px}
 .cloud-save-hero:disabled{opacity:.45;box-shadow:none;cursor:default}
 .cloud-save-hero:active:not(:disabled){transform:scale(.96)}
-/* Caixa da nuvem (syncPanel): a mais compacta possível, sem perder a leitura. */
-#syncPanel{padding:10px 12px}
-#syncPanel .section-head{gap:8px;margin-bottom:8px}
-#syncPanel .section-head h2{font-size:15px}
-#syncPanel .section-head p{font-size:12px;line-height:1.35;margin-top:2px}
-#syncPanel .counter{font-size:11px;padding:3px 8px;white-space:nowrap}
-#syncPanel #syncMessage{font-size:12px;line-height:1.35;margin:0 0 8px}
-#syncPanel #saveCloudButton{min-height:40px;font-size:14px}
-#syncPanel .sync-details{margin-top:8px}
-#syncPanel .sync-details summary{font-size:12px;color:var(--muted);cursor:pointer}
-#syncPanel .sync-details p{font-size:12px;line-height:1.4;margin:6px 0 0}
-#syncPanel.is-collapsed .section-head{margin-bottom:0}
