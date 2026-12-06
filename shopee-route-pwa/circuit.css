@@ -218,3 +218,41 @@ html[data-theme="dark"] footer{color:#6f7d91}
 html[data-theme="dark"] .group-edit-sheet,html[data-theme="dark"] .route-edit-sheet,html[data-theme="dark"] .exit-confirm-sheet{background:#121d2e;color:#f3f6fb;border-color:#29384d}
 html[data-theme="dark"] .route-edit-input{background:#0b1422;color:#f3f6fb;border-color:#29384d}
 html[data-theme="dark"] .route-edit-option{background:#172438;color:#eaf1fa;border-color:#29384d}
+
+/* ---------- v170: faixa de navegação, formulário da parada, otimização ---------- */
+/* O styles.css dá display:flex ao .route-guidance, que anularia o atributo
+   hidden; sem navegação ativa a faixa fica escondida. */
+.route-guidance[hidden]{display:none}
+.route-nav-footer{display:none}
+.navigation-fullscreen .route-nav-footer:not([hidden]){display:flex;position:absolute;z-index:1000;left:12px;right:12px;bottom:calc(198px + env(safe-area-inset-bottom,0px));align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border:0;border-radius:14px;background:#fff;color:#17212b;box-shadow:0 5px 24px #0003}
+.navigation-fullscreen .route-nav-footer-main{display:flex;flex-direction:column;gap:1px}
+.navigation-fullscreen .route-nav-footer-main strong{font-size:16px;color:#1676d2}
+.navigation-fullscreen .route-nav-footer-main small{font-size:11px;color:#647384}
+.navigation-fullscreen .route-nav-footer-distance{font-size:13px;font-weight:800;color:#15202b;white-space:nowrap}
+.navigation-fullscreen.show-stop-list .route-nav-footer{display:none}
+@media(max-width:480px){.navigation-fullscreen .route-nav-footer:not([hidden]){bottom:calc(199px + env(safe-area-inset-bottom,0px))}}
+/* Busca de endereço com microfone (reaproveita a ditadura por voz existente). */
+.route-add-search-row{display:flex;gap:8px;align-items:center}
+.route-add-search-row .route-edit-input{flex:1;margin-bottom:0}
+.route-add-search-row .mic{flex:0 0 44px;min-height:44px;border-radius:12px;border:1px solid #d3dce5;background:#fff;font-size:18px}
+.route-add-chosen{font-weight:700;font-size:13px;line-height:1.4;margin:10px 0 4px}
+/* Segmentos (Tipo, Ordem, data) e contador de pacotes do formulário da parada. */
+.route-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 10px}
+.route-seg-3{grid-template-columns:1fr 1fr 1fr}
+.route-seg-btn{min-height:42px;border-radius:12px;border:1px solid #d3dce5;background:#fff;color:#263646;font-size:13px;font-weight:700}
+.route-seg-btn.chosen{background:#1874ff;color:#fff;border-color:#1874ff}
+.route-stepper{display:flex;align-items:center;gap:12px;margin:6px 0 10px}
+.route-stepper-btn{width:44px;min-height:44px;border-radius:12px;border:1px solid #d3dce5;background:#fff;font-size:20px;font-weight:800;color:#263646}
+.route-stepper-value{font-size:16px;min-width:24px;text-align:center}
+/* Progresso e resumo do modal "Otimizando a rota". */
+.route-opt-progress{height:8px;border-radius:99px;background:#e9eef4;overflow:hidden;margin:8px 0 4px}
+.route-opt-progress span{display:block;height:100%;width:0;border-radius:99px;background:#1874ff;transition:width .4s ease}
+.route-opt-step{margin:6px 0 10px}
+.route-opt-summary{font-size:15px;font-weight:700;margin:12px 0}
+/* Aviso flutuante (toast) estilo Circuit. */
+.route-toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);z-index:20000;max-width:min(92vw,480px);padding:12px 18px;border-radius:14px;background:#17212b;color:#fff;font-size:14px;font-weight:700;box-shadow:0 8px 30px #0006;opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease}
+.route-toast.show{opacity:1;transform:translate(-50%,0)}
+html[data-theme="dark"] .route-seg-btn{background:#172438;color:#eaf1fa;border-color:#29384d}
+html[data-theme="dark"] .route-stepper-btn{background:#172438;color:#eaf1fa;border-color:#29384d}
+html[data-theme="dark"] .route-add-search-row .mic{background:#172438;color:#eaf1fa;border-color:#29384d}
+html[data-theme="dark"] .route-opt-progress{background:#1c2a3d}

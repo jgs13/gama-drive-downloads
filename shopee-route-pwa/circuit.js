@@ -31,14 +31,39 @@ window.routeStartNavigation=async function(){
   const balloon=window.gamaRouteSettings?window.gamaRouteSettings.get().navBalloon!==false:true;
   const card=$("routeCurrentCard");if(card){card.classList.toggle("is-collapsed",!balloon);$("routeSheetHandle")?.setAttribute("aria-expanded",String(balloon));}
   $("routeStartNavigation").disabled=true;$("routeStopNavigation").disabled=false;
-  const gl=$("routeGuidanceLabel");if(gl)gl.textContent="CALCULANDO ROTA";const gi=$("routeInstruction");if(gi)gi.textContent="Calculando caminho pelas ruas...";
+  /* Faixa de navegação curva a curva (estilo Circuit): entra em tela cheia com
+     "Procurando trajeto..." e depois mostra a instrução atual, a próxima e o
+     tempo/distância restantes na barra inferior. */
+  gamaRouteNavShow();
+  const gl=$("routeGuidanceLabel");if(gl)gl.textContent="NAVEGAÇÃO";const gi=$("routeInstruction");if(gi)gi.textContent="Procurando trajeto...";
+  const gd=$("routeInstructionDistance");if(gd)gd.textContent="";
   routeStartGPS();
   if(routeMap){routeMap.setView([routeCurrentPosition.lat,routeCurrentPosition.lng],17,{animate:false});if(routeUserMarker)routeUserMarker.setLatLng([routeCurrentPosition.lat,routeCurrentPosition.lng]);}
   await routeFetchNavigationLeg(stop);routeLastInstruction=-1;routeUpdateGuidance();
  }catch(e){routePauseNavigation();alert(e.message||String(e));}
 };
+/* Mostra/esconde a faixa e a barra de navegação (tela cheia com o mapa). */
+function gamaRouteNavShow(){
+ const screen=$("routeScreen"),banner=$("routeGuidance"),footer=$("routeNavFooter");
+ if(screen)screen.classList.add("navigation-fullscreen");
+ if(banner)banner.hidden=false;
+ if(footer)footer.hidden=false;
+}
+function gamaRouteNavHide(){
+ const screen=$("routeScreen"),banner=$("routeGuidance"),footer=$("routeNavFooter");
+ if(screen)screen.classList.remove("navigation-fullscreen");
+ if(banner)banner.hidden=true;
+ if(footer)footer.hidden=true;
+}
+window.gamaRouteNavShow=gamaRouteNavShow;window.gamaRouteNavHide=gamaRouteNavHide;
 const rebind=(id,fn)=>{const o=$(id);if(!o)return null;const n=o.cloneNode(true);o.replaceWith(n);n.addEventListener("click",fn);return n;};
 rebind("routeStartNavigation",()=>routeStartNavigation());
+/* Pausar (ou sair da tela cheia pelo Voltar) também fecha a faixa de navegação. */
+const basePauseNavigation=window.routePauseNavigation;
+window.routePauseNavigation=function(){basePauseNavigation();gamaRouteNavHide();};
+rebind("routeStopNavigation",()=>routePauseNavigation());
+const baseExitFullscreen=window.routeExitFullscreen;
+window.routeExitFullscreen=function(){baseExitFullscreen();if(typeof routeNavigating!=="undefined"&&routeNavigating)routePauseNavigation();};
 const nav=document.querySelector(".route-nav-controls");
 if(nav){
  nav.classList.add("route-app-choices");
@@ -64,43 +89,139 @@ function nextNumber(){
  let m=0;const vals=[...stops.map(x=>x.stop),...(activeRoute?activeRoute.stops.flatMap(x=>String(x.stopNumber||"").split(/[,\/]/)):[])];
  vals.forEach(v=>{const n=parseInt(String(v).trim(),10);if(n>m)m=n;});return String(m+1);
 }
+/* Aviso flutuante (estilo Circuit), ex.: "Economizou 0,6 km, 1 min". */
+function showRouteToast(text){
+ let toast=document.querySelector(".route-toast");
+ if(!toast){toast=document.createElement("div");toast.className="route-toast";document.body.append(toast);}
+ toast.textContent=text;toast.classList.add("show");
+ clearTimeout(showRouteToast._t);showRouteToast._t=setTimeout(()=>toast.classList.remove("show"),4200);
+}
+window.shopeeRouteToast=showRouteToast;
 function addStopSheet(){
  sheet("Adicionar parada",(sh,close)=>{
-  const inp=document.createElement("input");inp.type="search";inp.className="route-edit-input";inp.placeholder="Rua, número, bairro ou CEP";
+  const imp=document.createElement("button");imp.type="button";imp.className="route-edit-option";imp.textContent="Importar arquivo — selecionar planilha";
+  imp.onclick=()=>{close();if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("import");};
+  const mapBtn=document.createElement("button");mapBtn.type="button";mapBtn.className="route-edit-option";mapBtn.textContent="Escolher no mapa";
+  mapBtn.onclick=()=>{close();if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("manual");setTimeout(()=>$("openMapGeoapify")?.click(),200);};
+  const searchRow=document.createElement("div");searchRow.className="route-add-search-row";
+  const inp=document.createElement("input");inp.type="search";inp.id="routeAddStopSearch";inp.className="route-edit-input";inp.placeholder="Rua, número, bairro ou CEP";
+  const mic=document.createElement("button");mic.type="button";mic.id="routeAddStopVoice";mic.className="mic";mic.textContent="🎙";mic.setAttribute("aria-label","Falar endereço para pesquisar");
+  mic.onclick=()=>{if(typeof startVoice==="function")startVoice("routeAddStopSearch","routeAddStopVoice","endereço");};
+  searchRow.append(inp,mic);
   const num=document.createElement("input");num.className="route-edit-input";num.inputMode="numeric";num.placeholder="Nº da parada (vazio = próximo número livre)";num.style.marginBottom="8px";
-  const res=document.createElement("div");res.className="route-edit-results";sh.append(num,inp,res);
-  let t=null;
+  const res=document.createElement("div");res.className="route-edit-results";
+  /* Formulário da parada (estilo Circuit): aparece ao escolher o endereço. */
+  const form=document.createElement("div");form.hidden=true;
+  const addr=document.createElement("p");addr.className="route-add-chosen";
+  const kindLabel=document.createElement("label");kindLabel.textContent="Tipo";
+  const kindRow=document.createElement("div");kindRow.className="route-seg";
+  let kind="delivery";
+  const kd=document.createElement("button");kd.type="button";kd.className="route-seg-btn chosen";kd.textContent="Entrega";
+  const kp=document.createElement("button");kp.type="button";kp.className="route-seg-btn";kp.textContent="Coleta";
+  kd.onclick=()=>{kind="delivery";kd.classList.add("chosen");kp.classList.remove("chosen");};
+  kp.onclick=()=>{kind="pickup";kp.classList.add("chosen");kd.classList.remove("chosen");};
+  kindRow.append(kd,kp);
+  const locLabel=document.createElement("label");locLabel.textContent="Localizador de pacotes (opcional)";
+  const loc=document.createElement("input");loc.className="route-edit-input";loc.placeholder="Ex.: SPX123456";
+  const pkgLabel=document.createElement("label");pkgLabel.textContent="Pacotes";
+  const stepper=document.createElement("div");stepper.className="route-stepper";
+  const minus=document.createElement("button");minus.type="button";minus.className="route-stepper-btn";minus.textContent="−";
+  const pkgVal=document.createElement("strong");pkgVal.className="route-stepper-value";pkgVal.textContent="1";
+  let pkgCount=1;
+  const plus=document.createElement("button");plus.type="button";plus.className="route-stepper-btn";plus.textContent="+";
+  minus.onclick=()=>{pkgCount=Math.max(1,pkgCount-1);pkgVal.textContent=String(pkgCount);};
+  plus.onclick=()=>{pkgCount=Math.min(99,pkgCount+1);pkgVal.textContent=String(pkgCount);};
+  stepper.append(minus,pkgVal,plus);
+  const orderLabel=document.createElement("label");orderLabel.textContent="Ordem";
+  const orderRow=document.createElement("div");orderRow.className="route-seg route-seg-3";
+  let order="auto";
+  const orderBtns=[["first","Primeira"],["auto","Automática"],["last","Última"]].map(([v,t])=>{const b=document.createElement("button");b.type="button";b.className="route-seg-btn"+(v==="auto"?" chosen":"");b.textContent=t;b.onclick=()=>{order=v;orderBtns.forEach(x=>x.classList.toggle("chosen",x===b));};orderRow.append(b);return b;});
+  const addBtn=document.createElement("button");addBtn.type="button";addBtn.className="route-edit-save";addBtn.textContent="Adicionar parada";addBtn.style.marginTop="14px";
+  form.append(addr,kindLabel,kindRow,locLabel,loc,pkgLabel,stepper,orderLabel,orderRow,addBtn);
+  sh.append(imp,mapBtn,searchRow,num,res,form);
+  let t=null,chosen=null;
+  addBtn.onclick=()=>{if(!chosen)return;insertStop(chosen,num.value.trim(),{kind,packageLocator:loc.value.trim(),packages:pkgCount,order});close();};
   inp.oninput=()=>{clearTimeout(t);res.replaceChildren();const q=inp.value.trim();if(q.length<3)return;
    t=setTimeout(async()=>{try{
     const items=await fetchGeoapifySuggestions(q,geoapifyKey(),new AbortController().signal);
     res.replaceChildren();
     items.forEach(it=>{const b=document.createElement("button");b.type="button";b.className="route-edit-option";b.textContent=it.formatted||it.address_line1;
-     b.onclick=()=>{insertStop(it,num.value.trim());close();};res.append(b);});
+     b.onclick=()=>{chosen=it;addr.textContent=it.formatted||it.address_line1;res.replaceChildren();form.hidden=false;};res.append(b);});
     if(!items.length)res.textContent="Nenhum endereço encontrado.";
    }catch(e){res.textContent="Sem conexão para pesquisar.";}},250);};
   setTimeout(()=>inp.focus(),50);
  });
 }
-function insertStop(it,number){
+function insertStop(it,number,opts){
  if(!activeRoute)return;
+ const o=opts||{};
  const d=geoapifyAddressData(it),lat=Number(it.lat),lng=Number(it.lon),addr=it.formatted||it.address_line1;
  const num=number||nextNumber();
- const stop={id:"m"+Date.now(),stopNumber:num,address:addr,neighborhood:d.neighborhood||"",city:d.city||"Anápolis",zipcode:d.postal||"",observation:"",packages:1,lat,lng,status:"pending",sourceIndexes:[],originalIndex:null};
- const pend=routePending();let from=routeCurrentPosition||activeRoute.start,best=0,bestCost=Infinity;
- for(let i=0;i<=pend.length;i++){
-  const a=i===0?from:{lat:pend[i-1].lat,lng:pend[i-1].lng},n=pend[i];
-  const cost=routeDistance(a,stop)+(n?routeDistance(stop,n)-routeDistance(a,n):0);
-  if(cost<bestCost){bestCost=cost;best=i;}
- }
- const at=pend[best]?activeRoute.stops.indexOf(pend[best]):activeRoute.stops.length;
+ const packages=Math.max(1,Math.min(99,Number(o.packages)||1));
+ const stop={id:"m"+Date.now(),stopNumber:num,address:addr,neighborhood:d.neighborhood||"",city:d.city||"Anápolis",zipcode:d.postal||"",observation:"",kind:o.kind==="pickup"?"pickup":"delivery",packageLocator:String(o.packageLocator||"").trim(),packages,lat,lng,status:"pending",sourceIndexes:[],originalIndex:null,priority:o.order==="first"?"first":o.order==="last"?"last":"normal"};
+ const pend=routePending();
+ let at;
+ if(o.order==="first"){at=activeRoute.stops.findIndex(s=>s.status==="pending");if(at<0)at=activeRoute.stops.length;}
+ else if(o.order==="last"){at=activeRoute.stops.length;}
+ else{let from=routeCurrentPosition||activeRoute.start,best=0,bestCost=Infinity;
+  for(let i=0;i<=pend.length;i++){
+   const a=i===0?from:{lat:pend[i-1].lat,lng:pend[i-1].lng},n=pend[i];
+   const cost=routeDistance(a,stop)+(n?routeDistance(stop,n)-routeDistance(a,n):0);
+   if(cost<bestCost){bestCost=cost;best=i;}
+  }
+  at=pend[best]?activeRoute.stops.indexOf(pend[best]):activeRoute.stops.length;}
  activeRoute.stops.splice(at,0,stop);
  activeRoute.geometry=[];activeRoute.currentLeg=null;activeRoute.currentLegFor=null;activeRoute.currentLegGeometry=null;activeRoute.instructions=[];
- stops.push({stop:num,address:addr,neighborhood:d.neighborhood||"",city:d.city||"Anápolis",observation:"",values:["","",num,"",addr,d.neighborhood||"",d.city||"Anápolis",d.postal||"",lat,lng],_lat:lat,_lng:lng});
+ for(let k=0;k<packages;k++)stops.push({stop:num,address:addr,neighborhood:d.neighborhood||"",city:d.city||"Anápolis",observation:"",values:["","",num,"",addr,d.neighborhood||"",d.city||"Anápolis",d.postal||"",lat,lng],_lat:lat,_lng:lng});
  routeSave();save();routeRender();routeDraw();
 }
 const foot=document.querySelector(".route-footer-actions");
 if(foot){const b=document.createElement("button");b.type="button";b.className="secondary route-wide";b.textContent="+ Adicionar parada à rota";b.onclick=addStopSheet;foot.prepend(b);}
 if($("rebuildRoute"))$("rebuildRoute").textContent="Otimizar paradas pendentes";
+rebind("rebuildRoute",openOptimizeModal);
+/* Otimizar rota com progresso e economia (estilo Circuit): mostra as etapas,
+   calcula a economia e só então aplica a nova ordem; Refinar abre a
+   configuração da rota, Confirmar mantém o resultado. */
+function openOptimizeModal(){
+ if(!activeRoute||!routePending().length){alert("Não há paradas pendentes para otimizar.");return;}
+ const before=eta();
+ const computed=typeof routeComputeOptimizedOrder==="function"?routeComputeOptimizedOrder():null;
+ if(!computed||!computed.ordered.length){alert("Não foi possível otimizar agora.");return;}
+ const after=etaForOrder(computed.ordered);
+ const kmSaved=before.km-after.km;
+ const minSaved=Math.round((before.end-after.end)/60000);
+ const improved=kmSaved>0.05||minSaved>0;
+ const fmtKm=v=>v.toFixed(1).replace(".",",");
+ sheet("Otimizando a rota",(sh,close)=>{
+  const prog=document.createElement("div");prog.className="route-opt-progress";const bar=document.createElement("span");prog.append(bar);
+  const step=document.createElement("p");step.className="hint route-opt-step";step.textContent="Analisando suas paradas...";
+  sh.append(prog,step);
+  const steps=["Analisando suas paradas...","Encontrando a melhor ordem...","Calculando distâncias...","Criando sua rota..."];
+  let i=0;bar.style.width="8%";
+  const timer=setInterval(()=>{
+   /* Se a folha foi fechada no meio do progresso, não aplica nada. */
+   if(!document.querySelector(".route-edit-overlay")){clearInterval(timer);return;}
+   i++;
+   if(i<steps.length){step.textContent=steps[i];bar.style.width=Math.round((i+1)/steps.length*100)+"%";return;}
+   clearInterval(timer);bar.style.width="100%";
+   if(improved){
+    if(typeof routeApplyOptimizedOrder==="function")routeApplyOptimizedOrder(computed.ordered);
+    showRouteToast("Economizou "+fmtKm(kmSaved)+" km, "+Math.max(0,minSaved)+" min");
+   }else{
+    showRouteToast("A ordem já estava otimizada");
+   }
+   sh.replaceChildren();
+   const summary=document.createElement("p");summary.className="route-opt-summary";
+   summary.textContent=dur(Math.max(0,after.end-Date.now()))+" • "+computed.ordered.length+(computed.ordered.length===1?" parada":" paradas")+" • "+fmtKm(after.km)+" km";
+   const foot=document.createElement("div");foot.className="route-edit-footer";
+   const refine=document.createElement("button");refine.type="button";refine.className="route-edit-cancel";refine.textContent="Refinar";
+   const confirm=document.createElement("button");confirm.type="button";confirm.className="route-edit-save";confirm.textContent="Confirmar";
+   refine.onclick=()=>{close();openRouteConfigSheet();};
+   confirm.onclick=close;
+   foot.append(refine,confirm);sh.append(summary,foot);
+  },450);
+ });
+}
 /* Compartilhar rota (texto com a lista de endereços; o compartilhamento em
    tempo real precisaria de um servidor e não existe nesta versão). */
 window.shopeeShareRoute=async()=>{
@@ -135,6 +256,134 @@ if(loadBtn)loadBtn.onclick=()=>{
   const done=document.createElement("button");done.type="button";done.className="route-edit-save";done.textContent="Concluir";done.style.marginTop="12px";done.onclick=close;sh.append(done);
  });
 };
+/* ---------- Criar rota (nome, data, reutilizar paradas) ---------- */
+function historyRouteItems(){
+ try{return JSON.parse(localStorage.getItem("shopeeRouteHistory")||"[]")||[]}catch(_){return[]}
+}
+function openReuseStopsPicker(onPick){
+ const items=historyRouteItems();
+ sheet("Copiar paradas de uma rota anterior",(sh,close)=>{
+  if(!items.length){const p=document.createElement("p");p.className="hint";p.textContent="Nenhuma rota no histórico ainda.";sh.append(p);return;}
+  items.forEach(item=>{
+   const stops=(item.routeSnapshot?.stops||[]).filter(s=>Number.isFinite(Number(s.lat))&&Number.isFinite(Number(s.lng)));
+   const b=document.createElement("button");b.type="button";b.className="route-edit-option";
+   const d=new Date(item.createdAt||item.finishedAt);
+   b.textContent=(item.name||d.toLocaleDateString("pt-BR",{weekday:"long"}))+" • "+(Number.isNaN(d.getTime())?"":d.toLocaleDateString("pt-BR",{day:"2-digit",month:"short"}))+" • "+stops.length+" paradas";
+   b.disabled=!stops.length;
+   b.onclick=()=>{close();onPick(stops,item);};
+   sh.append(b);
+  });
+ });
+}
+/* Copia as paradas de uma rota anterior para a lista de pacotes aguardando
+   (mesmo formato usado ao adicionar uma parada manualmente). */
+function copyStopsIntoDraft(snapshotStops){
+ let added=0;
+ (snapshotStops||[]).forEach(s=>{
+  const num=String(s.stopNumber||window.shopeeNextStopNumber());
+  const count=Math.max(1,Number(s.packages)||1);
+  for(let k=0;k<count;k++)stops.push({stop:num,address:s.address||"",neighborhood:s.neighborhood||"",city:s.city||"Anápolis",observation:s.observation||"",values:["","",num,"",s.address||"",s.neighborhood||"",s.city||"Anápolis",s.zipcode||"",s.lat,s.lng],_lat:s.lat,_lng:s.lng});
+  added+=count;
+ });
+ save();
+ return added;
+}
+function openCreateRouteSheet(){
+ sheet("Criar rota",(sh,close)=>{
+  const nameLabel=document.createElement("label");nameLabel.textContent="Nome da rota (opcional)";
+  const nameInput=document.createElement("input");nameInput.className="route-edit-input";nameInput.placeholder="Ex.: domingo";
+  const dateLabel=document.createElement("label");dateLabel.textContent="Selecione a data";
+  const dateRow=document.createElement("div");dateRow.className="route-seg route-seg-3";
+  const dateInput=document.createElement("input");dateInput.type="date";dateInput.className="route-edit-input";dateInput.hidden=true;
+  let dateChoice="today";
+  const dateBtns=[["today","Hoje"],["tomorrow","Amanhã"],["custom","Escolher data"]].map(([v,t])=>{const b=document.createElement("button");b.type="button";b.className="route-seg-btn"+(v==="today"?" chosen":"");b.textContent=t;b.onclick=()=>{dateChoice=v;dateBtns.forEach(x=>x.classList.toggle("chosen",x===b));dateInput.hidden=v!=="custom";};dateRow.append(b);return b;});
+  const reuseLabel=document.createElement("label");reuseLabel.textContent="Opções de início rápido";
+  const reuseBtn=document.createElement("button");reuseBtn.type="button";reuseBtn.className="route-edit-option";reuseBtn.textContent="Reutilizar paradas anteriores";
+  const reuseInfo=document.createElement("p");reuseInfo.className="hint";reuseInfo.hidden=true;
+  let reuseStops=null,reuseName="";
+  reuseBtn.onclick=()=>{openReuseStopsPicker((snapshotStops,item)=>{reuseStops=snapshotStops;reuseName=item.name||"";reuseInfo.hidden=false;reuseInfo.textContent=snapshotStops.length+" parada(s) da rota "+(item.name||"anterior")+" serão copiadas.";});};
+  const foot=document.createElement("div");foot.className="route-edit-footer";
+  const cancel=document.createElement("button");cancel.type="button";cancel.className="route-edit-cancel";cancel.textContent="Cancelar";
+  const confirm=document.createElement("button");confirm.type="button";confirm.className="route-edit-save";confirm.textContent="Confirmar";
+  cancel.onclick=close;
+  confirm.onclick=()=>{
+   const name=nameInput.value.trim();
+   const d=new Date();let routeDate;
+   if(dateChoice==="tomorrow"){d.setDate(d.getDate()+1);routeDate=d.toISOString().slice(0,10);}
+   else if(dateChoice==="custom"&&dateInput.value){routeDate=dateInput.value;}
+   else{routeDate=d.toISOString().slice(0,10);}
+   try{localStorage.setItem("gamaRouteDraft",JSON.stringify({name:name||"",routeDate}));}catch(_){}
+   close();
+   if(typeof window.gamaRouteBeginNewRoute==="function")window.gamaRouteBeginNewRoute();
+   if(reuseStops?.length){const added=copyStopsIntoDraft(reuseStops);showRouteToast(added+" parada(s) copiada(s)"+(reuseName?" da rota "+reuseName:""));if(typeof render==="function")render();}
+   if(typeof window.gamaRouteShowRouteHome==="function")window.gamaRouteShowRouteHome(false);
+  };
+  foot.append(cancel,confirm);
+  sh.append(nameLabel,nameInput,dateLabel,dateRow,dateInput,reuseLabel,reuseBtn,reuseInfo,foot);
+ });
+}
+window.gamaRouteOpenCreateRoute=openCreateRouteSheet;
+/* ---------- Configurar rota (início, destino, pausa) ---------- */
+function refreshRouteConfig(){
+ const box=$("routeConfig");if(!box)return;
+ if(!activeRoute){box.hidden=true;return;}
+ box.hidden=false;
+ const startVal=$("routeConfigStartValue"),endTitle=$("routeConfigEndTitle"),endVal=$("routeConfigEndValue"),pauseTitle=$("routeConfigPauseTitle"),pauseVal=$("routeConfigPauseValue");
+ const startStop=activeRoute.startStopId?activeRoute.stops.find(s=>s.id===activeRoute.startStopId):null;
+ if(startVal)startVal.textContent=startStop?("Começar por: "+startStop.address):"Use a posição do GPS ao otimizar";
+ const endStop=activeRoute.endStopId?activeRoute.stops.find(s=>s.id===activeRoute.endStopId):null;
+ if(endTitle)endTitle.textContent=endStop?("Destino: "+endStop.address):"Nenhum destino";
+ if(endVal)endVal.textContent=endStop?(activeRoute.endTime?("Terminar até "+activeRoute.endTime):"Última parada da rota"):"Toque para definir o destino e horário de término";
+ const pause=activeRoute.pause;
+ if(pauseTitle)pauseTitle.textContent=pause?("Pausa de "+pause.minutes+" min"):"Sem pausa";
+ if(pauseVal)pauseVal.textContent=pause?("Agendada para "+pause.time):"Toque para agendar uma pausa";
+}
+window.refreshRouteConfig=refreshRouteConfig;
+function openRouteConfigSheet(){
+ if(!activeRoute)return;
+ const pend=routePending();
+ sheet("Configurar rota",(sh,close)=>{
+  const startLabel=document.createElement("label");startLabel.textContent="Iniciar no local atual";
+  const startRow=document.createElement("div");startRow.className="route-seg";
+  let startMode=activeRoute.startMode||"gps";
+  const sg=document.createElement("button");sg.type="button";sg.className="route-seg-btn"+(startMode==="gps"?" chosen":"");sg.textContent="Local atual (GPS)";
+  const ss=document.createElement("button");ss.type="button";ss.className="route-seg-btn"+(startMode==="stop"?" chosen":"");ss.textContent="Escolher parada";
+  const startSelect=document.createElement("select");startSelect.className="route-edit-input";startSelect.hidden=startMode!=="stop";
+  sg.onclick=()=>{startMode="gps";sg.classList.add("chosen");ss.classList.remove("chosen");startSelect.hidden=true;};
+  ss.onclick=()=>{startMode="stop";ss.classList.add("chosen");sg.classList.remove("chosen");startSelect.hidden=false;};
+  startRow.append(sg,ss);
+  pend.forEach(s=>{const o=document.createElement("option");o.value=s.id;o.textContent=(s.stopNumber||"")+" — "+s.address;startSelect.append(o);});
+  if(activeRoute.startStopId)startSelect.value=activeRoute.startStopId;
+  const endLabel=document.createElement("label");endLabel.textContent="Destino (parada final)";
+  const endSelect=document.createElement("select");endSelect.className="route-edit-input";
+  const endEmpty=document.createElement("option");endEmpty.value="";endEmpty.textContent="Sem destino definido";endSelect.append(endEmpty);
+  pend.forEach(s=>{const o=document.createElement("option");o.value=s.id;o.textContent=(s.stopNumber||"")+" — "+s.address;endSelect.append(o);});
+  if(activeRoute.endStopId)endSelect.value=activeRoute.endStopId;
+  const endTimeLabel=document.createElement("label");endTimeLabel.textContent="Horário de término (opcional)";
+  const endTime=document.createElement("input");endTime.type="time";endTime.className="route-edit-input";endTime.value=activeRoute.endTime||"";
+  const pauseLabel=document.createElement("label");pauseLabel.textContent="Pausa";
+  const pauseRow=document.createElement("div");pauseRow.className="route-seg";
+  const pauseTime=document.createElement("input");pauseTime.type="time";pauseTime.className="route-edit-input";pauseTime.value=activeRoute.pause?.time||"";
+  const pauseMin=document.createElement("select");pauseMin.className="route-edit-input";
+  [15,30,45,60].forEach(m=>{const o=document.createElement("option");o.value=String(m);o.textContent=m+" min";pauseMin.append(o);});
+  pauseMin.value=String(activeRoute.pause?.minutes||30);
+  pauseRow.append(pauseTime,pauseMin);
+  const noPause=document.createElement("button");noPause.type="button";noPause.className="route-edit-option";noPause.textContent="Sem pausa";
+  noPause.onclick=()=>{pauseTime.value="";};
+  const foot=document.createElement("div");foot.className="route-edit-footer";
+  const cancel=document.createElement("button");cancel.type="button";cancel.className="route-edit-cancel";cancel.textContent="Cancelar";
+  const apply=document.createElement("button");apply.type="button";apply.className="route-edit-save";apply.textContent="Aplicar";
+  cancel.onclick=close;
+  apply.onclick=()=>{
+   const pause=pauseTime.value?{time:pauseTime.value,minutes:Number(pauseMin.value)||30}:null;
+   if(typeof window.routeApplyRouteConfig==="function")window.routeApplyRouteConfig({startMode,startStopId:startMode==="stop"?startSelect.value:"",endStopId:endSelect.value,endTime:endTime.value,pause});
+   close();
+  };
+  foot.append(cancel,apply);
+  sh.append(startLabel,startRow,startSelect,endLabel,endSelect,endTimeLabel,endTime,pauseLabel,pauseRow,noPause,foot);
+ });
+}
+window.gamaRouteOpenConfig=openRouteConfigSheet;
 const lp=document.querySelector(".route-list-panel"),listEl=$("routeStopsList");
 /* Barra "Adicione ou busque" da tela inicial: o texto filtra a lista; ＋ abre
    Adicionar (importar ou manual); ⋮ abre o menu de atalhos da rota. */
@@ -147,9 +396,11 @@ if(searchMenuBtn)searchMenuBtn.onclick=openRouteSearchMenu;
 function openRouteSearchMenu(){
  sheet("Opções da rota",(sh,close)=>{
   const mk=(label,fn)=>{const b=document.createElement("button");b.type="button";b.className="route-edit-option";b.textContent=label;b.onclick=()=>{close();fn();};sh.append(b);};
+  mk("＋ Criar rota",()=>{if(typeof window.gamaRouteOpenCreateRoute==="function")window.gamaRouteOpenCreateRoute();});
   mk("Importar planilha",()=>{if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("import");});
   mk("Adicionar pacote",()=>{if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("manual");});
   mk("Adicionar parada à rota",()=>{if(typeof activeRoute!=="undefined"&&activeRoute)addStopSheet();else if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("manual");});
+  if(typeof activeRoute!=="undefined"&&activeRoute)mk("Configurar rota",()=>{openRouteConfigSheet();});
   mk("Ver rota inteira no mapa",()=>{if(typeof window.gamaRouteFitRoute==="function")window.gamaRouteFitRoute();});
   mk("Endereços no mapa: "+(routeAddressLabelsVisible?"ligados":"desligados"),()=>{routeAddressLabelsVisible=!routeAddressLabelsVisible;localStorage.setItem("shopeeRouteAddressLabels",String(routeAddressLabelsVisible));if(typeof routeDraw==="function")routeDraw();});
   mk("Texto dos endereços: "+(routeAddressBold?"negrito":"normal"),()=>{routeAddressBold=!routeAddressBold;localStorage.setItem("shopeeRouteAddressBold",String(routeAddressBold));if(typeof routeDraw==="function")routeDraw();});
@@ -177,22 +428,31 @@ function refreshRouteHomeState(){
 }
 window.refreshRouteHomeState=refreshRouteHomeState;
 (function wireEmptyState(){
- const imp=$("routeEmptyImport"),add=$("routeEmptyAdd"),prep=$("routeEmptyPrepare");
+ const imp=$("routeEmptyImport"),add=$("routeEmptyAdd"),prep=$("routeEmptyPrepare"),copy=$("routeEmptyCopy");
  if(imp&&!imp.dataset.bound){imp.dataset.bound="true";imp.onclick=()=>{if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("import");};}
  if(add&&!add.dataset.bound){add.dataset.bound="true";add.onclick=()=>{if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("manual");};}
  if(prep&&!prep.dataset.bound){prep.dataset.bound="true";prep.onclick=async()=>{try{await routePrepare();}catch(_){}if(typeof activeRoute==="undefined"||!activeRoute){if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("import");}};}
+ if(copy&&!copy.dataset.bound){copy.dataset.bound="true";copy.onclick=()=>{openReuseStopsPicker((snapshotStops,item)=>{const added=copyStopsIntoDraft(snapshotStops);showRouteToast(added+" parada(s) copiada(s)"+(item?.name?" da rota "+item.name:""));if(typeof render==="function")render();if(typeof window.refreshRouteHomeState==="function")window.refreshRouteHomeState();});};}
 })();
 const fmt=t=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
 function dur(ms){const m=Math.round(ms/60000);return m<60?m+" min":Math.floor(m/60)+"h"+String(m%60).padStart(2,"0");}
-function eta(){
+function etaForOrder(list){
  /* Velocidade média e tempo na parada seguem as Configurações (tipo de veículo
     e tempo médio na parada); o fator 1,35 corrige a distância em linha reta. */
  const speed=(typeof window.gamaRouteVehicleSpeed==="function"?window.gamaRouteVehicleSpeed():6.9)||6.9;
  const stopMs=(typeof window.gamaRouteStopMinutes==="function"?window.gamaRouteStopMinutes():2)*60000;
  let p=routeCurrentPosition||activeRoute.start,t=Date.now(),m=0;const map={};
- routePending().forEach(s=>{const d=routeDistance(p,s)*1.35;m+=d;t+=d/speed*1000+stopMs;map[s.id]=t;p={lat:s.lat,lng:s.lng};});
+ /* Pausa agendada (Configurar rota): soma a duração uma vez, quando o horário
+    previsto passa do horário da pausa. */
+ let pauseAt=null,pauseMs=0,pauseApplied=false;
+ if(activeRoute.pause&&activeRoute.pause.time&&activeRoute.pause.minutes){
+  const parts=String(activeRoute.pause.time).split(":");const h=Number(parts[0]),mi=Number(parts[1]);
+  if(Number.isFinite(h)&&Number.isFinite(mi)){const d=new Date(t);d.setHours(h,mi,0,0);pauseAt=d.getTime();pauseMs=Number(activeRoute.pause.minutes)*60000;}
+ }
+ (list||[]).forEach(s=>{const d=routeDistance(p,s)*1.35;m+=d;t+=d/speed*1000+stopMs;if(pauseAt!==null&&!pauseApplied&&t>=pauseAt){t+=pauseMs;pauseApplied=true;}map[s.id]=t;p={lat:s.lat,lng:s.lng};});
  return {map,km:m/1000,end:t};
 }
+function eta(){return etaForOrder(routePending());}
 function drag(){
  const rows=[...listEl.children];
  rows.forEach((row,i)=>{
@@ -218,6 +478,7 @@ const baseRender=window.routeRender;
 window.routeRender=function(){
  baseRender();
  refreshRouteHomeState();
+ refreshRouteConfig();
  if(!activeRoute)return;
  const e=eta(),rows=listEl.children;
  activeRoute.stops.forEach((s,i)=>{
@@ -237,5 +498,6 @@ window.routeRender=function(){
  applyFilter();drag();
 };
 if(activeRoute&&!$("routeScreen").classList.contains("hidden"))routeRender();
-window.shopeeSheet=sheet;window.shopeeNextStopNumber=nextNumber;window.shopeeEta=eta;
+["routeConfigStart","routeConfigEnd","routeConfigPause"].forEach(id=>{const b=$(id);if(b&&!b.dataset.bound){b.dataset.bound="true";b.onclick=()=>openRouteConfigSheet();}});
+window.shopeeSheet=sheet;window.shopeeNextStopNumber=nextNumber;window.shopeeEta=eta;window.shopeeEtaForOrder=etaForOrder;window.shopeeInsertStop=insertStop;window.shopeeOpenOptimize=openOptimizeModal;
 })();

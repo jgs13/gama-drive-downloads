@@ -141,6 +141,15 @@
         <span class="route-finish-pill" id="routeFinishPill" hidden>⚑ --:--</span>
         <span class="route-live-status" id="routeConnection">Preparando rota</span>
       </div>
+      <div class="route-guidance" id="routeGuidance" hidden>
+        <span class="route-guidance-label" id="routeGuidanceLabel">NAVEGAÇÃO</span>
+        <strong id="routeInstruction">Procurando trajeto...</strong>
+        <small id="routeInstructionDistance"></small>
+      </div>
+      <div class="route-nav-footer" id="routeNavFooter" hidden>
+        <div class="route-nav-footer-main"><strong id="routeNavRemaining">—</strong><small id="routeNavEta"></small></div>
+        <span class="route-nav-footer-distance" id="routeNavDistance">—</span>
+      </div>
       <div class="route-heading">
         <p class="eyebrow">NAVEGAÇÃO DE ENTREGAS</p>
         <h1 id="routeTitle">Sua rota</h1>
@@ -183,6 +192,11 @@
           <button class="secondary route-share-btn" id="routeShareLive" type="button">↗ Compartilhar rota</button>
           <button class="secondary route-load-btn" id="routeLoadVehicle" type="button">▣ Carregar veículo</button>
         </div>
+        <div class="route-config" id="routeConfig" hidden>
+          <button class="route-config-row" id="routeConfigStart" type="button"><span class="route-config-icon" aria-hidden="true">◎</span><span class="route-config-text"><strong>Iniciar no local atual</strong><small id="routeConfigStartValue">Use a posição do GPS ao otimizar</small></span><span class="route-config-chev" aria-hidden="true">›</span></button>
+          <button class="route-config-row" id="routeConfigEnd" type="button"><span class="route-config-icon" aria-hidden="true">⚑</span><span class="route-config-text"><strong id="routeConfigEndTitle">Nenhum destino</strong><small id="routeConfigEndValue">Toque para definir o destino e horário de término</small></span><span class="route-config-chev" aria-hidden="true">›</span></button>
+          <button class="route-config-row" id="routeConfigPause" type="button"><span class="route-config-icon" aria-hidden="true">⏸</span><span class="route-config-text"><strong id="routeConfigPauseTitle">Sem pausa</strong><small id="routeConfigPauseValue">Toque para agendar uma pausa</small></span><span class="route-config-chev" aria-hidden="true">›</span></button>
+        </div>
         <div class="route-start-row" id="routeStartRow" hidden><span class="route-start-time" id="routeStartTime">--:--</span><div><strong>Ponto de partida</strong><p>Posição do GPS usada ao otimizar</p></div><span class="route-start-home" aria-hidden="true">⌂</span></div>
         <div class="route-empty-state" id="routeEmptyState" hidden>
           <p id="routeEmptyText">Nenhuma rota por aqui ainda.</p>
@@ -191,6 +205,7 @@
             <button class="secondary" id="routeEmptyAdd" type="button">Adicionar pacote</button>
           </div>
           <button class="secondary" id="routeEmptyPrepare" type="button" hidden>Preparar rota</button>
+          <button class="secondary" id="routeEmptyCopy" type="button">Copiar paradas de uma rota anterior</button>
         </div>
         <div id="routeStopsList" class="route-stops-list"></div>
       </div>
@@ -227,7 +242,7 @@
     <div class="settings-list">
       <button class="settings-row" id="setLicenses" type="button"><span><strong>Licenças</strong><small>Bibliotecas e mapas usados pelo aplicativo</small></span><span class="settings-chev" aria-hidden="true">›</span></button>
     </div>
-    <p class="hint settings-foot">Gama Route v169 • Os ajustes ficam salvos neste aparelho.</p>
+    <p class="hint settings-foot">Gama Route v170 • Os ajustes ficam salvos neste aparelho.</p>
   </section>
 
   <footer>Feito para organizar entregas.</footer>
@@ -267,7 +282,7 @@
     }
   </script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <script src="./app.js?v=169"></script>
+  <script src="./app.js?v=170"></script>
   <script src="./sync.js"></script>
   <script src="./circuit.js"></script>
   <script src="./spoke.js"></script>

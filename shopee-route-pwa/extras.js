@@ -826,6 +826,7 @@ function historyMonthLabel(v){
  return d.toLocaleDateString("pt-BR",{month:"short",year:"numeric"});
 }
 function historyItemName(item){
+ if(item.name)return item.name;
  const d=new Date(item.createdAt||item.finishedAt);
  if(Number.isNaN(d.getTime()))return "Rota";
  return d.toLocaleDateString("pt-BR",{weekday:"long"});
@@ -867,8 +868,8 @@ function makeHome(){
     conta usada no aparelho (o mesmo exibido nas telas de referência). */
  try{const auth=JSON.parse(localStorage.getItem("shopeeRouteAuth")||"null");const em=auth&&(auth.email||auth.userEmail||auth.user?.email);if(em)$("chAccountEmail").textContent=em;}catch(_){}
  $("chOpenSettings").onclick=()=>{drawer(false);if(typeof window.gamaRouteOpenSettings==="function")window.gamaRouteOpenSettings();};
- $("chOpenHelp").onclick=()=>{drawer(false);if(typeof window.shopeeSheet==="function"){window.shopeeSheet("Ajuda",(sh,close)=>{const p=document.createElement("p");p.className="hint";p.textContent="Gama Route v169. Importe a planilha da Shopee, monte a rota e acompanhe as entregas no mapa. As rotas ficam salvas neste aparelho e sincronizam com a nuvem do Gama Drive.";sh.append(p);const b=document.createElement("button");b.type="button";b.className="route-edit-save";b.textContent="Fechar";b.onclick=close;sh.append(b);});}};
- $("chAddRoute").onclick=beginNewRoute;$("chNewRoute").onclick=beginNewRoute;
+ $("chOpenHelp").onclick=()=>{drawer(false);if(typeof window.shopeeSheet==="function"){window.shopeeSheet("Ajuda",(sh,close)=>{const p=document.createElement("p");p.className="hint";p.textContent="Gama Route v170. Importe a planilha da Shopee, monte a rota e acompanhe as entregas no mapa. As rotas ficam salvas neste aparelho e sincronizam com a nuvem do Gama Drive.";sh.append(p);const b=document.createElement("button");b.type="button";b.className="route-edit-save";b.textContent="Fechar";b.onclick=close;sh.append(b);});}};
+ $("chAddRoute").onclick=()=>{if(typeof window.gamaRouteOpenCreateRoute==="function")window.gamaRouteOpenCreateRoute();else beginNewRoute();};$("chNewRoute").onclick=()=>{if(typeof window.gamaRouteOpenCreateRoute==="function")window.gamaRouteOpenCreateRoute();else beginNewRoute();};
  $("chClearHistory").onclick=()=>{
   const items=historyItems();
   if(!items.length){alert("O histórico já está vazio.");return;}
@@ -940,7 +941,7 @@ function beginNewRoute(){
    if(!items.some(item=>String(item.id||item.createdAt)===id)){
     const done=(snapshot.stops||[]).filter(s=>s.status==="delivered").length;
     const failed=(snapshot.stops||[]).filter(s=>s.status==="failed").length;
-    items.unshift({id,createdAt:snapshot.createdAt,finishedAt:new Date().toISOString(),interrupted:true,stops:(snapshot.stops||[]).map(s=>({...s})),total:(snapshot.stops||[]).length,delivered:done,failed,routeSnapshot:snapshot});
+    items.unshift({id,createdAt:snapshot.createdAt,finishedAt:new Date().toISOString(),interrupted:true,name:snapshot.name||null,routeDate:snapshot.routeDate||null,stops:(snapshot.stops||[]).map(s=>({...s})),total:(snapshot.stops||[]).length,delivered:done,failed,routeSnapshot:snapshot});
     localStorage.setItem(H,JSON.stringify(items.slice(0,100)));
     window.dispatchEvent(new Event("shopee-route-local-change"));
    }
@@ -956,6 +957,19 @@ function beginNewRoute(){
  showAddScreen("manual");
  window.refreshHistory();
 }
+window.gamaRouteBeginNewRoute=beginNewRoute;
+/* Sair da visualização de uma rota do histórico e voltar para a rota em
+   andamento (ou para a tela inicial vazia), como o botão "← Mapa". */
+window.gamaRouteExitHistoryView=function(){
+ window.gamaRouteConsumeRouteScreenEntry?.();
+ persistHistoryView();routePauseNavigation?.();routeStopGPS?.();
+ if(historyView){activeRoute=previousActive;historyView=false;historyViewItemId=null;$("chBackHome")?.remove();}
+ if(typeof window.gamaRouteShowRouteHome==="function")window.gamaRouteShowRouteHome(false);
+ else{$("routeScreen").classList.add("hidden");$("circuitHome").hidden=true;document.querySelector("main").classList.remove("hidden");}
+ if(typeof routeRender==="function")routeRender();
+ if(typeof window.gamaRouteEnsureRouteMap==="function")window.gamaRouteEnsureRouteMap();
+ window.refreshHistory();
+};
 async function exportHistoryExcel(item){
  const routeStops=item.routeSnapshot?.stops||item.stops||[];
  if(!routeStops.length){alert("Esta rota não possui paradas para exportar.");return;}

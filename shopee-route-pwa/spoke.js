@@ -44,6 +44,8 @@ window.routeRender=function(){
   const info=rows[i]?.querySelector(".route-stop-info");if(!info)return;
   if(s.priority==="first"||s.priority==="last")info.append(mk("p",null,s.priority==="first"?"⬆ Prioridade: primeira":"⬇ Prioridade: última"));
   if(s.windowStart||s.windowEnd)info.append(mk("p",null,"Chegar entre "+(s.windowStart||"--:--")+" e "+(s.windowEnd||"--:--")));
+  if(s.kind==="pickup")info.append(mk("p",null,"Coleta"));
+  if(s.packageLocator)info.append(mk("p",null,"Localizador: "+s.packageLocator));
   if(s.windowEnd&&e.map[s.id]){const[h,m]=s.windowEnd.split(":"),d=new Date();d.setHours(+h,+m,0,0);if(e.map[s.id]>d.getTime())info.append(mk("p","route-late","⚠ Pode chegar depois de "+s.windowEnd));}
  });
 };
