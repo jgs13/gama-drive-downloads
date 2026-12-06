@@ -1357,14 +1357,22 @@ function routeBeginStopMapAdjustment(stop){
  open.onclick=()=>{
   routeOpenGoogleMapsSearch(stop.address||"");
  };
- apply.onclick=()=>{
-  const point=routeExtractGoogleMapsCoordinates(input.value);
-  if(!point){status.textContent="Não encontrei latitude e longitude nesse link. No Google Maps, copie o link completo do pino (não apenas o link curto) ou cole as coordenadas no formato -16.3, -48.9.";status.classList.add("bad");return;}
-  stop.lat=point.lat;stop.lng=point.lng;stop.updatedAt=new Date().toISOString();
-  activeRoute.geometry=[];activeRoute.currentLeg=null;activeRoute.currentLegFor=null;activeRoute.currentLegGeometry=null;activeRoute.instructions=[];
-  routeSave();routeRender();if(routeMap)routeDraw();
-  status.textContent="Localização atualizada: "+point.lat+", "+point.lng;status.classList.remove("bad");
-  apply.disabled=true;apply.textContent="Localização aplicada";
+ apply.onclick=async()=>{
+  const raw=input.value.trim();if(!raw){status.textContent="Cole o link do pino ou as coordenadas.";return;}
+  apply.disabled=true;apply.textContent="Localizando...";
+  try{
+   let point=await resolveGoogleMapsSharedLink(raw);
+   if(point.needsGeocode){
+    const located=await geocodeGoogleMapsPlaceName([point.placeName,stop.address]);
+    point={...point,lat:located.lat,lng:located.lng,approximate:true};
+   }
+   if(!Number.isFinite(Number(point.lat))||!Number.isFinite(Number(point.lng)))throw new Error("O link não retornou coordenadas válidas.");
+   stop.lat=Number(point.lat);stop.lng=Number(point.lng);stop.updatedAt=new Date().toISOString();
+   activeRoute.geometry=[];activeRoute.currentLeg=null;activeRoute.currentLegFor=null;activeRoute.currentLegGeometry=null;activeRoute.instructions=[];
+   routeSave();routeRender();if(routeMap)routeDraw();
+   status.textContent=(point.approximate?"Local aproximado localizado: ":"Pino atualizado: ")+stop.lat+", "+stop.lng;status.classList.remove("bad");
+   apply.textContent="Localização aplicada";
+  }catch(error){status.textContent=error.message||"Não consegui interpretar o link ou as coordenadas.";status.classList.add("bad");apply.disabled=false;apply.textContent="Aplicar localização";}
  };
  cancel.onclick=close;overlay.onclick=e=>{if(e.target===overlay)close();};
  sheet.append(title,address,help,open,input,apply,status,cancel);overlay.append(sheet);document.body.append(overlay);
@@ -1466,8 +1474,8 @@ function routeOpenListNavigation(stop){
  const waze=document.createElement("button");waze.type="button";waze.className="route-edit-save";waze.textContent="Abrir no Waze";
  const cancel=document.createElement("button");cancel.type="button";cancel.className="route-edit-cancel";cancel.textContent="Cancelar";
  const close=()=>overlay.remove();
- google.onclick=()=>{const web="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(dest)+"&travelmode=driving&dir_action=navigate";const intent="intent://navigation?q="+encodeURIComponent(dest)+"&mode=d#Intent;scheme=google.navigation;package=com.google.android.apps.maps;S.browser_fallback_url="+encodeURIComponent(web)+";end";close();window.location.href=intent;};
- waze.onclick=()=>{const web=hasPin?"https://waze.com/ul?ll="+encodeURIComponent(dest)+"&navigate=yes":"https://waze.com/ul?q="+encodeURIComponent(dest)+"&navigate=yes";const path=hasPin?"?ll="+encodeURIComponent(dest)+"&navigate=yes":"?q="+encodeURIComponent(dest)+"&navigate=yes";const intent="intent://"+path+"#Intent;scheme=waze;package=com.waze;S.browser_fallback_url="+encodeURIComponent(web)+";end";close();window.location.href=intent;};
+ google.onclick=()=>{const url="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(dest)+"&travelmode=driving&dir_action=navigate";close();window.location.assign(url);};
+ waze.onclick=()=>{const url=hasPin?"https://waze.com/ul?ll="+encodeURIComponent(dest)+"&navigate=yes":"https://waze.com/ul?q="+encodeURIComponent(dest)+"&navigate=yes";close();window.location.assign(url);};
  cancel.onclick=close;overlay.onclick=e=>{if(e.target===overlay)close();};
  sheet.append(title,address,google,waze,cancel);overlay.append(sheet);document.body.append(overlay);
 }
@@ -1483,8 +1491,8 @@ function routeOpenGoogleMaps(stop){
  const waze=document.createElement("button");waze.type="button";waze.className="route-edit-save";waze.textContent="Abrir no Waze";
  const cancel=document.createElement("button");cancel.type="button";cancel.className="route-edit-cancel";cancel.textContent="Cancelar";
  const close=()=>overlay.remove();
- google.onclick=()=>{const web="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(dest)+"&travelmode=driving&dir_action=navigate";const intent="intent://navigation?q="+encodeURIComponent(dest)+"&mode=d#Intent;scheme=google.navigation;package=com.google.android.apps.maps;S.browser_fallback_url="+encodeURIComponent(web)+";end";close();window.location.href=intent;};
- waze.onclick=()=>{const web=hasPin?"https://waze.com/ul?ll="+encodeURIComponent(dest)+"&navigate=yes":"https://waze.com/ul?q="+encodeURIComponent(dest)+"&navigate=yes";const path=hasPin?"?ll="+encodeURIComponent(dest)+"&navigate=yes":"?q="+encodeURIComponent(dest)+"&navigate=yes";const intent="intent://"+path+"#Intent;scheme=waze;package=com.waze;S.browser_fallback_url="+encodeURIComponent(web)+";end";close();window.location.href=intent;};
+ google.onclick=()=>{const url="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(dest)+"&travelmode=driving&dir_action=navigate";close();window.location.assign(url);};
+ waze.onclick=()=>{const url=hasPin?"https://waze.com/ul?ll="+encodeURIComponent(dest)+"&navigate=yes":"https://waze.com/ul?q="+encodeURIComponent(dest)+"&navigate=yes";close();window.location.assign(url);};
  cancel.onclick=close;overlay.onclick=e=>{if(e.target===overlay)close();};
  sheet.append(title,address,google,waze,cancel);overlay.append(sheet);document.body.append(overlay);
 }
@@ -1647,10 +1655,20 @@ function routeEditStop(stop){
   },250);
  });
  mapButton.onclick=()=>routeOpenGoogleMapsSearch(search.value.trim()||stop.address);
- applyGoogleLink.onclick=()=>{
-  const point=routeExtractGoogleMapsCoordinates(googleLink.value);
-  if(!point){pinStatus.textContent="Não encontrei as coordenadas. Cole o link completo do pino ou latitude, longitude.";pinStatus.classList.add("bad");return;}
-  chosen={lat:point.lat,lng:point.lng};pinStatus.textContent="Pino reconhecido: "+point.lat+", "+point.lng+" — salve as alterações para aplicar.";pinStatus.classList.remove("bad");
+ applyGoogleLink.onclick=async()=>{
+  const raw=googleLink.value.trim();if(!raw){pinStatus.textContent="Cole o link compartilhado ou as coordenadas.";return;}
+  applyGoogleLink.disabled=true;applyGoogleLink.textContent="Localizando...";
+  try{
+   let point=await resolveGoogleMapsSharedLink(raw);
+   if(point.needsGeocode){
+    const located=await geocodeGoogleMapsPlaceName([point.placeName,search.value.trim(),stop.address]);
+    point={...point,lat:located.lat,lng:located.lng,approximate:true};
+   }
+   if(!Number.isFinite(Number(point.lat))||!Number.isFinite(Number(point.lng)))throw new Error("O link não retornou coordenadas válidas.");
+   chosen={lat:Number(point.lat),lng:Number(point.lng)};
+   pinStatus.textContent=(point.approximate?"Local aproximado localizado: ":"Pino reconhecido: ")+chosen.lat+", "+chosen.lng+" — salve as alterações para aplicar.";pinStatus.classList.remove("bad");
+  }catch(error){pinStatus.textContent=error.message||"Não consegui interpretar o link ou as coordenadas.";pinStatus.classList.add("bad");}
+  finally{applyGoogleLink.disabled=false;applyGoogleLink.textContent="Usar pino do Google Maps";}
  };
  save.onclick=async()=>{
   const address=search.value.trim();if(!address){alert("Informe o endereço da parada.");search.focus();return;}
