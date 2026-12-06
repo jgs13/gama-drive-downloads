@@ -1134,6 +1134,11 @@ function routeRender(){
   const actions=document.createElement("div");actions.className="route-row-actions";
   const select=document.createElement("button");select.type="button";select.className="edit";select.textContent="Selecionar";select.onclick=()=>routeSelectStop(stop);
   const navigate=document.createElement("button");navigate.type="button";navigate.className="edit";navigate.textContent="Navegar";navigate.onclick=()=>routeOpenListNavigation(stop);
+  if(stop.status==="pending"){
+   const delivered=document.createElement("button");delivered.type="button";delivered.className="edit route-list-delivered";delivered.textContent="✓ Entregue";delivered.onclick=()=>{routeSelectStop(stop);routeMark("delivered");};
+   const failed=document.createElement("button");failed.type="button";failed.className="edit route-list-failed";failed.textContent="✕ Não entregue";failed.onclick=()=>{routeSelectStop(stop);routeMark("failed");};
+   actions.append(delivered,failed);
+  }
   const edit=document.createElement("button");edit.type="button";edit.className="edit";edit.textContent="Editar";edit.onclick=()=>routeEditStop(stop);
   const adjust=document.createElement("button");adjust.type="button";adjust.className="edit";adjust.textContent="Ajustar no mapa";adjust.onclick=()=>routeBeginStopMapAdjustment(stop);
   const up=document.createElement("button");up.type="button";up.className="edit";up.textContent="↑";up.disabled=index===0;up.onclick=()=>routeMoveStop(index,-1);
@@ -1443,27 +1448,23 @@ function routeOpenListNavigation(stop){
  const overlay=document.createElement("div");overlay.className="route-edit-overlay";overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");
  const sheet=document.createElement("div");sheet.className="route-edit-sheet";
  const title=document.createElement("h2");title.textContent="Escolher aplicativo de navegação";
- const address=document.createElement("p");address.textContent=(stop.address||"Destino")+(stop.packages?" • "+stop.packages+" pacote(s)":"");
+ const address=document.createElement("p");address.textContent=stop.address||"Destino";
  const hasPin=stop.lat!==null&&stop.lat!==undefined&&stop.lng!==null&&stop.lng!==undefined&&Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lng));
  const destination=hasPin?Number(stop.lat)+","+Number(stop.lng):(stop.address||"");
  const google=document.createElement("button");google.type="button";google.className="route-edit-save";google.textContent="Abrir no Google Maps";
  const waze=document.createElement("button");waze.type="button";waze.className="route-edit-save";waze.textContent="Abrir no Waze";
  const cancel=document.createElement("button");cancel.type="button";cancel.className="route-edit-cancel";cancel.textContent="Cancelar";
  const close=()=>overlay.remove();
- const openExternal=url=>{
-  close();
-  const link=document.createElement("a");link.href=url;link.target="_self";link.rel="noopener";
-  link.style.display="none";document.body.appendChild(link);link.click();link.remove();
- };
  google.onclick=()=>{
-  const url="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(destination)+"&travelmode=driving";
-  openExternal(url);
+  const web="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(destination)+"&travelmode=driving&dir_action=navigate";
+  const intent="intent://navigation?q="+encodeURIComponent(destination)+"&mode=d#Intent;scheme=google.navigation;package=com.google.android.apps.maps;S.browser_fallback_url="+encodeURIComponent(web)+";end";
+  close();window.location.href=intent;
  };
  waze.onclick=()=>{
-  const url=hasPin
-   ?"https://waze.com/ul?ll="+encodeURIComponent(destination)+"&navigate=yes"
-   :"https://waze.com/ul?q="+encodeURIComponent(destination)+"&navigate=yes";
-  openExternal(url);
+  const web=hasPin?"https://waze.com/ul?ll="+encodeURIComponent(destination)+"&navigate=yes":"https://waze.com/ul?q="+encodeURIComponent(destination)+"&navigate=yes";
+  const path=hasPin?"?ll="+encodeURIComponent(destination)+"&navigate=yes":"?q="+encodeURIComponent(destination)+"&navigate=yes";
+  const intent="intent://"+path+"#Intent;scheme=waze;package=com.waze;S.browser_fallback_url="+encodeURIComponent(web)+";end";
+  close();window.location.href=intent;
  };
  cancel.onclick=close;overlay.onclick=e=>{if(e.target===overlay)close();};
  sheet.append(title,address,google,waze,cancel);overlay.append(sheet);document.body.append(overlay);
