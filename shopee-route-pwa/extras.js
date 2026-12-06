@@ -777,6 +777,15 @@ css.textContent=[
 ".ch-drawer-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}.ch-drawer-head strong{font-size:20px}.ch-close{width:40px;height:40px;border:0;border-radius:10px;background:#f1f3f6;font-size:22px}",
 ".ch-new{width:100%;min-height:50px;border:0;border-radius:12px;background:#1874ff;color:white;font-size:15px;font-weight:800;text-align:left;padding:0 16px}.ch-history-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:24px 0 10px}.ch-history-title{font-size:12px;letter-spacing:.08em;color:#748092;font-weight:800;margin:0 4px}.ch-clear-history{border:0;background:#fff0f0;color:#b42318;border-radius:8px;padding:7px 9px;font-size:11px;font-weight:800}.ch-history-list{display:flex;flex-direction:column;gap:8px}",
 ".ch-history-item{border:1px solid #e4e8ee;border-radius:12px;background:#fff;padding:12px;text-align:left;color:#17212b}.ch-history-item strong{display:block;font-size:14px}.ch-history-item span{display:block;font-size:12px;color:#6b7786;margin-top:5px}.ch-empty{padding:16px 10px;color:#7a8796;font-size:13px;line-height:1.45}",
+".ch-account{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid #edf0f3}",
+".ch-account-info{min-width:0}.ch-account-info strong{display:block;font-size:15px;overflow-wrap:anywhere}.ch-account-info small{display:block;font-size:12px;color:#748092;margin-top:3px}",
+".ch-account-actions{display:flex;gap:6px;flex-shrink:0}.ch-icon-btn{width:38px;height:38px;border:0;border-radius:10px;background:#f1f3f6;color:#17212b;font-size:18px;font-weight:800}",
+".ch-history-month{font-size:12px;letter-spacing:.06em;color:#748092;font-weight:800;margin:14px 4px 6px}",
+".ch-history-item{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;align-items:baseline;text-align:left}",
+".ch-history-item .ch-history-date{grid-column:1;grid-row:1;color:#748092;font-size:12px;font-weight:700;white-space:nowrap}",
+".ch-history-item strong{grid-column:2;grid-row:1;font-size:14px}",
+".ch-history-item>span:not(.ch-history-date){grid-column:2;grid-row:2;font-size:12px;color:#6b7786;margin-top:2px}",
+".ch-history-item .ch-history-more{position:absolute;top:6px;right:6px;width:34px;height:34px;border:0;border-radius:9px;background:transparent;color:#5b6b7c;font-size:20px;font-weight:800}",
 ".ch-history-detail{position:fixed;inset:0;z-index:10100;background:#10182877;display:flex;align-items:flex-end}.ch-history-sheet{background:#fff;width:100%;max-height:78dvh;overflow:auto;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom,0px))}.ch-history-sheet h2{font-size:19px;margin:0 0 6px}.ch-history-sheet p{font-size:13px;color:#687586}.ch-history-stop{padding:10px 0;border-bottom:1px solid #edf0f3;font-size:13px}.ch-history-stop b{display:block;margin-bottom:3px}.ch-history-actions{display:flex;gap:8px;margin-top:16px}.ch-history-actions button{flex:1;min-height:44px;border-radius:10px;border:1px solid #d8e0e9;background:#fff;font-weight:700}.ch-history-actions .primary{background:#1874ff;color:#fff;border:0}",
 ".ch-back{position:fixed;z-index:8900;top:calc(12px + env(safe-area-inset-top,0px));left:12px;min-height:42px;border:0;border-radius:12px;background:#fff;color:#17212b;padding:0 14px;box-shadow:0 3px 14px #14202e30;font-weight:700}",
 "#routeDelivered,#routeFailed{display:flex!important;align-items:center;justify-content:center;min-height:48px!important;font-size:0!important;padding:5px!important;border-radius:12px!important}#routeDelivered svg,#routeFailed svg{width:29px;height:29px;display:block}#routeDelivered{background:#e9f8ef!important;border:1px solid #b8e8c8!important;color:#159447!important}#routeFailed{background:#fff0f0!important;border:1px solid #f1c3c3!important;color:#d83232!important}.route-actions{grid-template-columns:1fr 1fr!important}",
@@ -808,10 +817,33 @@ if(typeof routeSave==="function"){
 }
 function dateLabel(v){const d=new Date(v);return Number.isNaN(d.getTime())?"Data não informada":d.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"short",year:"numeric"})}
 function drawer(show){$("circuitDrawer").hidden=!show;if(show)window.refreshHistory()}
+window.gamaRouteOpenDrawer=drawer;
+function historyMonthKey(v){const d=new Date(v);if(Number.isNaN(d.getTime()))return "";return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");}
+function historyMonthLabel(v){
+ const d=new Date(v);if(Number.isNaN(d.getTime()))return "Sem data";
+ const now=new Date();
+ if(d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth())return "Início deste mês";
+ return d.toLocaleDateString("pt-BR",{month:"short",year:"numeric"});
+}
+function historyItemName(item){
+ const d=new Date(item.createdAt||item.finishedAt);
+ if(Number.isNaN(d.getTime()))return "Rota";
+ return d.toLocaleDateString("pt-BR",{weekday:"long"});
+}
 function refreshHistory(){
  const list=$("chHistoryList");if(!list)return;list.replaceChildren();const items=historyItems();
  if(!items.length){const p=document.createElement("div");p.className="ch-empty";p.textContent="As rotas finalizadas ou interrompidas aparecerão aqui, organizadas por data.";list.append(p);return}
- items.forEach((item,i)=>{const b=document.createElement("button");b.type="button";b.className="ch-history-item";const d=document.createElement("strong");d.textContent=dateLabel(item.createdAt||item.finishedAt);const s=document.createElement("span");s.textContent=(item.total||item.stops?.length||0)+" paradas • "+(item.delivered||0)+" entregues • "+(item.failed||0)+" não entregues";b.append(d,s);b.onclick=()=>showHistory(item);list.append(b)})
+ let lastMonth="";
+ items.forEach((item,i)=>{
+  const key=historyMonthKey(item.createdAt||item.finishedAt);
+  if(key&&key!==lastMonth){lastMonth=key;const h=document.createElement("div");h.className="ch-history-month";h.textContent=historyMonthLabel(item.createdAt||item.finishedAt);list.append(h);}
+  const b=document.createElement("button");b.type="button";b.className="ch-history-item";
+  const d=new Date(item.createdAt||item.finishedAt);
+  const date=document.createElement("span");date.className="ch-history-date";date.textContent=Number.isNaN(d.getTime())?"—":d.toLocaleDateString("pt-BR",{day:"2-digit",month:"short"});
+  const name=document.createElement("strong");name.textContent=historyItemName(item);
+  const s=document.createElement("span");s.textContent=(item.total||item.stops?.length||0)+" paradas • "+(item.delivered||0)+" entregues • "+(item.failed||0)+" não entregues";
+  b.append(date,name,s);b.onclick=()=>showHistory(item);list.append(b);
+ });
 }
 window.refreshHistory=refreshHistory; // exposta para installHistoryActions decorá-la (a IIFE não a enxerga fora do escopo)
 // installHistoryActions (outra IIFE) também usa estes nomes — o botão ⋮ e as
@@ -828,9 +860,14 @@ function makeHome(){
  home.innerHTML='<div class="ch-map-wrap"><div id="circuitHomeMap" aria-label="Mapa principal"></div><div class="ch-top"><button class="ch-menu" id="chOpenDrawer" aria-label="Abrir menu">☰</button><div class="ch-brand">Gama Route<small>Mapa de entregas</small></div></div><button class="ch-location" id="chRecenter" aria-label="Centralizar mapa">◎</button><div class="ch-bottom"><button class="ch-add" id="chAddRoute">＋ Adicionar nova rota</button></div></div>';
  document.body.append(home);
  const dr=document.createElement("div");dr.id="circuitDrawer";dr.hidden=true;
- dr.innerHTML='<aside class="ch-drawer" aria-label="Menu de rotas"><div class="ch-drawer-head"><strong>Minhas rotas</strong><button class="ch-close" id="chCloseDrawer" aria-label="Fechar menu">×</button></div><button class="ch-new" id="chNewRoute">＋ Adicionar nova rota</button><div class="ch-history-head"><div class="ch-history-title">HISTÓRICO DE ROTAS</div><button class="ch-clear-history" id="chClearHistory" type="button">Limpar histórico</button></div><div class="ch-history-list" id="chHistoryList"></div></aside>';
+ dr.innerHTML='<aside class="ch-drawer" aria-label="Menu de rotas"><div class="ch-account"><div class="ch-account-info"><strong id="chAccountEmail">jardellgama13@gmail.com</strong><small>Conta Gama Drive • Gama Route</small></div><div class="ch-account-actions"><button class="ch-icon-btn" id="chOpenHelp" type="button" aria-label="Ajuda">?</button><button class="ch-icon-btn" id="chOpenSettings" type="button" aria-label="Configurações">⚙</button></div></div><div class="ch-drawer-head"><strong>Minhas rotas</strong><button class="ch-close" id="chCloseDrawer" aria-label="Fechar menu">×</button></div><button class="ch-new" id="chNewRoute">＋ Criar rota</button><div class="ch-history-head"><div class="ch-history-title">HISTÓRICO DE ROTAS</div><button class="ch-clear-history" id="chClearHistory" type="button">Limpar histórico</button></div><div class="ch-history-list" id="chHistoryList"></div></aside>';
  document.body.append(dr);
  $("chOpenDrawer").onclick=()=>drawer(true);$("chCloseDrawer").onclick=()=>drawer(false);dr.addEventListener("click",e=>{if(e.target===dr)drawer(false)});
+ /* E-mail da conta, quando a sessão do Gama Drive o informa; senão, o e-mail da
+    conta usada no aparelho (o mesmo exibido nas telas de referência). */
+ try{const auth=JSON.parse(localStorage.getItem("shopeeRouteAuth")||"null");const em=auth&&(auth.email||auth.userEmail||auth.user?.email);if(em)$("chAccountEmail").textContent=em;}catch(_){}
+ $("chOpenSettings").onclick=()=>{drawer(false);if(typeof window.gamaRouteOpenSettings==="function")window.gamaRouteOpenSettings();};
+ $("chOpenHelp").onclick=()=>{drawer(false);if(typeof window.shopeeSheet==="function"){window.shopeeSheet("Ajuda",(sh,close)=>{const p=document.createElement("p");p.className="hint";p.textContent="Gama Route v169. Importe a planilha da Shopee, monte a rota e acompanhe as entregas no mapa. As rotas ficam salvas neste aparelho e sincronizam com a nuvem do Gama Drive.";sh.append(p);const b=document.createElement("button");b.type="button";b.className="route-edit-save";b.textContent="Fechar";b.onclick=close;sh.append(b);});}};
  $("chAddRoute").onclick=beginNewRoute;$("chNewRoute").onclick=beginNewRoute;
  $("chClearHistory").onclick=()=>{
   const items=historyItems();
@@ -840,6 +877,56 @@ function makeHome(){
  };
 $("chRecenter").onclick=()=>locateHome(true);
  window.refreshHistory();
+}
+/* ---------- troca entre a tela inicial (visão geral da rota) e Adicionar ---------- */
+/* A visão geral da rota é a tela inicial: mapa, busca, resumo e lista. Sem rota
+   ativa ela abre vazia, com os atalhos para criar uma. */
+function showRouteHome(push){
+ const screen=$("routeScreen"),main=document.querySelector("main");
+ if(!screen||!main)return;
+ $("circuitHome").hidden=true;
+ main.classList.add("hidden");
+ screen.classList.remove("hidden");
+ document.body.classList.add("route-home");
+ try{window.scrollTo(0,0);}catch(_){}
+ const canvas=$("routeMapCanvas");
+ canvas?.classList.add("map-visible");
+ if($("routeToggleMap"))$("routeToggleMap").textContent="Ocultar mapa";
+ if(typeof window.refreshRouteHomeState==="function")window.refreshRouteHomeState();
+ if(typeof window.gamaRouteEnsureRouteMap==="function")window.gamaRouteEnsureRouteMap();
+ if(push){try{if(!history.state||history.state.shopeeRoute!=="route-home")history.pushState({shopeeRoute:"route-home"},"","#rota");}catch(_){}}
+}
+/* Adicionar: a antiga tela inicial (importar planilha, adicionar pacote e resumo),
+   agora uma tela à parte, aberta pela barra de busca, pelo ＋ ou por Criar rota. */
+function showAddScreen(section){
+ const main=document.querySelector("main"),screen=$("routeScreen");
+ if(!main)return;
+ screen?.classList.add("hidden");
+ document.body.classList.remove("route-home");
+ main.classList.remove("hidden");
+ try{window.scrollTo(0,0);}catch(_){}
+ if(section==="manual"){
+  const form=$("stopForm");
+  if(form&&form.classList.contains("hidden")){form.classList.remove("hidden");const t=$("toggleManualForm");if(t)t.textContent="Fechar";}
+  setTimeout(()=>$("geoapifyAddressSearch")?.focus(),80);
+ }else if(section==="import"){
+  const panel=$("importPanel"),toggle=$("toggleImportPanel");
+  if(panel&&toggle&&panel.classList.contains("is-collapsed"))toggle.click();
+  setTimeout(()=>$("importPanel")?.scrollIntoView({block:"start"}),60);
+ }
+ try{if(!history.state||history.state.shopeeRoute!=="add")history.pushState({shopeeRoute:"add"},"","#adicionar");}catch(_){}
+}
+window.gamaRouteShowRouteHome=showRouteHome;
+window.gamaRouteShowAddScreen=showAddScreen;
+function wireRouteHome(){
+ const back=$("backToRouteHome");
+ if(back&&!back.dataset.bound){back.dataset.bound="true";back.onclick=()=>showRouteHome(true);}
+ const edit=$("routeFloatEdit");
+ if(edit&&!edit.dataset.bound){edit.dataset.bound="true";edit.onclick=()=>showAddScreen("manual");}
+ const layers=$("routeFloatLayers");
+ if(layers&&!layers.dataset.bound){layers.dataset.bound="true";layers.onclick=()=>{if(typeof routeToggleMapDark==="function")routeToggleMapDark();};}
+ const center=$("routeFloatCenter");
+ if(center&&!center.dataset.bound){center.dataset.bound="true";center.onclick=()=>{routeFollowMap=true;const p=routeCurrentPosition||activeRoute?.start;if(p&&typeof routeMap!=="undefined"&&routeMap){routeMap.setView([p.lat,p.lng],17,{animate:true});if(routeNavigating&&typeof routeMap.setBearing==="function")routeMap.setBearing(-routeHeading);}else if(typeof window.gamaRouteEnsureRouteMap==="function")window.gamaRouteEnsureRouteMap();};}
 }
 function beginNewRoute(){
  drawer(false);
@@ -866,8 +953,7 @@ function beginNewRoute(){
   try{if(typeof registerDeletedStops==="function")registerDeletedStops(stops.map(s=>s&&s._syncId));}catch(_){}
   localStorage.removeItem(A);stops=[];localStorage.setItem("shopeeRouteStops","[]");try{save();}catch(_){try{render();}catch(__){}}
  }
- $("routeScreen").classList.add("hidden");$("circuitHome").hidden=true;document.querySelector("main").classList.remove("hidden");
- window.scrollTo(0,0);$("stopForm")?.classList.remove("hidden");if($("toggleManualForm"))$("toggleManualForm").textContent="Fechar";
+ showAddScreen("manual");
  window.refreshHistory();
 }
 async function exportHistoryExcel(item){
@@ -907,15 +993,20 @@ function reopenSnapshot(item){
  previousActive=activeRoute?JSON.parse(JSON.stringify(activeRoute)):null;
  historyViewItemId=String(item.id||item.createdAt||item.finishedAt);activeRoute=JSON.parse(JSON.stringify(item.routeSnapshot));activeRoute.finishedAt=null;activeRoute.historyViewedAt=new Date().toISOString();
  routeSelectedId=activeRoute.stops.find(s=>s.status==="pending")?.id||activeRoute.stops[0]?.id||null;historyView=true;
- $("circuitHome").hidden=true;$("routeTitle").textContent="Histórico • "+dateLabel(item.createdAt||item.finishedAt);if(location.hash!=="#route-screen")history.pushState({shopeeRoute:"screen"},"","#route-screen");$("routeScreen").classList.remove("hidden");document.querySelector("main").classList.add("hidden");
+ $("circuitHome").hidden=true;$("routeTitle").textContent="Histórico • "+dateLabel(item.createdAt||item.finishedAt);if(location.hash!=="#route-screen")history.pushState({shopeeRoute:"screen"},"","#route-screen");$("routeScreen").classList.remove("hidden");document.querySelector("main").classList.add("hidden");document.body.classList.add("route-home");$("routeMapCanvas")?.classList.add("map-visible");
  routeInitMap().then(()=>{routeRender();routeDraw()}).catch(e=>console.warn("Não foi possível abrir o mapa do histórico:",e));addHomeBack();
 }
 function addHomeBack(){
  if($("chBackHome"))return;const b=document.createElement("button");b.id="chBackHome";b.className="ch-back";b.textContent="← Mapa";b.onclick=()=>{
   window.gamaRouteConsumeRouteScreenEntry?.();
-  persistHistoryView();routePauseNavigation?.();routeStopGPS?.();$("routeScreen").classList.add("hidden");$("circuitHome").hidden=true;document.querySelector("main").classList.remove("hidden");
+  persistHistoryView();routePauseNavigation?.();routeStopGPS?.();
   if(historyView){activeRoute=previousActive;historyView=false;historyViewItemId=null;$("chBackHome")?.remove()}
-  b.remove();window.refreshHistory();setTimeout(()=>homeMap?.invalidateSize(),100);
+  b.remove();
+  if(typeof window.gamaRouteShowRouteHome==="function")window.gamaRouteShowRouteHome(false);
+  else{$("routeScreen").classList.add("hidden");$("circuitHome").hidden=true;document.querySelector("main").classList.remove("hidden");}
+  if(typeof routeRender==="function")routeRender();
+  if(typeof window.gamaRouteEnsureRouteMap==="function")window.gamaRouteEnsureRouteMap();
+  window.refreshHistory();setTimeout(()=>homeMap?.invalidateSize(),100);
  };document.body.append(b);
 }
 async function initHomeMap(){
@@ -957,17 +1048,19 @@ function captureHistorySnapshot(){
 function boot(){
  makeHome();outcomeIcons();captureHistorySnapshot();
  const top=$("routeScreen")?.querySelector(".route-topline");if(top&&!$("chRouteMenu")){const m=document.createElement("button");m.id="chRouteMenu";m.type="button";m.className="subtle";m.textContent="☰";m.setAttribute("aria-label","Abrir menu de rotas");m.onclick=()=>drawer(true);top.prepend(m)}
- $("closeRouteScreen")?.addEventListener("click",()=>setTimeout(()=>{if(historyView){persistHistoryView();activeRoute=previousActive;historyView=false;historyViewItemId=null;$("chBackHome")?.remove()}$("routeScreen").classList.add("hidden");$("circuitHome").hidden=true;document.querySelector("main").classList.remove("hidden");window.refreshHistory();homeMap?.invalidateSize()},0));
- $("finishRoute")?.addEventListener("click",()=>setTimeout(()=>{if($("routeScreen").classList.contains("hidden")||activeRoute?.finishedAt){window.gamaRouteConsumeRouteScreenEntry?.();$("routeScreen").classList.add("hidden");$("circuitHome").hidden=true;document.querySelector("main").classList.remove("hidden")}window.refreshHistory()},0));
+ $("closeRouteScreen")?.addEventListener("click",()=>setTimeout(()=>{if(historyView){persistHistoryView();activeRoute=previousActive;historyView=false;historyViewItemId=null;$("chBackHome")?.remove()}if(typeof window.gamaRouteShowRouteHome==="function")window.gamaRouteShowRouteHome(false);else{$("routeScreen").classList.add("hidden");$("circuitHome").hidden=true;document.querySelector("main").classList.remove("hidden");}window.refreshHistory();homeMap?.invalidateSize()},0));
+ $("finishRoute")?.addEventListener("click",()=>setTimeout(()=>{if($("routeScreen").classList.contains("hidden")||activeRoute?.finishedAt){window.gamaRouteConsumeRouteScreenEntry?.();if(typeof window.gamaRouteShowRouteHome==="function")window.gamaRouteShowRouteHome(false);else{$("routeScreen").classList.add("hidden");$("circuitHome").hidden=true;document.querySelector("main").classList.remove("hidden");}}window.refreshHistory()},0));
  const savedRoute=(()=>{try{return JSON.parse(localStorage.getItem("shopeeRouteActivePlan")||"null")}catch(_){return null}})();
  if(savedRoute&&!savedRoute.finishedAt){
   // Há uma rota em andamento: NÃO volta para a tela inicial. Mantém a tela da rota
   // já restaurada por app.js (routeRestoreActiveScreen), com a parada atual e o progresso.
   $("circuitHome").hidden=true;document.querySelector("main").classList.add("hidden");
   if(typeof routeRestoreActiveScreen==="function")routeRestoreActiveScreen();
- }else{
-  $("routeScreen").classList.add("hidden");document.querySelector("main").classList.remove("hidden");$("circuitHome").hidden=true;
  }
+ // A visão geral da rota é a tela inicial: abre sempre nela (com a rota em
+ // andamento, se houver; vazia, com os atalhos para criar uma, se não houver).
+ wireRouteHome();
+ showRouteHome(false);
  $("openRouteHistory")?.addEventListener("click",()=>drawer(true));
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
@@ -1161,7 +1254,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
    copy.stops=(copy.stops||[]).map(s=>({...s,status:"pending",updatedAt:null,failureReason:""}));
    activeRoute=copy;historyView=false;previousActive=null;routeSelectedId=copy.stops[0]?.id||null;
    if(typeof routeSave==="function")routeSave();
-   overlay.remove();$("circuitHome").hidden=true;if(location.hash!=="#route-screen")history.pushState({shopeeRoute:"screen"},"","#route-screen");$("routeScreen").classList.remove("hidden");document.querySelector("main").classList.add("hidden");
+   overlay.remove();$("circuitHome").hidden=true;if(location.hash!=="#route-screen")history.pushState({shopeeRoute:"screen"},"","#route-screen");$("routeScreen").classList.remove("hidden");document.querySelector("main").classList.add("hidden");document.body.classList.add("route-home");$("routeMapCanvas")?.classList.add("map-visible");
    routeInitMap().then(()=>{routeRender();routeDraw();}).catch(e=>alert(e.message||String(e)));
    addHomeBack();
   });

@@ -27,6 +27,8 @@ function detailsSheet(){
 }
 const acts=document.querySelector(".route-actions");
 if(acts){const d=mk("button","secondary route-wide","⚙ Detalhes da parada");d.type="button";d.onclick=detailsSheet;acts.append(d);}
+/* Exposto para a linha "Adicionar notas" do cartão da parada (app.js). */
+window.shopeeStopDetails=detailsSheet;
 const baseShort=window.routeOptimizeShorter;
 window.routeOptimizeShorter=(list,start)=>{
  const first=list.filter(s=>s.priority==="first"),last=list.filter(s=>s.priority==="last"),mid=list.filter(s=>s.priority!=="first"&&s.priority!=="last");
@@ -48,11 +50,7 @@ window.routeRender=function(){
 const foot=document.querySelector(".route-footer-actions");
 if(foot){
  const b=mk("button","secondary route-wide","⇪ Compartilhar rota");b.type="button";
- b.onclick=async()=>{
-  if(!activeRoute)return;
-  const text="Rota Shopee — "+routePending().length+" paradas pendentes\n"+routePending().map((s,i)=>(i+1)+". "+s.address+(s.neighborhood?" — "+s.neighborhood:"")).join("\n");
-  try{if(navigator.share)await navigator.share({title:"Rota Shopee",text});else{await navigator.clipboard.writeText(text);alert("Rota copiada.");}}catch(_){}
- };
+ b.onclick=()=>{if(typeof window.shopeeShareRoute==="function")window.shopeeShareRoute();};
  foot.append(b);
 }
 const imp=$("importButton");

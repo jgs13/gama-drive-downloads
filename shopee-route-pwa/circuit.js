@@ -26,6 +26,10 @@ window.routeStartNavigation=async function(){
   const stop=routeCurrentStop();if(!stop)throw new Error("Não há paradas pendentes.");
   routeCurrentPosition=await routeGetPosition();
   routeNavigating=true;routeFollowMap=true;
+  /* Balão do modo de navegação (Configurações): ligado = o cartão da parada fica
+     visível durante a navegação; desligado = ele recolhe para não cobrir o mapa. */
+  const balloon=window.gamaRouteSettings?window.gamaRouteSettings.get().navBalloon!==false:true;
+  const card=$("routeCurrentCard");if(card){card.classList.toggle("is-collapsed",!balloon);$("routeSheetHandle")?.setAttribute("aria-expanded",String(balloon));}
   $("routeStartNavigation").disabled=true;$("routeStopNavigation").disabled=false;
   const gl=$("routeGuidanceLabel");if(gl)gl.textContent="CALCULANDO ROTA";const gi=$("routeInstruction");if(gi)gi.textContent="Calculando caminho pelas ruas...";
   routeStartGPS();
@@ -81,7 +85,7 @@ function insertStop(it,number){
  if(!activeRoute)return;
  const d=geoapifyAddressData(it),lat=Number(it.lat),lng=Number(it.lon),addr=it.formatted||it.address_line1;
  const num=number||nextNumber();
- const stop={id:"m"+Date.now(),stopNumber:num,address:addr,neighborhood:d.neighborhood||"",observation:"",packages:1,lat,lng,status:"pending",sourceIndexes:[]};
+ const stop={id:"m"+Date.now(),stopNumber:num,address:addr,neighborhood:d.neighborhood||"",city:d.city||"Anápolis",zipcode:d.postal||"",observation:"",packages:1,lat,lng,status:"pending",sourceIndexes:[],originalIndex:null};
  const pend=routePending();let from=routeCurrentPosition||activeRoute.start,best=0,bestCost=Infinity;
  for(let i=0;i<=pend.length;i++){
   const a=i===0?from:{lat:pend[i-1].lat,lng:pend[i-1].lng},n=pend[i];
@@ -97,14 +101,96 @@ function insertStop(it,number){
 const foot=document.querySelector(".route-footer-actions");
 if(foot){const b=document.createElement("button");b.type="button";b.className="secondary route-wide";b.textContent="+ Adicionar parada à rota";b.onclick=addStopSheet;foot.prepend(b);}
 if($("rebuildRoute"))$("rebuildRoute").textContent="Otimizar paradas pendentes";
+/* Compartilhar rota (texto com a lista de endereços; o compartilhamento em
+   tempo real precisaria de um servidor e não existe nesta versão). */
+window.shopeeShareRoute=async()=>{
+ if(!activeRoute)return;
+ const text="Rota Gama Route — "+routePending().length+" paradas pendentes\n"+routePending().map((s,i)=>(i+1)+". "+s.address+(s.neighborhood?" — "+s.neighborhood:"")).join("\n");
+ try{if(navigator.share)await navigator.share({title:"Rota Gama Route",text});else{await navigator.clipboard.writeText(text);alert("Rota copiada.");}}catch(_){}
+};
+const shareBtn=$("routeShareLive");
+if(shareBtn)shareBtn.onclick=()=>window.shopeeShareRoute();
+/* Carregar veículo: checklist na ordem inversa da entrega — a última parada
+   entra primeiro no veículo. O progresso fica salvo na rota ativa. */
+const loadBtn=$("routeLoadVehicle");
+if(loadBtn)loadBtn.onclick=()=>{
+ if(!activeRoute)return;
+ const items=[...activeRoute.stops].reverse();
+ sheet("Carregar veículo",(sh,close)=>{
+  const info=document.createElement("p");info.className="hint";info.textContent="Carregue na ordem inversa da entrega: a última parada entra primeiro no veículo.";
+  sh.append(info);
+  const state=activeRoute.loadCheck||(activeRoute.loadCheck={});
+  const list=document.createElement("div");list.className="load-check-list";
+  const update=()=>{const done=items.filter(s=>state[s.id]).length;loadBtn.textContent=done===items.length&&items.length?"✓ Veículo carregado":"▣ Carregar veículo"+(done?" ("+done+"/"+items.length+")":"");};
+  items.forEach((s,i)=>{
+   const row=document.createElement("label");row.className="load-check-row";
+   const cb=document.createElement("input");cb.type="checkbox";cb.checked=!!state[s.id];
+   cb.onchange=()=>{state[s.id]=cb.checked;routeSave();update();};
+   const tx=document.createElement("span");
+   const n=document.createElement("strong");n.textContent=(i+1)+"º a carregar — "+s.address;
+   const d=document.createElement("small");d.textContent=(s.neighborhood?s.neighborhood+" • ":"")+s.packages+" pacote(s)";
+   tx.append(n,d);row.append(cb,tx);list.append(row);
+  });
+  sh.append(list);update();
+  const done=document.createElement("button");done.type="button";done.className="route-edit-save";done.textContent="Concluir";done.style.marginTop="12px";done.onclick=close;sh.append(done);
+ });
+};
 const lp=document.querySelector(".route-list-panel"),listEl=$("routeStopsList");
-if(lp&&listEl){const f=document.createElement("input");f.id="routeFilter";f.type="search";f.className="route-filter";f.placeholder="Buscar parada (rua, bairro, número)";f.oninput=applyFilter;listEl.before(f);}
+/* Barra "Adicione ou busque" da tela inicial: o texto filtra a lista; ＋ abre
+   Adicionar (importar ou manual); ⋮ abre o menu de atalhos da rota. */
+const filterEl=$("routeFilter");
+if(filterEl)filterEl.addEventListener("input",applyFilter);
+const searchAddBtn=$("routeSearchAdd");
+if(searchAddBtn)searchAddBtn.onclick=()=>{if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("manual");};
+const searchMenuBtn=$("routeSearchMenu");
+if(searchMenuBtn)searchMenuBtn.onclick=openRouteSearchMenu;
+function openRouteSearchMenu(){
+ sheet("Opções da rota",(sh,close)=>{
+  const mk=(label,fn)=>{const b=document.createElement("button");b.type="button";b.className="route-edit-option";b.textContent=label;b.onclick=()=>{close();fn();};sh.append(b);};
+  mk("Importar planilha",()=>{if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("import");});
+  mk("Adicionar pacote",()=>{if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("manual");});
+  mk("Adicionar parada à rota",()=>{if(typeof activeRoute!=="undefined"&&activeRoute)addStopSheet();else if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("manual");});
+  mk("Ver rota inteira no mapa",()=>{if(typeof window.gamaRouteFitRoute==="function")window.gamaRouteFitRoute();});
+  mk("Endereços no mapa: "+(routeAddressLabelsVisible?"ligados":"desligados"),()=>{routeAddressLabelsVisible=!routeAddressLabelsVisible;localStorage.setItem("shopeeRouteAddressLabels",String(routeAddressLabelsVisible));if(typeof routeDraw==="function")routeDraw();});
+  mk("Texto dos endereços: "+(routeAddressBold?"negrito":"normal"),()=>{routeAddressBold=!routeAddressBold;localStorage.setItem("shopeeRouteAddressBold",String(routeAddressBold));if(typeof routeDraw==="function")routeDraw();});
+  mk("Configurações",()=>{if(typeof window.gamaRouteOpenSettings==="function")window.gamaRouteOpenSettings();});
+  mk("Histórico de rotas",()=>{if(typeof window.gamaRouteOpenDrawer==="function")window.gamaRouteOpenDrawer(true);else $("openRouteHistory")?.click();});
+ });
+}
 function applyFilter(){const q=($("routeFilter")?.value||"").trim().toLowerCase();[...listEl.children].forEach(r=>r.style.display=q&&!r.textContent.toLowerCase().includes(q)?"none":"");}
+/* Estado vazio da tela inicial: sem rota ativa, mostra os atalhos para criar
+   uma; com pacotes aguardando, oferece preparar a rota direto daqui. */
+function refreshRouteHomeState(){
+ const box=$("routeEmptyState");if(!box)return;
+ if(typeof activeRoute!=="undefined"&&activeRoute&&!activeRoute.finishedAt){box.hidden=true;return;}
+ box.hidden=false;
+ const draft=(typeof stops!=="undefined"&&Array.isArray(stops))?stops:[];
+ const text=$("routeEmptyText"),prep=$("routeEmptyPrepare");
+ if(draft.length){
+  if(text)text.textContent="Você tem "+draft.length+" pacote(s) aguardando. Prepare a rota para ver o mapa e a lista de paradas.";
+  if(prep)prep.hidden=false;
+ }else{
+  if(text)text.textContent="Nenhuma rota por aqui ainda. Importe a planilha da Shopee ou adicione os pacotes.";
+  if(prep)prep.hidden=true;
+ }
+ const startRow=$("routeStartRow");if(startRow)startRow.hidden=true;
+}
+window.refreshRouteHomeState=refreshRouteHomeState;
+(function wireEmptyState(){
+ const imp=$("routeEmptyImport"),add=$("routeEmptyAdd"),prep=$("routeEmptyPrepare");
+ if(imp&&!imp.dataset.bound){imp.dataset.bound="true";imp.onclick=()=>{if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("import");};}
+ if(add&&!add.dataset.bound){add.dataset.bound="true";add.onclick=()=>{if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("manual");};}
+ if(prep&&!prep.dataset.bound){prep.dataset.bound="true";prep.onclick=async()=>{try{await routePrepare();}catch(_){}if(typeof activeRoute==="undefined"||!activeRoute){if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("import");}};}
+})();
 const fmt=t=>new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
 function dur(ms){const m=Math.round(ms/60000);return m<60?m+" min":Math.floor(m/60)+"h"+String(m%60).padStart(2,"0");}
 function eta(){
+ /* Velocidade média e tempo na parada seguem as Configurações (tipo de veículo
+    e tempo médio na parada); o fator 1,35 corrige a distância em linha reta. */
+ const speed=(typeof window.gamaRouteVehicleSpeed==="function"?window.gamaRouteVehicleSpeed():6.9)||6.9;
+ const stopMs=(typeof window.gamaRouteStopMinutes==="function"?window.gamaRouteStopMinutes():2)*60000;
  let p=routeCurrentPosition||activeRoute.start,t=Date.now(),m=0;const map={};
- routePending().forEach(s=>{const d=routeDistance(p,s)*1.35;m+=d;t+=d/6.9*1000+120000;map[s.id]=t;p={lat:s.lat,lng:s.lng};});
+ routePending().forEach(s=>{const d=routeDistance(p,s)*1.35;m+=d;t+=d/speed*1000+stopMs;map[s.id]=t;p={lat:s.lat,lng:s.lng};});
  return {map,km:m/1000,end:t};
 }
 function drag(){
@@ -131,13 +217,22 @@ function drag(){
 const baseRender=window.routeRender;
 window.routeRender=function(){
  baseRender();
+ refreshRouteHomeState();
  if(!activeRoute)return;
  const e=eta(),rows=listEl.children;
  activeRoute.stops.forEach((s,i)=>{
-  const info=rows[i]?.querySelector(".route-stop-info");
-  if(info&&e.map[s.id]){const p=document.createElement("p");p.className="route-eta";p.textContent="Chegada prevista ~"+fmt(e.map[s.id]);info.append(p);}
+  const etaEl=rows[i]?.querySelector(".route-stop-eta");
+  if(etaEl)etaEl.textContent=e.map[s.id]?fmt(e.map[s.id]):"";
  });
- if(routePending().length)$("routeSummary").textContent+=" • ≈ "+e.km.toFixed(1).replace(".",",")+" km • ~"+dur(e.end-Date.now())+" restantes";
+ if(routePending().length){
+  $("routeSummary").textContent="Término: "+fmt(e.end)+" • "+activeRoute.stops.length+" paradas • "+e.km.toFixed(1).replace(".",",")+" km";
+  const pill=$("routeFinishPill");
+  if(pill){pill.hidden=false;pill.textContent="⚑ "+fmt(e.end);}
+ }else{
+  const pill=$("routeFinishPill");if(pill)pill.hidden=true;
+ }
+ const loadBtn2=$("routeLoadVehicle");
+ if(loadBtn2){const st=activeRoute.loadCheck||{};const done=activeRoute.stops.filter(s=>st[s.id]).length;loadBtn2.textContent=done&&done===activeRoute.stops.length?"✓ Veículo carregado":"▣ Carregar veículo"+(done?" ("+done+"/"+activeRoute.stops.length+")":"");}
  const cur=routeCurrentStop();if(cur)$("routeStopPosition").textContent="Parada "+(cur.stopNumber||"—");
  applyFilter();drag();
 };
