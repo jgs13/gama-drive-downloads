@@ -1505,6 +1505,17 @@ function routeToggleMapDark(){
  }
  routeDraw();
 }
+/* (v176) Forçar o mapa em tela cheia com estilo inline: o estilo inline vence
+   qualquer regra antiga da folha de estilos (ex.: o 52dvh do styles.css que
+   cortou o mapa no print da v175, quando o aparelho serviu CSS desatualizado).
+   O mesmo já está inline no index.html; aqui vale mesmo se o HTML estiver
+   desatualizado e só o JS for novo. Chamar antes de criar o Leaflet, para ele
+   já medir o tamanho certo na inicialização. */
+function routeForceMapFullscreen(){
+ const screen=$("routeScreen"),canvas=$("routeMapCanvas");
+ if(screen){screen.style.position="fixed";screen.style.inset="0";}
+ if(canvas){canvas.style.position="absolute";canvas.style.inset="0";canvas.style.width="100%";canvas.style.height="100%";}
+}
 async function routeInitMap(){
  if(routeMap||routeMapInitializing)return;
  routeMapInitializing=true;
@@ -1512,10 +1523,12 @@ async function routeInitMap(){
  /* Sem rota ativa (tela inicial vazia): centra na posição do GPS ou em Anápolis. */
  const start=activeRoute?.start||routeCurrentPosition||{lat:-16.3281,lng:-48.9530};
  const L=await loadLeaflet();if(!routeMap){
+  routeForceMapFullscreen();
   routeMap=L.map("routeMapCanvas",{zoomControl:true,scrollWheelZoom:true,rotate:!!L.Map.prototype.setBearing,bearing:0,rotateControl:false}).setView([start.lat,start.lng],activeRoute?17:13);
-  /* Zoom no canto superior direito e atribuição no superior esquerdo (v173):
-     a folha inferior cobre a parte de baixo do mapa em tela cheia, e no topo
-     o cabeçalho do Gama Drive cobre os ~70px de cima (o CSS afasta os cantos). */
+  /* Zoom no canto superior direito e atribuição no superior esquerdo (v173);
+     a folha inferior cobre a parte de baixo do mapa em tela cheia. (v176) O
+     cabeçalho do Gama Drive fica fora da WebView, então o CSS encosta os
+     cantos no topo do mapa (10px), sem a folga de 76px da v171. */
   if(routeMap.zoomControl)routeMap.zoomControl.setPosition("topright");
   if(routeMap.attributionControl)routeMap.attributionControl.setPosition("topleft");
   routeMapTileLayer=routeCreateTileLayer(L).addTo(routeMap);
@@ -1560,6 +1573,7 @@ async function routeInitMap(){
 /* Garantir o mapa da tela inicial: cria uma vez, depois só atualiza o tamanho. */
 window.gamaRouteEnsureRouteMap=function(){
  if(routeMap){
+  routeForceMapFullscreen();
   /* (v175) Rajada de invalidações enquanto a tela assenta: a WebView pode
      mudar de tamanho logo depois da abertura, e um único invalidate (150ms)
      às vezes lia o tamanho antes dele assentar, deixando áreas cinzas. */

@@ -32,7 +32,7 @@
     ".ex-note{font-size:13px;opacity:.8;margin:6px 0;line-height:1.4}" +
     ".ex-failed{max-height:140px;overflow:auto;font-size:13px;opacity:.85;border:1px solid rgba(128,128,128,.35);border-radius:10px;padding:8px 10px;margin-top:8px;white-space:pre-wrap}" +
     ".ex-routefilter{display:grid;gap:6px;margin:8px 0}" +
-    ".ex-mapnote{position:absolute;top:calc(env(safe-area-inset-top,0px) + 150px);left:12px;right:76px;z-index:999;max-width:340px;margin:0;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.94);box-shadow:0 2px 10px #0002;font-size:12px;line-height:1.35;color:#33465c;pointer-events:none}";
+    ".ex-mapnote{position:absolute;top:calc(env(safe-area-inset-top,0px) + 96px);left:12px;right:76px;z-index:999;max-width:340px;margin:0;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.94);box-shadow:0 2px 10px #0002;font-size:12px;line-height:1.35;color:#33465c;pointer-events:none}";
   document.head.appendChild(css);
 
   /* ---------- utilidades ---------- */

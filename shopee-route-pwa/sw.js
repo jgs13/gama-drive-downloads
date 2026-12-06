@@ -1,5 +1,5 @@
-const CACHE="shopee-route-v175",RUNTIME="shopee-route-runtime-v1";
-const CORE=["./","./index.html","./styles.css?v=175","./app.js?v=175","./sync.js","./circuit.js?v=175","./circuit.css?v=175","./spoke.js","./extras.js","./settings.js","./manifest.webmanifest","./icons/icon.svg"];
+const CACHE="shopee-route-v176",RUNTIME="shopee-route-runtime-v1";
+const CORE=["./","./index.html","./styles.css?v=176","./app.js?v=176","./sync.js","./circuit.js?v=176","./circuit.css?v=176","./spoke.js","./extras.js","./settings.js","./manifest.webmanifest","./icons/icon.svg"];
 const LIBS=["https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js","https://unpkg.com/leaflet@1.9.4/dist/leaflet.css","https://unpkg.com/leaflet@1.9.4/dist/leaflet.js","https://unpkg.com/leaflet-rotate@0.6.2/dist/leaflet-rotate.js"];
 const CACHEABLE=["cdn.jsdelivr.net","unpkg.com","tile.openstreetmap.org","server.arcgisonline.com"];
 self.addEventListener("install",e=>e.waitUntil((async()=>{
@@ -13,6 +13,16 @@ self.addEventListener("fetch",e=>{
  const req=e.request,url=new URL(req.url);
  if(req.method!=="GET")return;
  if(url.origin===location.origin){
+  /* (v176) Páginas sempre da rede quando houver internet, com o cache só como
+     reserva offline: com cache-first o aparelho podia ficar preso para sempre
+     num index.html antigo (foi o que cortou o mapa no print da v175 — o CSS
+     novo nunca chegou porque o HTML velho pedia os arquivos velhos). Os
+     demais arquivos têm ?v= na URL, então cache-first continua seguro neles. */
+  const isPage=req.mode==="navigate"||req.destination==="document"||url.pathname.endsWith("/")||url.pathname.endsWith("/index.html");
+  if(isPage){
+   e.respondWith(fetch(req).then(r=>{if(r.ok){const cp=r.clone();caches.open(CACHE).then(x=>x.put(req,cp));}return r;}).catch(()=>caches.match(req).then(c=>c||caches.match("./index.html"))));
+   return;
+  }
   e.respondWith(caches.match(req).then(c=>c||fetch(req).then(r=>{if(r.ok){const cp=r.clone();caches.open(CACHE).then(x=>x.put(req,cp));}return r;})));
   return;
  }
