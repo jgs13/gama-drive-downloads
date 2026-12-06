@@ -86,12 +86,12 @@ footer{color:#7a8aa0}
 /* Folha inferior com busca, resumo e lista, sobre o mapa. Estados: mini (só a
    alça e a busca, 116px), peek (só busca e resumo), half (metade da tela,
    padrão) e full (quase toda). */
-#routeSheet{position:absolute;left:0;right:0;bottom:0;z-index:1001;display:flex;flex-direction:column;height:56dvh;background:var(--bg);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px #10243a33;transition:height .25s ease}
+#routeSheet{position:absolute;left:0;right:0;bottom:0;z-index:1001;display:flex;flex-direction:column;height:56dvh;background:var(--bg);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px #10243a33;transition:height .25s ease;overflow:hidden;will-change:transform;transform:translateZ(0)}
 .route-screen:not(.navigation-fullscreen).sheet-mini #routeSheet{height:116px}
 .route-screen:not(.navigation-fullscreen).sheet-mini #routeSheetBody{display:none}
 .route-screen:not(.navigation-fullscreen).sheet-peek #routeSheet{height:232px}
 .route-screen:not(.navigation-fullscreen).sheet-half #routeSheet{height:56dvh}
-.route-screen:not(.navigation-fullscreen).sheet-full #routeSheet{height:calc(100dvh - 132px)}
+.route-screen:not(.navigation-fullscreen).sheet-full #routeSheet{height:calc(100dvh - 152px)}
 .route-sheet-body{overflow-y:auto;overscroll-behavior:contain;padding:0 14px 18px}
 .route-list-sheet-handle{margin:0;padding:10px 0 4px;min-height:30px}
 /* Na folha cheia os botões flutuantes ficariam atrás dela; somem nesse estado. */
@@ -117,6 +117,10 @@ footer{color:#7a8aa0}
    abaixo dos botões flutuantes (a folha cobre a parte de baixo do mapa). Só os
    interruptores de endereço/texto continuam escondidos na tela inicial. */
 .route-screen:not(.navigation-fullscreen) .leaflet-top.leaflet-right{top:calc(env(safe-area-inset-top,0px) + 240px)}
+/* Com a folha cheia o zoom ficava atrás dela (a folha cobre tudo abaixo de
+   152px); nesse estado ele sobe para o topo, onde estavam os botões
+   flutuantes (que somem com a folha cheia). (v175) */
+.route-screen:not(.navigation-fullscreen).sheet-full .leaflet-top.leaflet-right{top:calc(env(safe-area-inset-top,0px) + 76px)}
 .route-screen:not(.navigation-fullscreen) .route-address-toggle{display:none}
 .route-screen:not(.navigation-fullscreen) .leaflet-top.leaflet-left{top:calc(env(safe-area-inset-top,0px) + 124px)}
 .navigation-fullscreen .leaflet-top.leaflet-left{top:110px}
@@ -135,6 +139,12 @@ footer{color:#7a8aa0}
 .route-screen:not(.navigation-fullscreen) #chRouteMenu{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:#fff;color:#17212b;border:0;box-shadow:0 2px 10px #0004;font-size:20px}
 .route-screen:not(.navigation-fullscreen) #routeShowStops,.route-screen:not(.navigation-fullscreen) #routeHistoryButton,.route-screen:not(.navigation-fullscreen) #routeRecenterMap{display:none}
 .route-screen:not(.navigation-fullscreen) .route-live-status{padding:8px 10px;background:#fffc;border-radius:9px;box-shadow:0 2px 10px #0002}
+/* Dica de toque longo no mapa (v175): some com a folha cheia e na navegação
+   em tela cheia, quando o mapa não está visível. A posição da pílula (abaixo
+   da barra superior e da atribuição) fica no extras.js, junto com a criação
+   dela, para valer mesmo se este CSS estiver desatualizado no aparelho. */
+#routeScreen.sheet-full .ex-mapnote,.route-screen.navigation-fullscreen .ex-mapnote{display:none}
+html[data-theme="dark"] #routeScreen .ex-mapnote{background:rgba(18,29,46,.94);color:#eaf1fa}
 /* Botões redondos flutuando à direita do mapa: editar rota, camadas, centralizar. */
 .route-map-float{position:absolute;top:calc(env(safe-area-inset-top,0px) + 76px);right:12px;z-index:1000;display:flex;flex-direction:column;gap:10px}
 .route-screen.navigation-fullscreen .route-map-float{display:none}
@@ -148,7 +158,7 @@ footer{color:#7a8aa0}
    negativa de -18px (v169) os painéis do Leaflet (z-index até 1000) pintavam
    por cima da parte de cima da barra e ela ficava cortada pelo mapa. O campo
    e os botões têm a mesma altura (44px) para a barra ficar proporcional. */
-.route-searchbar{display:flex;gap:10px;align-items:center;margin:12px 12px 0;padding:10px;position:relative;z-index:1001;background:#fff;border:1px solid #e2eaf3;border-radius:16px;box-shadow:0 6px 20px #10243a1f}
+.route-searchbar{display:flex;gap:10px;align-items:center;margin:12px 12px 0;padding:10px;position:relative;z-index:1001;background:#fff;border:1px solid #e2eaf3;border-radius:16px;box-shadow:0 6px 20px #10243a1f;transform:translateZ(0)}
 .route-screen.navigation-fullscreen .route-searchbar{display:none}
 .route-searchbar input{flex:1;min-width:0;height:44px;min-height:44px;border:0;border-radius:999px;background:#f3f6fb;padding:10px 14px;font-size:14px;color:#17212b}
 .route-searchbar button{flex-shrink:0;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;border:1px solid #e2eaf3;background:#fff;color:#1874ff;font-size:20px;font-weight:800}

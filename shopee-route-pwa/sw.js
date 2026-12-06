@@ -1,7 +1,7 @@
-const CACHE="shopee-route-v174",RUNTIME="shopee-route-runtime-v1";
-const CORE=["./","./index.html","./styles.css?v=174","./app.js?v=174","./sync.js","./circuit.js?v=174","./circuit.css?v=174","./spoke.js","./extras.js","./settings.js","./manifest.webmanifest","./icons/icon.svg"];
+const CACHE="shopee-route-v175",RUNTIME="shopee-route-runtime-v1";
+const CORE=["./","./index.html","./styles.css?v=175","./app.js?v=175","./sync.js","./circuit.js?v=175","./circuit.css?v=175","./spoke.js","./extras.js","./settings.js","./manifest.webmanifest","./icons/icon.svg"];
 const LIBS=["https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js","https://unpkg.com/leaflet@1.9.4/dist/leaflet.css","https://unpkg.com/leaflet@1.9.4/dist/leaflet.js","https://unpkg.com/leaflet-rotate@0.6.2/dist/leaflet-rotate.js"];
-const CACHEABLE=["cdn.jsdelivr.net","unpkg.com","tile.openstreetmap.org","basemaps.cartocdn.com"];
+const CACHEABLE=["cdn.jsdelivr.net","unpkg.com","tile.openstreetmap.org","server.arcgisonline.com"];
 self.addEventListener("install",e=>e.waitUntil((async()=>{
  const c=await caches.open(CACHE);await c.addAll(CORE);
  const r=await caches.open(RUNTIME);await Promise.all(LIBS.map(u=>r.add(u).catch(()=>{})));

@@ -1482,6 +1482,16 @@ async function routePrepare(){
  }catch(error){showValidation("bad","Não foi possível preparar a rota",error.message||String(error));}
  finally{button.disabled=stops.length===0;button.textContent="Organizar e iniciar rota";}
 }
+/* Camadas de azulejo do mapa (v175): claro = OpenStreetMap; escuro = Esri
+   World Dark Gray, sem marca d'água. O CARTO dark_all foi removido: sem
+   chave de API ele pinta "API KEY" na diagonal do mapa. O Esri só tem dados
+   até o zoom 16 em Anápolis (acima disso devolve "Map data not yet
+   available"), por isso maxNativeZoom:16 — o Leaflet amplia os azulejos do
+   zoom 16 para 17-19 em vez de pedir azulejos inexistentes. */
+function routeCreateTileLayer(L){
+ if(routeMapDark)return L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",{attribution:"Esri, HERE, Garmin, © OpenStreetMap contributors",maxZoom:19,maxNativeZoom:16,keepBuffer:3});
+ return L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap contributors",maxZoom:19,subdomains:"abcd",keepBuffer:3});
+}
 /* Alternar o mapa claro/escuro (botão de camadas flutuante e interruptor do mapa). */
 let routeMapInitializing=false;
 function routeToggleMapDark(){
@@ -1489,7 +1499,7 @@ function routeToggleMapDark(){
  if(routeMapTileLayer&&routeMap){routeMap.removeLayer(routeMapTileLayer);}
  if(routeMap){
   loadLeaflet().then(L=>{
-   routeMapTileLayer=L.tileLayer(routeMapDark?"https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png":"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:routeMapDark?"© OpenStreetMap © CARTO":"© OpenStreetMap contributors",maxZoom:19,subdomains:"abcd"}).addTo(routeMap);
+   routeMapTileLayer=routeCreateTileLayer(L).addTo(routeMap);
    routeMap.getContainer().classList.toggle("route-map-dark",routeMapDark);
   }).catch(()=>{});
  }
@@ -1508,8 +1518,18 @@ async function routeInitMap(){
      o cabeçalho do Gama Drive cobre os ~70px de cima (o CSS afasta os cantos). */
   if(routeMap.zoomControl)routeMap.zoomControl.setPosition("topright");
   if(routeMap.attributionControl)routeMap.attributionControl.setPosition("topleft");
-  routeMapTileLayer=L.tileLayer(routeMapDark?"https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png":"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:routeMapDark?"© OpenStreetMap © CARTO":"© OpenStreetMap contributors",maxZoom:19,subdomains:"abcd"}).addTo(routeMap);
+  routeMapTileLayer=routeCreateTileLayer(L).addTo(routeMap);
   routeMap.getContainer().classList.toggle("route-map-dark",routeMapDark);
+  /* (v175) Se o tamanho do canvas mudar por qualquer motivo (WebView do Gama
+     Drive redimensionada, teclado, retorno de outro app), avisa o Leaflet na
+     hora: o evento resize da janela não dispara em todos esses casos, e sem
+     o aviso o mapa fica com áreas cinzas sem azulejos. */
+  if(typeof window!=="undefined"&&typeof window.ResizeObserver==="function"&&!window.__gamaRouteMapSizeObserver){
+   try{
+    window.__gamaRouteMapSizeObserver=new ResizeObserver(()=>{try{if(typeof window.gamaRouteInvalidateMap==="function")window.gamaRouteInvalidateMap();}catch(_){}});
+    window.__gamaRouteMapSizeObserver.observe(routeMap.getContainer());
+   }catch(_){}
+  }
   routePastLine=L.polyline([],{color:"#8b98a8",weight:6,opacity:.38,lineCap:"round",lineJoin:"round"}).addTo(routeMap);
   routeLine=L.geoJSON(null,{style:{color:"#1688ff",weight:7,opacity:.96,lineCap:"round",lineJoin:"round"}}).addTo(routeMap);
   routeStopsLayer=L.layerGroup().addTo(routeMap);
@@ -1532,14 +1552,20 @@ async function routeInitMap(){
   addRouteMapToggle(()=>routeAddressBold?"Texto: negrito":"Texto: normal",()=>{routeAddressBold=!routeAddressBold;localStorage.setItem("shopeeRouteAddressBold",String(routeAddressBold));routeDraw();});
   addRouteMapToggle(()=>routeMapDark?"Mapa: escuro":"Mapa: claro",()=>routeToggleMapDark());
  }
- routeDraw();setTimeout(()=>{routeMap.invalidateSize({pan:false});},150);
+ routeDraw();setTimeout(()=>{try{if(typeof window.gamaRouteInvalidateMap==="function")window.gamaRouteInvalidateMap();}catch(_){}},150);
  }finally{
   routeMapInitializing=false;
  }
 }
 /* Garantir o mapa da tela inicial: cria uma vez, depois só atualiza o tamanho. */
 window.gamaRouteEnsureRouteMap=function(){
- if(routeMap){setTimeout(()=>{try{routeMap.invalidateSize({pan:false});}catch(_){}},150);if(activeRoute)routeDraw();return Promise.resolve(true);}
+ if(routeMap){
+  /* (v175) Rajada de invalidações enquanto a tela assenta: a WebView pode
+     mudar de tamanho logo depois da abertura, e um único invalidate (150ms)
+     às vezes lia o tamanho antes dele assentar, deixando áreas cinzas. */
+  [150,500,1200].forEach(function(delay){setTimeout(()=>{try{if(typeof window.gamaRouteInvalidateMap==="function")window.gamaRouteInvalidateMap();}catch(_){}},delay);});
+  if(activeRoute)routeDraw();return Promise.resolve(true);
+ }
  return routeInitMap().then(()=>{if(activeRoute)routeDraw();return true;}).catch(error=>{console.warn("Não foi possível abrir o mapa da rota:",error);return false;});
 };
 /* Altura da folha inferior (v173): o mapa em tela cheia fica atrás dela; o
@@ -1548,7 +1574,7 @@ function routeMapSheetHeight(){
  const screen=$("routeScreen");
  if(!screen||screen.classList.contains("navigation-fullscreen"))return 0;
  const h=(typeof window!=="undefined"&&window.innerHeight)||800;
- if(screen.classList.contains("sheet-full"))return Math.max(0,h-132);
+ if(screen.classList.contains("sheet-full"))return Math.max(0,h-152);
  if(screen.classList.contains("sheet-mini"))return 116;
  if(screen.classList.contains("sheet-peek"))return 232;
  return Math.round(h*0.56);
@@ -1556,9 +1582,13 @@ function routeMapSheetHeight(){
 window.gamaRouteSheetHeight=routeMapSheetHeight;
 /* Recalcular o tamanho do mapa (v174): chamar depois que a folha muda de
    tamanho ou a tela gira, para os tiles cobrirem a área nova. Não recalcula
-   a rota nem recentraliza — só avisa o Leaflet do tamanho novo. */
+   a rota nem recentraliza — só avisa o Leaflet do tamanho novo. (v175) Além
+   do tamanho, redesenha a camada de azulejos: quando o mapa ficou com área
+   cinza, o Leaflet às vezes marcava os azulejos como carregados sem eles
+   existirem, e só o invalidateSize não trazia os azulejos de volta. */
 window.gamaRouteInvalidateMap=function(){
  if(typeof routeMap!=="undefined"&&routeMap){try{routeMap.invalidateSize({pan:false});}catch(_){}}
+ if(typeof routeMapTileLayer!=="undefined"&&routeMapTileLayer&&routeMapTileLayer.redraw){try{routeMapTileLayer.redraw();}catch(_){}}
 };
 /* Centralizar o mapa num ponto deixando-o visível acima da folha (v173). */
 function routeCenterMapOn(lat,lng,zoom){
