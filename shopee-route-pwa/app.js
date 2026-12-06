@@ -1169,6 +1169,13 @@ $("exportButton").onclick=async()=>{
   }finally{btn.disabled=stops.length===0;}
 };
 function csvEscape(value){const s=String(value??"");return `"${s.replace(/"/g,'""')}"`;}
+async function shareExportFile(blob,filename){
+  const file=new File([blob],filename,{type:blob.type||"application/octet-stream"});
+  const canShareFiles=!!navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}));
+  if(!canShareFiles)return false;
+  await navigator.share({files:[file],title:filename});
+  return true;
+}
 $("csvButton").onclick=async()=>{
   const btn=$("csvButton");btn.disabled=true;btn.textContent="Gerando CSV...";
   try{
@@ -1177,12 +1184,18 @@ $("csvButton").onclick=async()=>{
     const rows=[HEADERS,...exportGroupedRows(groups)];
     const output="\uFEFF"+rows.map(row=>row.map(csvEscape).join(",")).join("\r\n");
     const blob=new Blob([output],{type:"text/csv;charset=utf-8"});
-    const saved=await showExportDownload(blob,filename);
-    btn.textContent=saved?"Arquivo salvo":"Exportar CSV agrupado para Circuit";
+    let shared=false;
+    try{shared=await shareExportFile(blob,filename);}catch(err){if(err.name==="AbortError")throw err;shared=false;}
+    if(shared){
+      showValidation("success","Compartilhamento aberto","Escolha um app na tela do Android (por exemplo, o Circuit).");
+      btn.textContent="Compartilhado";
+    }else{
+      const saved=await showExportDownload(blob,filename);
+      btn.textContent=saved?"Arquivo salvo":"Exportar CSV agrupado para Circuit";
+    }
     setTimeout(()=>btn.textContent="Exportar CSV agrupado para Circuit",2500);
   }catch(err){
-    if(err.name==="AbortError")showValidation("bad","Salvamento cancelado","Você cancelou a escolha do local. Nenhum arquivo foi salvo.");
-    else showValidation("bad","Erro ao exportar CSV",err.message||"Não foi possível gerar o arquivo.");
+    if(err.name!=="AbortError")showValidation("bad","Erro ao exportar CSV",err.message||"Não foi possível gerar o arquivo.");
     btn.textContent="Exportar CSV agrupado para Circuit";
   }finally{btn.disabled=stops.length===0;}
 };
