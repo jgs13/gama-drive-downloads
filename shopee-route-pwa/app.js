@@ -1345,10 +1345,37 @@ function routeRender(){
     recolhido/aberto); a barra de navegação acompanha o topo do cartão. */
  routePositionNavFooter();
 }
-async function routeGetPosition(){
+async function routeGetPosition(action){
  if(!navigator.geolocation)throw new Error("Este aparelho não disponibiliza GPS pelo navegador.");
- return new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(p=>{if(!Number.isFinite(p.coords.latitude)||!Number.isFinite(p.coords.longitude))return reject(new Error("O GPS retornou uma posição inválida."));if(Date.now()-p.timestamp>8000)return reject(new Error("O GPS retornou uma posição antiga. Aguarde a localização atualizar e tente novamente."));resolve({lat:p.coords.latitude,lng:p.coords.longitude});},e=>reject(new Error(e.code===1?"Permita o acesso à localização para iniciar a rota.":e.code===3?"O GPS demorou para responder. Ative a localização precisa e tente novamente.":"Não consegui obter sua localização GPS. Confira a permissão de localização.")),{enableHighAccuracy:true,timeout:25000,maximumAge:0}));
+ const what=action||"iniciar a rota";
+ return new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(p=>{if(!Number.isFinite(p.coords.latitude)||!Number.isFinite(p.coords.longitude))return reject(new Error("O GPS retornou uma posição inválida."));if(Date.now()-p.timestamp>8000)return reject(new Error("O GPS retornou uma posição antiga. Aguarde a localização atualizar e tente novamente."));resolve({lat:p.coords.latitude,lng:p.coords.longitude});},e=>reject(new Error(e.code===1?"Permita o acesso à localização para "+what+".":e.code===3?"O GPS demorou para responder. Ative a localização precisa e tente novamente.":"Não consegui obter sua localização GPS. Confira a permissão de localização.")),{enableHighAccuracy:true,timeout:25000,maximumAge:0}));
 }
+/* (v179) Centralizar com GPS de verdade. Antes, o botão Centralizar da tela
+   da rota só usava a última posição conhecida (ou o início da rota): com o
+   GPS sem leitura, o mapa ficava parado no centro padrão de Anápolis sem
+   dizer nada. Agora ele busca a posição fresca, move o mapa e o marcador do
+   usuário, e mostra o motivo quando o GPS falha. */
+let routeRecenterBusy=false;
+async function routeRecenterOnGps(button){
+ if(routeRecenterBusy)return;
+ if(!routeMap){if(typeof window.gamaRouteEnsureRouteMap==="function")window.gamaRouteEnsureRouteMap();return;}
+ routeFollowMap=true;routeRecenterBusy=true;
+ const label=button?button.textContent:null;
+ if(button){button.disabled=true;button.textContent="…";}
+ try{
+  const p=await routeGetPosition("centralizar o mapa");
+  routeCurrentPosition=p;
+  if(routeUserMarker)routeUserMarker.setLatLng([p.lat,p.lng]);
+  routeCenterMapOn(p.lat,p.lng,17);
+  if(routeNavigating&&typeof routeMap.setBearing==="function")routeMap.setBearing(-routeHeading);
+ }catch(error){
+  alert(error&&error.message?error.message:String(error));
+ }finally{
+  routeRecenterBusy=false;
+  if(button){button.disabled=false;if(label!==null)button.textContent=label;}
+ }
+}
+window.gamaRouteRecenterOnGps=routeRecenterOnGps;
 async function routeGeocode(address,neighborhood){
  if(!geoapifyAvailable())throw new Error("Abra o Gama Route pelo Gama Drive para ativar a Geoapify padrão.");
  const params=new URLSearchParams({text:[address,neighborhood,"Anápolis","Goiás","Brasil"].filter(Boolean).join(", "),format:"json",lang:"pt",limit:"1",filter:"countrycode:br"});
@@ -1925,7 +1952,7 @@ function routeInstallStopCardSheet(){
  handle.addEventListener("pointerup",finish);handle.addEventListener("pointercancel",finish);
  handle.addEventListener("click",()=>{if(Math.abs(lastY-startY)<12)setCollapsed(!card.classList.contains("is-collapsed"));});
 }
-function routeInstallMapControls(){const screen=$("routeScreen"),top=screen?.querySelector(".route-topline");if(!top)return;if(!$("routeShowStops")){const stops=document.createElement("button");stops.id="routeShowStops";stops.type="button";stops.className="subtle";stops.textContent="☷ Paradas";stops.onclick=()=>{screen.classList.toggle("show-stop-list");stops.textContent=screen.classList.contains("show-stop-list")?"Fechar paradas":"☷ Paradas";};top.append(stops);}if(!$("routeHistoryButton")){const historyButton=document.createElement("button");historyButton.id="routeHistoryButton";historyButton.type="button";historyButton.className="subtle";historyButton.textContent="◷ Histórico";historyButton.onclick=routeOpenHistory;top.append(historyButton);}if(!$("routeRecenterMap")){const recenter=document.createElement("button");recenter.id="routeRecenterMap";recenter.type="button";recenter.className="subtle";recenter.textContent="◎ Centralizar";recenter.onclick=()=>{routeFollowMap=true;const p=routeCurrentPosition||activeRoute?.start;if(p&&routeMap){routeCenterMapOn(p.lat,p.lng,17);if(routeNavigating&&typeof routeMap.setBearing==="function")routeMap.setBearing(-routeHeading);}};top.append(recenter);}if($("routeGuidance")&&!$("routeGuidanceToggle")){const toggle=document.createElement("button");toggle.id="routeGuidanceToggle";toggle.type="button";toggle.className="route-guidance-toggle";toggle.textContent="−";toggle.setAttribute("aria-label","Minimizar instrução de navegação");toggle.setAttribute("aria-expanded","true");toggle.onclick=()=>{const minimized=screen.classList.toggle("guidance-minimized");toggle.textContent=minimized?"+":"−";toggle.setAttribute("aria-label",minimized?"Expandir instrução de navegação":"Minimizar instrução de navegação");toggle.setAttribute("aria-expanded",String(!minimized));};$("routeGuidance")?.append(toggle);}}
+function routeInstallMapControls(){const screen=$("routeScreen"),top=screen?.querySelector(".route-topline");if(!top)return;if(!$("routeShowStops")){const stops=document.createElement("button");stops.id="routeShowStops";stops.type="button";stops.className="subtle";stops.textContent="☷ Paradas";stops.onclick=()=>{screen.classList.toggle("show-stop-list");stops.textContent=screen.classList.contains("show-stop-list")?"Fechar paradas":"☷ Paradas";};top.append(stops);}if(!$("routeHistoryButton")){const historyButton=document.createElement("button");historyButton.id="routeHistoryButton";historyButton.type="button";historyButton.className="subtle";historyButton.textContent="◷ Histórico";historyButton.onclick=routeOpenHistory;top.append(historyButton);}if(!$("routeRecenterMap")){const recenter=document.createElement("button");recenter.id="routeRecenterMap";recenter.type="button";recenter.className="subtle";recenter.textContent="◎ Centralizar";recenter.onclick=()=>{routeRecenterOnGps(recenter);};top.append(recenter);}if($("routeGuidance")&&!$("routeGuidanceToggle")){const toggle=document.createElement("button");toggle.id="routeGuidanceToggle";toggle.type="button";toggle.className="route-guidance-toggle";toggle.textContent="−";toggle.setAttribute("aria-label","Minimizar instrução de navegação");toggle.setAttribute("aria-expanded","true");toggle.onclick=()=>{const minimized=screen.classList.toggle("guidance-minimized");toggle.textContent=minimized?"+":"−";toggle.setAttribute("aria-label",minimized?"Expandir instrução de navegação":"Minimizar instrução de navegação");toggle.setAttribute("aria-expanded",String(!minimized));};$("routeGuidance")?.append(toggle);}}
 function routeOpenExternalNavigationUrl(url){
  if(!url)return false;
  const opened=window.open(String(url),"_blank","noopener,noreferrer");
