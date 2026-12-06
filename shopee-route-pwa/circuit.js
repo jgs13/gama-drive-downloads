@@ -1,4 +1,4 @@
-/* Shopee Route — camada "estilo Circuit". Carregar DEPOIS de app.js e sync.js. Sem Google Maps. */
+/* Gama Route — camada "estilo Circuit". Carregar DEPOIS de app.js e sync.js. Sem Google Maps. */
 (()=>{
 "use strict";
 const $=id=>document.getElementById(id);
@@ -31,6 +31,7 @@ window.routeStartNavigation=async function(){
   const balloon=window.gamaRouteSettings?window.gamaRouteSettings.get().navBalloon!==false:true;
   const card=$("routeCurrentCard");if(card){card.classList.toggle("is-collapsed",!balloon);$("routeSheetHandle")?.setAttribute("aria-expanded",String(balloon));}
   $("routeStartNavigation").disabled=true;$("routeStopNavigation").disabled=false;
+  routeSyncSheetNavButtons();
   /* Faixa de navegação curva a curva (estilo Circuit): entra em tela cheia com
      "Procurando trajeto..." e depois mostra a instrução atual, a próxima e o
      tempo/distância restantes na barra inferior. */
@@ -60,7 +61,7 @@ const rebind=(id,fn)=>{const o=$(id);if(!o)return null;const n=o.cloneNode(true)
 rebind("routeStartNavigation",()=>routeStartNavigation());
 /* Pausar (ou sair da tela cheia pelo Voltar) também fecha a faixa de navegação. */
 const basePauseNavigation=window.routePauseNavigation;
-window.routePauseNavigation=function(){basePauseNavigation();gamaRouteNavHide();};
+window.routePauseNavigation=function(){basePauseNavigation();gamaRouteNavHide();routeSyncSheetNavButtons();};
 rebind("routeStopNavigation",()=>routePauseNavigation());
 const baseExitFullscreen=window.routeExitFullscreen;
 window.routeExitFullscreen=function(){baseExitFullscreen();if(typeof routeNavigating!=="undefined"&&routeNavigating)routePauseNavigation();};
@@ -495,8 +496,74 @@ window.routeRender=function(){
  const loadBtn2=$("routeLoadVehicle");
  if(loadBtn2){const st=activeRoute.loadCheck||{};const done=activeRoute.stops.filter(s=>st[s.id]).length;loadBtn2.textContent=done&&done===activeRoute.stops.length?"✓ Veículo carregado":"▣ Carregar veículo"+(done?" ("+done+"/"+activeRoute.stops.length+")":"");}
  const cur=routeCurrentStop();if(cur)$("routeStopPosition").textContent="Parada "+(cur.stopNumber||"—");
+ else if(!window.historyView){const screen=$("routeScreen");if(screen&&!screen.classList.contains("navigation-fullscreen"))screen.classList.remove("route-show-stop");}
+ routeSyncSheetNavButtons();
  applyFilter();drag();
 };
+/* Folha inferior da lista (v173): estados peek/half/full. Toque na alça alterna
+   peek↔full; arrastar encaixa no estado mais próximo. O estado é lembrado; o
+   padrão é half (metade da tela). */
+const SHEET_STATES=["peek","half","full"];
+const SHEET_KEY="gamaRouteSheetState";
+function routeSheetState(){
+ const screen=$("routeScreen");
+ if(!screen)return "half";
+ return SHEET_STATES.find(s=>screen.classList.contains("sheet-"+s))||"half";
+}
+function routeSetSheetState(state,persist){
+ const screen=$("routeScreen"),sheet=$("routeSheet");
+ if(!screen||!sheet)return;
+ const next=SHEET_STATES.includes(state)?state:"half";
+ SHEET_STATES.forEach(s=>screen.classList.toggle("sheet-"+s,s===next));
+ sheet.style.height="";sheet.style.transition="";
+ const handle=$("routeListSheetHandle");
+ if(handle)handle.setAttribute("aria-expanded",String(next!=="peek"));
+ if(persist!==false){try{localStorage.setItem(SHEET_KEY,next);}catch(_){}}
+}
+window.gamaRouteSheetSetState=routeSetSheetState;
+window.gamaRouteSheetState=routeSheetState;
+/* Botões Iniciar/Pausar da folha inferior (v173): espelham os do cartão. */
+function routeSyncSheetNavButtons(){
+ const start=$("routeSheetStartNavigation"),pause=$("routeSheetPauseNavigation");
+ if(!start||!pause)return;
+ const cur=typeof routeCurrentStop==="function"?routeCurrentStop():null;
+ const navigating=typeof routeNavigating!=="undefined"&&routeNavigating;
+ start.disabled=!cur||navigating;
+ pause.disabled=!navigating;
+}
+window.gamaRouteSyncSheetNavButtons=routeSyncSheetNavButtons;
+function routeInstallRouteSheet(){
+ const screen=$("routeScreen"),sheet=$("routeSheet"),handle=$("routeListSheetHandle");
+ if(!screen||!sheet)return;
+ let saved="half";
+ try{saved=localStorage.getItem(SHEET_KEY)||"half";}catch(_){}
+ routeSetSheetState(saved,false);
+ if(handle&&!handle.dataset.bound){
+  handle.dataset.bound="true";
+  let startY=0,moved=0,dragging=false,startH=0;
+  const viewH=()=>(typeof window!=="undefined"&&window.innerHeight)||800;
+  const snap=()=>{
+   const current=routeSheetState();
+   const order=SHEET_STATES.indexOf(current);
+   let next=current;
+   if(moved>40)next=SHEET_STATES[Math.max(0,order-1)];
+   else if(moved<-40)next=SHEET_STATES[Math.min(SHEET_STATES.length-1,order+1)];
+   routeSetSheetState(next);
+  };
+  handle.addEventListener("pointerdown",event=>{startY=event.clientY;moved=0;dragging=true;startH=sheet.getBoundingClientRect?sheet.getBoundingClientRect().height:0;if(startH>0)sheet.style.transition="none";handle.setPointerCapture?.(event.pointerId);});
+  handle.addEventListener("pointermove",event=>{if(!dragging||startH<=0)return;moved=event.clientY-startY;sheet.style.height=Math.max(160,Math.min(viewH()-100,startH-moved))+"px";});
+  const finish=()=>{if(!dragging)return;dragging=false;sheet.style.height="";sheet.style.transition="";snap();};
+  handle.addEventListener("pointerup",finish);
+  handle.addEventListener("pointercancel",finish);
+  handle.addEventListener("click",()=>{if(Math.abs(moved)<12){const cur=routeSheetState();routeSetSheetState(cur==="peek"?"full":"peek");}});
+ }
+ const startBtn=$("routeSheetStartNavigation");
+ if(startBtn&&!startBtn.dataset.bound){startBtn.dataset.bound="true";startBtn.addEventListener("click",()=>routeStartNavigation());}
+ const pauseBtn=$("routeSheetPauseNavigation");
+ if(pauseBtn&&!pauseBtn.dataset.bound){pauseBtn.dataset.bound="true";pauseBtn.addEventListener("click",()=>routePauseNavigation());}
+ routeSyncSheetNavButtons();
+}
+routeInstallRouteSheet();
 if(activeRoute&&!$("routeScreen").classList.contains("hidden"))routeRender();
 ["routeConfigStart","routeConfigEnd","routeConfigPause"].forEach(id=>{const b=$(id);if(b&&!b.dataset.bound){b.dataset.bound="true";b.onclick=()=>openRouteConfigSheet();}});
 window.shopeeSheet=sheet;window.shopeeNextStopNumber=nextNumber;window.shopeeEta=eta;window.shopeeEtaForOrder=etaForOrder;window.shopeeInsertStop=insertStop;window.shopeeOpenOptimize=openOptimizeModal;

@@ -927,7 +927,7 @@ function wireRouteHome(){
  const layers=$("routeFloatLayers");
  if(layers&&!layers.dataset.bound){layers.dataset.bound="true";layers.onclick=()=>{if(typeof routeToggleMapDark==="function")routeToggleMapDark();};}
  const center=$("routeFloatCenter");
- if(center&&!center.dataset.bound){center.dataset.bound="true";center.onclick=()=>{routeFollowMap=true;const p=routeCurrentPosition||activeRoute?.start;if(p&&typeof routeMap!=="undefined"&&routeMap){routeMap.setView([p.lat,p.lng],17,{animate:true});if(routeNavigating&&typeof routeMap.setBearing==="function")routeMap.setBearing(-routeHeading);}else if(typeof window.gamaRouteEnsureRouteMap==="function")window.gamaRouteEnsureRouteMap();};}
+ if(center&&!center.dataset.bound){center.dataset.bound="true";center.onclick=()=>{routeFollowMap=true;const p=routeCurrentPosition||activeRoute?.start;if(p&&typeof routeMap!=="undefined"&&routeMap){if(typeof routeCenterMapOn==="function")routeCenterMapOn(p.lat,p.lng,17);else routeMap.setView([p.lat,p.lng],17,{animate:true});if(routeNavigating&&typeof routeMap.setBearing==="function")routeMap.setBearing(-routeHeading);}else if(typeof window.gamaRouteEnsureRouteMap==="function")window.gamaRouteEnsureRouteMap();};}
 }
 function beginNewRoute(){
  drawer(false);

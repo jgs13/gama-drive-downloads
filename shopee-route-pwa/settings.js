@@ -124,7 +124,7 @@ $("setAvoidTolls")?.addEventListener("click",()=>{
 });
 $("setStopId")?.addEventListener("click",()=>{
  const s=load();
- optionSheet("ID de parada",[["both","Clássico e Por ordem de rota"],["classic","Clássico"],["order","Por ordem de rota"]],s.stopIdMode,v=>{window.gamaRouteSettings.set({stopIdMode:v});if(typeof routeRender==="function"&&typeof activeRoute!=="undefined"&&activeRoute)routeRender();},"Clássico é o número da parada da Shopee; por ordem é a posição na rota.");
+ optionSheet("Parada",[["both","Clássico e Por ordem de rota"],["classic","Clássico"],["order","Por ordem de rota"]],s.stopIdMode,v=>{window.gamaRouteSettings.set({stopIdMode:v});if(typeof routeRender==="function"&&typeof activeRoute!=="undefined"&&activeRoute)routeRender();},"Clássico é o número da parada da Shopee; por ordem é a posição na rota.");
 });
 $("setNavBalloon")?.addEventListener("click",()=>{
  const s=load();

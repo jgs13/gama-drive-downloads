@@ -69,21 +69,55 @@ footer{color:#7a8aa0}
 /* Pílula com o horário de término da rota, no topo da tela de rota. */
 .route-finish-pill{display:inline-flex;align-items:center;gap:4px;padding:8px 12px;border-radius:12px;background:#fff;border:1px solid #d3dce5;color:#17212b;font-size:13px;font-weight:800;box-shadow:0 2px 10px #0002;white-space:nowrap}
 .route-finish-pill[hidden]{display:none}
-/* Tela de rota como tela inicial (v169, estilo Circuit): mapa em cima, folha
-   com a busca, o resumo e a lista embaixo. Fora do modo tela cheia. */
+/* Mapa em tela cheia como tela principal (v173, estilo Circuit): o mapa ocupa
+   toda a tela e as funções ficam agregadas a ele — a lista vive numa folha
+   inferior sobre o mapa e o cartão da parada é outra folha sobre o mapa.
+   Fora do modo tela cheia de navegação. */
 .route-screen{position:relative}
-.route-screen:not(.navigation-fullscreen){display:flex;flex-direction:column;padding:0}
-.route-screen:not(.navigation-fullscreen) #routeMapCanvas{order:1}
-.route-screen:not(.navigation-fullscreen) .route-searchbar{order:2}
-.route-screen:not(.navigation-fullscreen) .route-heading{order:3}
-.route-screen:not(.navigation-fullscreen) .route-list-panel{order:4}
-.route-screen:not(.navigation-fullscreen) .route-current{order:5}
-.route-screen:not(.navigation-fullscreen) .route-metrics{order:6}
-.route-screen:not(.navigation-fullscreen) .route-footer-actions{order:7}
-.route-screen:not(.navigation-fullscreen) .route-offline-note{order:8}
-/* Na tela inicial o mapa fica sempre visível, sem borda, até o topo. */
+.route-screen:not(.navigation-fullscreen){display:flex;flex-direction:column;padding:0;height:100dvh;overflow:hidden;background:#e9edf1}
+/* O mapa fica atrás de tudo, em tela cheia. */
+.route-screen:not(.navigation-fullscreen) #routeMapCanvas{position:absolute;inset:0;width:100%;height:100%;min-height:0;border:0;border-radius:0}
 .route-screen:not(.navigation-fullscreen) .route-map-toggle{display:none}
-.route-screen:not(.navigation-fullscreen) #routeMapCanvas.map-visible{display:block!important;height:46dvh;min-height:300px;max-height:520px;border:0;border-radius:0}
+/* Folha inferior com busca, resumo e lista, sobre o mapa. Estados: peek (só
+   busca e resumo), half (metade da tela, padrão) e full (quase toda). */
+#routeSheet{position:absolute;left:0;right:0;bottom:0;z-index:1001;display:flex;flex-direction:column;height:56dvh;background:var(--bg);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px #10243a33;transition:height .25s ease}
+.route-screen:not(.navigation-fullscreen).sheet-peek #routeSheet{height:232px}
+.route-screen:not(.navigation-fullscreen).sheet-half #routeSheet{height:56dvh}
+.route-screen:not(.navigation-fullscreen).sheet-full #routeSheet{height:calc(100dvh - 132px)}
+.route-sheet-body{overflow-y:auto;overscroll-behavior:contain;padding:0 14px 18px}
+.route-list-sheet-handle{margin:0;padding:10px 0 4px;min-height:30px}
+/* Na folha cheia os botões flutuantes ficariam atrás dela; somem nesse estado. */
+.route-screen:not(.navigation-fullscreen).sheet-full .route-map-float{display:none}
+/* Dentro da folha, as margens laterais vêm do corpo dela. */
+#routeSheet .route-searchbar{margin:10px 0 0}
+#routeSheet .route-heading{padding:14px 2px 6px}
+#routeSheet .route-list-panel{margin:12px 0 0}
+#routeSheet .route-metrics{margin:0 0 12px}
+#routeSheet .route-footer-actions{margin:12px 0 0}
+#routeSheet .route-offline-note{margin:10px 0 0;padding-bottom:0}
+/* Iniciar/Pausar no rodapé da folha, como no vídeo. */
+.route-sheet-nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.route-sheet-nav button{margin:0;min-height:48px}
+/* Cartão da parada como folha sobre o mapa: aparece ao tocar numa parada
+   (a lista fica atrás) e some com o ✕ ou com o Voltar. */
+.route-screen:not(.navigation-fullscreen) #routeCurrentCard{display:none}
+.route-screen:not(.navigation-fullscreen).route-show-stop #routeCurrentCard{display:block;position:absolute;left:0;right:0;bottom:0;z-index:1002;max-height:72dvh;overflow-y:auto;margin:0;border-radius:20px 20px 0 0;box-shadow:0 -8px 30px #10243a33}
+.route-screen:not(.navigation-fullscreen).route-show-stop #routeCurrentCard.is-collapsed{position:fixed;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom,0px));max-height:178px;overflow:hidden}
+.route-current-close{flex-shrink:0;width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;border:0;background:#f3f6fb;color:#5b6d82;font-size:15px;font-weight:800}
+.navigation-fullscreen .route-current-close{display:none}
+/* Cantos do Leaflet: o zoom e a atribuição vão para o canto superior direito,
+   abaixo dos botões flutuantes (a folha cobre a parte de baixo do mapa). Só os
+   interruptores de endereço/texto continuam escondidos na tela inicial. */
+.route-screen:not(.navigation-fullscreen) .leaflet-top.leaflet-right{top:calc(env(safe-area-inset-top,0px) + 240px)}
+.route-screen:not(.navigation-fullscreen) .route-address-toggle{display:none}
+.route-screen:not(.navigation-fullscreen) .leaflet-top.leaflet-left{top:calc(env(safe-area-inset-top,0px) + 124px)}
+.navigation-fullscreen .leaflet-top.leaflet-left{top:110px}
+/* Na navegação em tela cheia a folha some; com "☷ Paradas" ela reaparece como
+   painel só com a lista, por cima do mapa. */
+.navigation-fullscreen #routeSheet{display:none}
+.navigation-fullscreen.show-stop-list #routeSheet{display:flex;position:absolute;inset:calc(62px + env(safe-area-inset-top,0px)) 8px calc(10px + env(safe-area-inset-bottom,0px));height:auto;max-height:none;border-radius:18px}
+.navigation-fullscreen.show-stop-list #routeSheet .route-sheet-handle,.navigation-fullscreen.show-stop-list #routeSheet .route-searchbar,.navigation-fullscreen.show-stop-list #routeSheet .route-heading,.navigation-fullscreen.show-stop-list #routeSheet .route-metrics,.navigation-fullscreen.show-stop-list #routeSheet .route-sheet-nav,.navigation-fullscreen.show-stop-list #routeSheet .route-footer-actions,.navigation-fullscreen.show-stop-list #routeSheet .route-offline-note{display:none}
+.navigation-fullscreen.show-stop-list #routeSheet .route-list-panel{display:block;position:static;overflow:visible;margin:0;background:transparent;z-index:auto}
 /* Barra superior flutuando sobre o mapa: ☰ abre o menu; pílula e conexão à direita.
    Fica a 76px do topo porque o cabeçalho do Gama Drive cobre os ~70px de cima
    da página (v171: antes ficava a 10px e sumia atrás dele, como o zoom). */
@@ -98,15 +132,18 @@ footer{color:#7a8aa0}
 .route-screen.navigation-fullscreen .route-map-float{display:none}
 .route-map-float button{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:#fff;color:#1874ff;border:0;box-shadow:0 2px 10px #0004;font-size:20px;font-weight:800}
 .route-map-float button:active{transform:scale(.94)}
-/* Controles do Leaflet: o zoom vai para o canto inferior esquerdo por JS
-   (routeInitMap), para nunca ficar cortado pelo cabeçalho do Gama Drive;
-   os interruptores do canto direito somem (vão para o menu ⋮ da busca). */
-.route-screen:not(.navigation-fullscreen) .leaflet-top.leaflet-right{display:none}
-/* Barra "Adicione ou busque": filtra a lista; ＋ abre Adicionar; ⋮ abre o menu. */
-.route-searchbar{display:flex;gap:8px;align-items:center;margin:-18px 12px 0;padding:8px;position:relative;z-index:2;background:#fff;border:1px solid #e2eaf3;border-radius:16px;box-shadow:0 6px 20px #10243a1f}
+/* Controles do Leaflet: na tela inicial o zoom e a atribuição ficam no canto
+   superior direito (v173, regra acima, abaixo dos botões flutuantes); os
+   interruptores de endereço/texto somem (vão para o menu ⋮ da busca). */
+/* Barra "Adicione ou busque": filtra a lista; ＋ abre Adicionar; ⋮ abre o menu.
+   Fica INTEIRA abaixo do mapa, sem sobrepor a borda dele (v172): com a margem
+   negativa de -18px (v169) os painéis do Leaflet (z-index até 1000) pintavam
+   por cima da parte de cima da barra e ela ficava cortada pelo mapa. O campo
+   e os botões têm a mesma altura (44px) para a barra ficar proporcional. */
+.route-searchbar{display:flex;gap:10px;align-items:center;margin:12px 12px 0;padding:10px;position:relative;z-index:1001;background:#fff;border:1px solid #e2eaf3;border-radius:16px;box-shadow:0 6px 20px #10243a1f}
 .route-screen.navigation-fullscreen .route-searchbar{display:none}
-.route-searchbar input{flex:1;min-width:0;min-height:42px;border:0;border-radius:999px;background:#f3f6fb;padding:10px 14px;font-size:14px;color:#17212b}
-.route-searchbar button{flex-shrink:0;width:42px;height:42px;min-height:42px;padding:0;border-radius:50%;border:1px solid #e2eaf3;background:#fff;color:#1874ff;font-size:20px;font-weight:800}
+.route-searchbar input{flex:1;min-width:0;height:44px;min-height:44px;border:0;border-radius:999px;background:#f3f6fb;padding:10px 14px;font-size:14px;color:#17212b}
+.route-searchbar button{flex-shrink:0;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;border:1px solid #e2eaf3;background:#fff;color:#1874ff;font-size:20px;font-weight:800}
 .route-searchbar button:active{transform:scale(.94)}
 /* Linhas de configuração da rota (v171): título em cima, descrição embaixo,
    sem grudar. Antes não havia CSS nenhum para elas e o texto ficava colado. */
@@ -121,13 +158,7 @@ html[data-theme="dark"] .route-config-row{background:#121d2e;border-color:#29384
 html[data-theme="dark"] .route-config-icon{background:#203149;color:#7db4ff}
 html[data-theme="dark"] .route-config-text small{color:#9db0c4}
 html[data-theme="dark"] .route-config-chev{color:#7d93a8}
-/* Blocos abaixo do mapa com as margens laterais (a tela não tem mais padding). */
-.route-screen:not(.navigation-fullscreen) .route-heading{padding:14px 16px 6px}
-.route-screen:not(.navigation-fullscreen) .route-list-panel{margin:12px 14px 0}
-.route-screen:not(.navigation-fullscreen) .route-current{margin:12px 14px 0}
-.route-screen:not(.navigation-fullscreen) .route-metrics{margin:0 14px 12px}
-.route-screen:not(.navigation-fullscreen) .route-footer-actions{margin:12px 14px 0}
-.route-screen:not(.navigation-fullscreen) .route-offline-note{margin:10px 16px 18px}
+/* Os blocos dentro da folha usam as margens de #routeSheet (v173, acima). */
 /* Tela Adicionar (o antigo início): botão para voltar ao mapa. */
 .back-to-route-home{margin:12px 0 4px}
 /* Na tela inicial não há topbar nem rodapé (o ☰ do mapa abre o menu). */
@@ -163,7 +194,7 @@ div.route-sheet-row{cursor:default}
 .route-sheet-row-text strong{font-size:14px;overflow-wrap:anywhere}
 .route-sheet-row-text small{font-size:12px;color:#5b6d82;overflow-wrap:anywhere}
 .route-sheet-row-chev{font-size:22px;color:#9aa6b4;flex-shrink:0}
-/* Lista da rota: ações, ponto de partida, trilho de ordem/ETA e ID. */
+/* Lista da rota: ações, ponto de partida, trilho de ordem/ETA e Parada. */
 .route-list-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 .route-list-actions button{margin:0;min-height:46px;font-size:13px;background:#fff;color:#17212b;border:1px solid #d3dce5}
 .route-start-row{display:flex;gap:12px;align-items:flex-start;padding:12px 2px;border-bottom:1px solid #edf0f3;margin-bottom:4px}
@@ -175,7 +206,7 @@ div.route-sheet-row{cursor:default}
 .route-stop-rail{display:flex;flex-direction:column;align-items:center;gap:2px;flex-shrink:0;width:36px}
 .route-stop-eta{font-size:11px;font-weight:800;color:#1676d2;line-height:1.2}
 .route-stop-info{position:relative}
-.route-stop-info.has-id{padding-right:58px}
+.route-stop-info.has-id{padding-right:92px}
 .route-stop-id{position:absolute;top:0;right:0;background:#e8f1ff;color:#0f5fd6;font-size:11px;font-weight:800;padding:4px 8px;border-radius:8px;white-space:nowrap}
 #routeFilter{border-radius:12px;background:#eef2f7;border-color:#e2e8f0}
 /* Checklist de carregamento do veículo. */
@@ -271,3 +302,5 @@ html[data-theme="dark"] .route-seg-btn{background:#172438;color:#eaf1fa;border-c
 html[data-theme="dark"] .route-stepper-btn{background:#172438;color:#eaf1fa;border-color:#29384d}
 html[data-theme="dark"] .route-add-search-row .mic{background:#172438;color:#eaf1fa;border-color:#29384d}
 html[data-theme="dark"] .route-opt-progress{background:#1c2a3d}
+html[data-theme="dark"] #routeSheet{background:#0b1220;box-shadow:0 -8px 30px #000a}
+html[data-theme="dark"] .route-current-close{background:#203149;color:#9eacc0}

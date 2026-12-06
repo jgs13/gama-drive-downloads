@@ -150,70 +150,88 @@
         <div class="route-nav-footer-main"><strong id="routeNavRemaining">—</strong><small id="routeNavEta"></small></div>
         <span class="route-nav-footer-distance" id="routeNavDistance">—</span>
       </div>
-      <div class="route-heading">
-        <p class="eyebrow">NAVEGAÇÃO DE ENTREGAS</p>
-        <h1 id="routeTitle">Sua rota</h1>
-        <p id="routeSummary">Paradas e pacotes</p>
-      </div>
-      <div class="route-metrics">
-        <div><strong id="routeDoneCount">0</strong><span>Concluídas</span></div>
-        <div><strong id="routePendingCount">0</strong><span>Pendentes</span></div>
-        <div><strong id="routePackageCount">0</strong><span>Pacotes</span></div>
-      </div>
-      <button class="secondary route-map-toggle" id="routeToggleMap" type="button">Ver mapa das paradas</button><div id="routeMapCanvas" aria-label="Mapa das paradas"></div>
+            <button class="secondary route-map-toggle" id="routeToggleMap" type="button">Ver mapa das paradas</button><div id="routeMapCanvas" aria-label="Mapa das paradas"></div>
+
       <div class="route-map-float" id="routeMapFloat">
-        <button id="routeFloatEdit" type="button" aria-label="Editar rota" title="Editar rota">✎</button>
-        <button id="routeFloatLayers" type="button" aria-label="Alternar mapa claro ou escuro" title="Mapa claro ou escuro">▤</button>
-        <button id="routeFloatCenter" type="button" aria-label="Centralizar na minha localização" title="Minha localização">◎</button>
+      <button id="routeFloatEdit" type="button" aria-label="Editar rota" title="Editar rota">✎</button>
+      <button id="routeFloatLayers" type="button" aria-label="Alternar mapa claro ou escuro" title="Mapa claro ou escuro">▤</button>
+      <button id="routeFloatCenter" type="button" aria-label="Centralizar na minha localização" title="Minha localização">◎</button>
       </div>
-      <div class="route-searchbar" id="routeSearchBar">
+
+      <div class="route-current panel" id="routeCurrentCard">
+      <button class="route-sheet-handle" id="routeSheetHandle" type="button" aria-label="Recolher ou expandir o card da próxima parada" aria-expanded="true"><span></span><small>PRÓXIMA PARADA</small></button>
+      <div class="route-current-head"><span class="route-kicker">PRÓXIMA PARADA</span><span id="routeStopPosition">—</span><button class="route-current-close" id="routeCurrentClose" type="button" aria-label="Fechar cartão da parada">✕</button></div>
+      <h2 id="routeNextAddress">Nenhuma parada selecionada</h2>
+      <p id="routeNextDetails">Aguardando rota</p>
+      <div class="route-distance" id="routeDistance">Localização GPS aguardando</div>
+      <div class="route-nav-controls"><button class="primary" id="routeStartNavigation" type="button">▶ Iniciar rota</button><button class="secondary" id="routeStopNavigation" type="button" disabled>⏸ Pausar</button></div>
+      <div class="route-actions">
+      <button class="primary" id="routeNavigate" type="button" aria-label="Navegar"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 2 19 21l-7-4-7 4z"/></svg><span>Navegar</span></button>
+      <button class="secondary" id="routeFailed" type="button" disabled>Não entregue</button>
+      <button class="secondary" id="routeDelivered" type="button" disabled>Entregue</button>
+      </div>
+      <button class="secondary route-next-wide" id="routeNext" type="button" disabled>Ir para próxima parada</button>
+      <div class="route-sheet-details" id="routeSheetDetails"></div>
+      </div>
+
+      <div class="route-sheet" id="routeSheet">
+        <button class="route-sheet-handle route-list-sheet-handle" id="routeListSheetHandle" type="button" aria-label="Recolher ou expandir a lista da rota" aria-expanded="true"><span></span></button>
+        <div class="route-searchbar" id="routeSearchBar">
         <input id="routeFilter" type="search" placeholder="Adicione ou busque" aria-label="Adicionar ou buscar parada">
         <button id="routeSearchAdd" type="button" aria-label="Adicionar parada ou importar planilha" title="Adicionar">＋</button>
         <button id="routeSearchMenu" type="button" aria-label="Mais opções" title="Mais opções">⋮</button>
-      </div>
-      <div class="route-current panel" id="routeCurrentCard">
-        <button class="route-sheet-handle" id="routeSheetHandle" type="button" aria-label="Recolher ou expandir o card da próxima parada" aria-expanded="true"><span></span><small>PRÓXIMA PARADA</small></button>
-        <div class="route-current-head"><span class="route-kicker">PRÓXIMA PARADA</span><span id="routeStopPosition">—</span></div>
-        <h2 id="routeNextAddress">Nenhuma parada selecionada</h2>
-        <p id="routeNextDetails">Aguardando rota</p>
-        <div class="route-distance" id="routeDistance">Localização GPS aguardando</div>
-        <div class="route-nav-controls"><button class="primary" id="routeStartNavigation" type="button">▶ Iniciar rota</button><button class="secondary" id="routeStopNavigation" type="button" disabled>⏸ Pausar</button></div>
-        <div class="route-actions">
-          <button class="primary" id="routeNavigate" type="button" aria-label="Navegar"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 2 19 21l-7-4-7 4z"/></svg><span>Navegar</span></button>
-          <button class="secondary" id="routeFailed" type="button" disabled>Não entregue</button>
-          <button class="secondary" id="routeDelivered" type="button" disabled>Entregue</button>
         </div>
-        <button class="secondary route-next-wide" id="routeNext" type="button" disabled>Ir para próxima parada</button>
-        <div class="route-sheet-details" id="routeSheetDetails"></div>
-      </div>
-      <div class="panel route-list-panel">
-        <div class="section-head"><div><h2>Paradas da rota</h2><p>Toque em uma parada para selecioná-la. A ordem pode ser ajustada.</p></div></div>
-        <div class="route-list-actions">
+
+        <div class="route-sheet-body" id="routeSheetBody">
+          <div class="route-heading">
+          <p class="eyebrow">NAVEGAÇÃO DE ENTREGAS</p>
+          <h1 id="routeTitle">Sua rota</h1>
+          <p id="routeSummary">Paradas e pacotes</p>
+          </div>
+
+          <div class="panel route-list-panel">
+          <div class="section-head"><div><h2>Paradas da rota</h2><p>Toque em uma parada para selecioná-la. A ordem pode ser ajustada.</p></div></div>
+          <div class="route-list-actions">
           <button class="secondary route-share-btn" id="routeShareLive" type="button">↗ Compartilhar rota</button>
           <button class="secondary route-load-btn" id="routeLoadVehicle" type="button">▣ Carregar veículo</button>
-        </div>
-        <div class="route-config" id="routeConfig" hidden>
+          </div>
+          <div class="route-config" id="routeConfig" hidden>
           <button class="route-config-row" id="routeConfigStart" type="button"><span class="route-config-icon" aria-hidden="true">◎</span><span class="route-config-text"><strong>Iniciar no local atual</strong><small id="routeConfigStartValue">Use a posição do GPS ao otimizar</small></span><span class="route-config-chev" aria-hidden="true">›</span></button>
           <button class="route-config-row" id="routeConfigEnd" type="button"><span class="route-config-icon" aria-hidden="true">⚑</span><span class="route-config-text"><strong id="routeConfigEndTitle">Nenhum destino</strong><small id="routeConfigEndValue">Toque para definir o destino e horário de término</small></span><span class="route-config-chev" aria-hidden="true">›</span></button>
           <button class="route-config-row" id="routeConfigPause" type="button"><span class="route-config-icon" aria-hidden="true">⏸</span><span class="route-config-text"><strong id="routeConfigPauseTitle">Sem pausa</strong><small id="routeConfigPauseValue">Toque para agendar uma pausa</small></span><span class="route-config-chev" aria-hidden="true">›</span></button>
-        </div>
-        <div class="route-start-row" id="routeStartRow" hidden><span class="route-start-time" id="routeStartTime">--:--</span><div><strong>Ponto de partida</strong><p>Posição do GPS usada ao otimizar</p></div><span class="route-start-home" aria-hidden="true">⌂</span></div>
-        <div class="route-empty-state" id="routeEmptyState" hidden>
+          </div>
+          <div class="route-start-row" id="routeStartRow" hidden><span class="route-start-time" id="routeStartTime">--:--</span><div><strong>Ponto de partida</strong><p>Posição do GPS usada ao otimizar</p></div><span class="route-start-home" aria-hidden="true">⌂</span></div>
+          <div class="route-empty-state" id="routeEmptyState" hidden>
           <p id="routeEmptyText">Nenhuma rota por aqui ainda.</p>
           <div class="route-empty-actions">
-            <button class="primary" id="routeEmptyImport" type="button">Importar planilha</button>
-            <button class="secondary" id="routeEmptyAdd" type="button">Adicionar pacote</button>
+          <button class="primary" id="routeEmptyImport" type="button">Importar planilha</button>
+          <button class="secondary" id="routeEmptyAdd" type="button">Adicionar pacote</button>
           </div>
           <button class="secondary" id="routeEmptyPrepare" type="button" hidden>Preparar rota</button>
           <button class="secondary" id="routeEmptyCopy" type="button">Copiar paradas de uma rota anterior</button>
+          </div>
+          <div id="routeStopsList" class="route-stops-list"></div>
+          </div>
+
+          <div class="route-metrics">
+          <div><strong id="routeDoneCount">0</strong><span>Concluídas</span></div>
+          <div><strong id="routePendingCount">0</strong><span>Pendentes</span></div>
+          <div><strong id="routePackageCount">0</strong><span>Pacotes</span></div>
+          </div>
+
+          <div class="route-sheet-nav">
+            <button class="primary" id="routeSheetStartNavigation" type="button">▶ Iniciar rota</button>
+            <button class="secondary" id="routeSheetPauseNavigation" type="button" disabled>⏸ Pausar</button>
+          </div>
+          <div class="route-footer-actions">
+          <button class="secondary" id="rebuildRoute" type="button">Reotimizar pendentes</button>
+          <button class="secondary" id="finishRoute" type="button">Finalizar rota</button>
+          </div>
+
+          <p class="hint route-offline-note">Offline: o GPS e o progresso continuam funcionando. As instruções e o traçado já carregados ficam salvos; recalcular desvios e carregar mapas novos exige internet.</p>
+
         </div>
-        <div id="routeStopsList" class="route-stops-list"></div>
       </div>
-      <div class="route-footer-actions">
-        <button class="secondary" id="rebuildRoute" type="button">Reotimizar pendentes</button>
-        <button class="secondary" id="finishRoute" type="button">Finalizar rota</button>
-      </div>
-      <p class="hint route-offline-note">Offline: o GPS e o progresso continuam funcionando. As instruções e o traçado já carregados ficam salvos; recalcular desvios e carregar mapas novos exige internet.</p>
     </section>
 
   <section class="settings-screen hidden" id="settingsScreen" aria-label="Configurações">
@@ -228,7 +246,7 @@
       <button class="settings-row" id="setStopMinutes" type="button"><span><strong>Tempo médio na parada</strong><small id="setStopMinutesValue">2 min</small></span><span class="settings-chev" aria-hidden="true">›</span></button>
       <button class="settings-row" id="setVehicle" type="button"><span><strong>Tipo de veículo</strong><small id="setVehicleValue">Scooter</small></span><span class="settings-chev" aria-hidden="true">›</span></button>
       <div class="settings-row settings-row-static" id="setAvoidTollsRow"><span><strong id="setAvoidTollsTitle">Evitar pedágios</strong><small id="setAvoidTollsValue">Desativado</small></span><button class="settings-switch" id="setAvoidTolls" type="button" role="switch" aria-checked="false" aria-label="Evitar pedágios"><span></span></button></div>
-      <button class="settings-row" id="setStopId" type="button"><span><strong>ID de parada</strong><small id="setStopIdValue">Clássico e Por ordem de rota</small></span><span class="settings-chev" aria-hidden="true">›</span></button>
+      <button class="settings-row" id="setStopId" type="button"><span><strong>Parada</strong><small id="setStopIdValue">Clássico e Por ordem de rota</small></span><span class="settings-chev" aria-hidden="true">›</span></button>
       <div class="settings-row settings-row-static"><span><strong>Balão do modo de navegação</strong><small>Veja informações de entrega enquanto navega</small></span><button class="settings-switch" id="setNavBalloon" type="button" role="switch" aria-checked="true" aria-label="Balão do modo de navegação"><span></span></button></div>
     </div>
     <p class="settings-section">Preferências gerais</p>
@@ -242,7 +260,7 @@
     <div class="settings-list">
       <button class="settings-row" id="setLicenses" type="button"><span><strong>Licenças</strong><small>Bibliotecas e mapas usados pelo aplicativo</small></span><span class="settings-chev" aria-hidden="true">›</span></button>
     </div>
-    <p class="hint settings-foot">Gama Route v170 • Os ajustes ficam salvos neste aparelho.</p>
+    <p class="hint settings-foot">Gama Route v172 • Os ajustes ficam salvos neste aparelho.</p>
   </section>
 
   <footer>Feito para organizar entregas.</footer>
@@ -282,7 +300,7 @@
     }
   </script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <script src="./app.js?v=170"></script>
+  <script src="./app.js?v=173"></script>
   <script src="./sync.js"></script>
   <script src="./circuit.js"></script>
   <script src="./spoke.js"></script>

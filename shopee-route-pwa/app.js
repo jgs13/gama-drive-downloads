@@ -415,6 +415,9 @@ window.addEventListener("popstate",event=>{
  // Overlays de escolha/edição (ex.: escolher app de navegação).
  const editOverlay=document.querySelector(".route-edit-overlay");
  if(editOverlay){editOverlay.remove();pushBackGuard();return;}
+ // Cartão da parada aberto sobre o mapa (v173): Voltar só o fecha.
+ const cardScreen=$("routeScreen");
+ if(cardScreen&&cardScreen.classList.contains("route-show-stop")){routeHideStopCard();pushBackGuard();return;}
  const screen=$("routeScreen");
  const mainEl=document.querySelector("main");
  if(mainEl&&!mainEl.classList.contains("hidden")){
@@ -1220,7 +1223,7 @@ function routeCoord(item){
 }
 function routeGroupId(group,index){return "r"+index+"-"+normalizeAddress(group.address).replace(/[^a-z0-9]/g,"").slice(0,18);}
 function routeCurrentStop(){return activeRoute?.stops.find(s=>s.id===routeSelectedId&&s.status==="pending")||activeRoute?.stops.find(s=>s.status==="pending")||null;}
-async function routeSelectStop(stop){if(!stop)return;if(stop.status!=="pending"&&!window.historyView)return;routeSelectedId=stop.id;if(!window.historyView)routeNavigating=false;routeSave();routeRender();if($("routeMapCanvas")?.classList.contains("map-visible")&&routeMap)routeFocusStop(stop);if(stop.status==="pending"){setGuidanceText("routeInstruction","Parada "+(stop.stopNumber||"")+" selecionada");setGuidanceText("routeInstructionDistance","Toque em Navegar para abrir Google Maps ou Waze. Ao voltar, marque a entrega.");}}
+async function routeSelectStop(stop){if(!stop)return;if(stop.status!=="pending"&&!window.historyView)return;routeSelectedId=stop.id;if(!window.historyView)routeNavigating=false;routeSave();routeRender();const rs=$("routeScreen");if(rs&&!rs.classList.contains("navigation-fullscreen"))rs.classList.add("route-show-stop");if($("routeMapCanvas")?.classList.contains("map-visible")&&routeMap)routeFocusStop(stop);if(stop.status==="pending"){setGuidanceText("routeInstruction","Parada "+(stop.stopNumber||"")+" selecionada");setGuidanceText("routeInstructionDistance","Toque em Navegar para abrir Google Maps ou Waze. Ao voltar, marque a entrega.");}}
 function routePending(){return activeRoute?.stops.filter(s=>s.status==="pending")||[];}
 function routeStats(){
  const all=activeRoute?.stops||[],done=all.filter(s=>s.status==="delivered").length,pending=all.filter(s=>s.status==="pending").length,packages=all.reduce((n,s)=>n+s.packages,0);
@@ -1256,7 +1259,7 @@ function routeRender(){
  const startNavBtn=$("routeStartNavigation");if(startNavBtn)startNavBtn.disabled=!current||current.status!=="pending"||!!window.historyView||routeNavigating;
  $("routeDistance").textContent=current&&routeCurrentPosition?("Aproximadamente "+Math.round(routeDistance(routeCurrentPosition,{lat:current.lat,lng:current.lng}))+" m da sua localização"):("GPS "+(routeCurrentPosition?"ativo":"aguardando"));
  /* Detalhes da parada atual no cartão inferior (estilo Circuit): notas, endereço,
-    ID e as ações Editar / Duplicar parada. */
+    Parada e as ações Editar / Duplicar parada. */
  const sheetDetails=$("routeSheetDetails");
  if(sheetDetails){
   sheetDetails.replaceChildren();
@@ -1277,7 +1280,7 @@ function routeRender(){
    const place=[current.neighborhood,current.city,current.zipcode].filter(Boolean).join(", ");
    mkRow("✎","Adicionar notas",current.observation||"",()=>{if(typeof window.shopeeStopDetails==="function")window.shopeeStopDetails();else routeEditStop(current);});
    mkRow("🗺",place||current.address,"",()=>routeOpenGoogleMapsSearch(current.address));
-   mkRow("ID","ID "+orderPos,current.originalIndex?("Originalmente "+current.originalIndex+"º"):"",null);
+   mkRow("📍","Parada "+orderPos,current.originalIndex?("Originalmente "+current.originalIndex+"º"):"",null);
    mkRow("✎","Editar parada","",()=>routeEditStop(current));
    mkRow("⧉","Duplicar parada","",()=>routeDuplicateStop(current));
    /* Parada já resolvida (como no histórico do Circuit): mostra como foi marcada
@@ -1307,7 +1310,7 @@ function routeRender(){
   const details=document.createElement("p");details.textContent=[place,stop.packages+" pacote(s)",stop.status==="delivered"?"Entregue":stop.status==="failed"?"Não entregue":"Pendente"].filter(Boolean).join(" • ");
   info.append(name,details);
   if(idMode==="both"){
-   const chip=document.createElement("span");chip.className="route-stop-id";chip.textContent="ID "+(stop.stopNumber||orderNo);info.append(chip);info.classList.add("has-id");
+   const chip=document.createElement("span");chip.className="route-stop-id";chip.textContent="Parada "+(stop.stopNumber||orderNo);info.append(chip);info.classList.add("has-id");
   }
   if(stop.status==="pending"){
    const statusActions=document.createElement("div");statusActions.className="route-stop-status-actions";
@@ -1500,9 +1503,11 @@ async function routeInitMap(){
  const start=activeRoute?.start||routeCurrentPosition||{lat:-16.3281,lng:-48.9530};
  const L=await loadLeaflet();if(!routeMap){
   routeMap=L.map("routeMapCanvas",{zoomControl:true,scrollWheelZoom:true,rotate:!!L.Map.prototype.setBearing,bearing:0,rotateControl:false}).setView([start.lat,start.lng],activeRoute?17:13);
-  /* Zoom no canto inferior esquerdo (v171): no topo ele ficava cortado
-     pelo cabeçalho do Gama Drive, que cobre os ~70px de cima da página. */
-  if(routeMap.zoomControl)routeMap.zoomControl.setPosition("bottomleft");
+  /* Zoom no canto superior direito e atribuição no superior esquerdo (v173):
+     a folha inferior cobre a parte de baixo do mapa em tela cheia, e no topo
+     o cabeçalho do Gama Drive cobre os ~70px de cima (o CSS afasta os cantos). */
+  if(routeMap.zoomControl)routeMap.zoomControl.setPosition("topright");
+  if(routeMap.attributionControl)routeMap.attributionControl.setPosition("topleft");
   routeMapTileLayer=L.tileLayer(routeMapDark?"https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png":"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:routeMapDark?"© OpenStreetMap © CARTO":"© OpenStreetMap contributors",maxZoom:19,subdomains:"abcd"}).addTo(routeMap);
   routeMap.getContainer().classList.toggle("route-map-dark",routeMapDark);
   routePastLine=L.polyline([],{color:"#8b98a8",weight:6,opacity:.38,lineCap:"round",lineJoin:"round"}).addTo(routeMap);
@@ -1537,13 +1542,40 @@ window.gamaRouteEnsureRouteMap=function(){
  if(routeMap){setTimeout(()=>{try{routeMap.invalidateSize({pan:false});}catch(_){}},150);if(activeRoute)routeDraw();return Promise.resolve(true);}
  return routeInitMap().then(()=>{if(activeRoute)routeDraw();return true;}).catch(error=>{console.warn("Não foi possível abrir o mapa da rota:",error);return false;});
 };
+/* Altura da folha inferior (v173): o mapa em tela cheia fica atrás dela; o
+   enquadramento da rota deixa espaço livre acima da folha. */
+function routeMapSheetHeight(){
+ const screen=$("routeScreen");
+ if(!screen||screen.classList.contains("navigation-fullscreen"))return 0;
+ const h=(typeof window!=="undefined"&&window.innerHeight)||800;
+ if(screen.classList.contains("sheet-full"))return Math.max(0,h-132);
+ if(screen.classList.contains("sheet-peek"))return 232;
+ return Math.round(h*0.56);
+}
+window.gamaRouteSheetHeight=routeMapSheetHeight;
+/* Centralizar o mapa num ponto deixando-o visível acima da folha (v173). */
+function routeCenterMapOn(lat,lng,zoom){
+ if(!routeMap)return;
+ routeMap.setView([lat,lng],zoom,{animate:true});
+ if(typeof routeMap.panBy==="function"){
+  const sheetH=routeMapSheetHeight();
+  if(sheetH>0)routeMap.panBy([0,Math.round(sheetH/2)],{animate:true});
+ }
+}
+window.gamaRouteCenterMapOn=routeCenterMapOn;
+/* Fechar o cartão da parada aberto sobre o mapa (v173). */
+function routeHideStopCard(){
+ const screen=$("routeScreen");
+ if(screen)screen.classList.remove("route-show-stop");
+}
+window.gamaRouteHideStopCard=routeHideStopCard;
 /* Enquadrar a rota inteira no mapa (ou a posição atual, sem rota). */
 function routeFitRoute(){
  if(!routeMap)return;
  const bounds=[];
  if(activeRoute?.stops?.length){activeRoute.stops.forEach(s=>{if(Number.isFinite(Number(s.lat))&&Number.isFinite(Number(s.lng)))bounds.push([Number(s.lat),Number(s.lng)]);});if(activeRoute.start)bounds.push([activeRoute.start.lat,activeRoute.start.lng]);}
  if(routeCurrentPosition)bounds.push([routeCurrentPosition.lat,routeCurrentPosition.lng]);
- if(bounds.length)routeMap.fitBounds(bounds,{padding:[40,40],maxZoom:16});
+ if(bounds.length)routeMap.fitBounds(bounds,{paddingTopLeft:[30,110],paddingBottomRight:[30,routeMapSheetHeight()+30],maxZoom:16});
  else if(routeCurrentPosition)routeMap.setView([routeCurrentPosition.lat,routeCurrentPosition.lng],16,{animate:true});
  else routeMap.setView([-16.3281,-48.9530],13,{animate:true});
 }
@@ -1687,10 +1719,10 @@ function routeDraw(){
  });
  routeStopMarkers=createdMarkers;routeClusterStops();
  if(routeCurrentPosition)bounds.push([routeCurrentPosition.lat,routeCurrentPosition.lng]);
- if(bounds.length&&!routeNavigating&&!document.getElementById("routeScreen")?.classList.contains("navigation-fullscreen"))routeMap.fitBounds(bounds,{padding:[30,30],maxZoom:16});
+ if(bounds.length&&!routeNavigating&&!document.getElementById("routeScreen")?.classList.contains("navigation-fullscreen"))routeMap.fitBounds(bounds,{paddingTopLeft:[30,110],paddingBottomRight:[30,routeMapSheetHeight()+30],maxZoom:16});
 }
 function routeFocusStop(stop){
- if(routeMap){routeMap.setView([stop.lat,stop.lng],17,{animate:true});}
+ routeCenterMapOn(stop.lat,stop.lng,17);
 }
 function routeExtractGoogleMapsCoordinates(value){
  const raw=String(value||"").trim();if(!raw)return null;
@@ -1802,6 +1834,8 @@ function routeOpenHistory(){
 function routeInstallStopCardSheet(){
  const card=$("routeCurrentCard"),handle=$("routeSheetHandle");if(!card||!handle||handle.dataset.bound==="true")return;
  handle.dataset.bound="true";
+ const closeBtn=$("routeCurrentClose");
+ if(closeBtn&&!closeBtn.dataset.bound){closeBtn.dataset.bound="true";closeBtn.addEventListener("click",routeHideStopCard);}
  let startY=0,lastY=0,dragging=false;
  const setCollapsed=collapsed=>{card.classList.toggle("is-collapsed",collapsed);handle.setAttribute("aria-expanded",String(!collapsed));};
  handle.addEventListener("pointerdown",event=>{startY=event.clientY;lastY=startY;dragging=true;handle.setPointerCapture?.(event.pointerId);});
@@ -1810,7 +1844,7 @@ function routeInstallStopCardSheet(){
  handle.addEventListener("pointerup",finish);handle.addEventListener("pointercancel",finish);
  handle.addEventListener("click",()=>{if(Math.abs(lastY-startY)<12)setCollapsed(!card.classList.contains("is-collapsed"));});
 }
-function routeInstallMapControls(){const screen=$("routeScreen"),top=screen?.querySelector(".route-topline");if(!top)return;if(!$("routeShowStops")){const stops=document.createElement("button");stops.id="routeShowStops";stops.type="button";stops.className="subtle";stops.textContent="☷ Paradas";stops.onclick=()=>{screen.classList.toggle("show-stop-list");stops.textContent=screen.classList.contains("show-stop-list")?"Fechar paradas":"☷ Paradas";};top.append(stops);}if(!$("routeHistoryButton")){const historyButton=document.createElement("button");historyButton.id="routeHistoryButton";historyButton.type="button";historyButton.className="subtle";historyButton.textContent="◷ Histórico";historyButton.onclick=routeOpenHistory;top.append(historyButton);}if(!$("routeRecenterMap")){const recenter=document.createElement("button");recenter.id="routeRecenterMap";recenter.type="button";recenter.className="subtle";recenter.textContent="◎ Centralizar";recenter.onclick=()=>{routeFollowMap=true;const p=routeCurrentPosition||activeRoute?.start;if(p&&routeMap){routeMap.setView([p.lat,p.lng],17,{animate:true});if(routeNavigating&&typeof routeMap.setBearing==="function")routeMap.setBearing(-routeHeading);}};top.append(recenter);}if($("routeGuidance")&&!$("routeGuidanceToggle")){const toggle=document.createElement("button");toggle.id="routeGuidanceToggle";toggle.type="button";toggle.className="route-guidance-toggle";toggle.textContent="−";toggle.setAttribute("aria-label","Minimizar instrução de navegação");toggle.setAttribute("aria-expanded","true");toggle.onclick=()=>{const minimized=screen.classList.toggle("guidance-minimized");toggle.textContent=minimized?"+":"−";toggle.setAttribute("aria-label",minimized?"Expandir instrução de navegação":"Minimizar instrução de navegação");toggle.setAttribute("aria-expanded",String(!minimized));};$("routeGuidance")?.append(toggle);}}
+function routeInstallMapControls(){const screen=$("routeScreen"),top=screen?.querySelector(".route-topline");if(!top)return;if(!$("routeShowStops")){const stops=document.createElement("button");stops.id="routeShowStops";stops.type="button";stops.className="subtle";stops.textContent="☷ Paradas";stops.onclick=()=>{screen.classList.toggle("show-stop-list");stops.textContent=screen.classList.contains("show-stop-list")?"Fechar paradas":"☷ Paradas";};top.append(stops);}if(!$("routeHistoryButton")){const historyButton=document.createElement("button");historyButton.id="routeHistoryButton";historyButton.type="button";historyButton.className="subtle";historyButton.textContent="◷ Histórico";historyButton.onclick=routeOpenHistory;top.append(historyButton);}if(!$("routeRecenterMap")){const recenter=document.createElement("button");recenter.id="routeRecenterMap";recenter.type="button";recenter.className="subtle";recenter.textContent="◎ Centralizar";recenter.onclick=()=>{routeFollowMap=true;const p=routeCurrentPosition||activeRoute?.start;if(p&&routeMap){routeCenterMapOn(p.lat,p.lng,17);if(routeNavigating&&typeof routeMap.setBearing==="function")routeMap.setBearing(-routeHeading);}};top.append(recenter);}if($("routeGuidance")&&!$("routeGuidanceToggle")){const toggle=document.createElement("button");toggle.id="routeGuidanceToggle";toggle.type="button";toggle.className="route-guidance-toggle";toggle.textContent="−";toggle.setAttribute("aria-label","Minimizar instrução de navegação");toggle.setAttribute("aria-expanded","true");toggle.onclick=()=>{const minimized=screen.classList.toggle("guidance-minimized");toggle.textContent=minimized?"+":"−";toggle.setAttribute("aria-label",minimized?"Expandir instrução de navegação":"Minimizar instrução de navegação");toggle.setAttribute("aria-expanded",String(!minimized));};$("routeGuidance")?.append(toggle);}}
 function routeOpenExternalNavigationUrl(url){
  if(!url)return false;
  const opened=window.open(String(url),"_blank","noopener,noreferrer");
