@@ -62,7 +62,7 @@ button{min-height:48px;border:0;border-radius:13px;padding:0 16px;font:inherit;f
 .route-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .route-actions .primary{grid-column:1/-1;margin:0}.route-actions .secondary{margin:0}
 .route-list-panel{margin-top:12px}.route-stops-list{display:grid;gap:8px}
-.route-stop-row{display:flex;align-items:flex-start;gap:10px;padding:12px;background:var(--panel2);border:1px solid var(--line);border-radius:13px}
+.route-stop-row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;padding:12px;background:var(--panel2);border:1px solid var(--line);border-radius:13px}
 .route-stop-row.selected{border-color:var(--accent)}.route-stop-row.completed{opacity:.62}
 .route-stop-number{width:28px;height:28px;display:grid;place-items:center;background:#39d98a20;color:var(--accent);border-radius:9px;font-weight:800;flex-shrink:0}
 .route-stop-info{min-width:0;flex:1}.route-stop-info strong{font-size:13px;display:block;overflow-wrap:anywhere}
@@ -352,7 +352,7 @@ button{min-height:48px;border:0;border-radius:13px;padding:0 16px;font:inherit;f
 .route-map-toggle{width:100%;margin:8px 0 12px}
 #routeMapCanvas{display:none!important}
 #routeMapCanvas.map-visible{display:block!important;min-height:300px;height:42vh;max-height:460px;border-radius:14px;overflow:hidden}
-.route-row-actions{display:flex;flex-wrap:wrap;gap:6px}
+.route-row-actions{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;flex:1 1 100%}
 .route-row-actions button{min-height:38px;padding:7px 10px}
 @media(min-width:700px){#routeMapCanvas.map-visible{height:480px}}
 
@@ -363,7 +363,7 @@ button{min-height:48px;border:0;border-radius:13px;padding:0 16px;font:inherit;f
 .route-stop-row.completed{opacity:.78}
 
 
-/* Status das paradas no espaço livre à esquerda dos controles. */
+/* Status das paradas: Entregue / Não entregue lado a lado, embaixo do endereço. */
 .route-stop-status-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px;width:100%}
 .route-stop-status-actions button{min-height:38px;margin:0;padding:6px 8px;font-size:12px;font-weight:850;border-radius:9px}
 .route-stop-status-actions button.route-list-delivered{background:#e4f5e9!important;background-color:#e4f5e9!important;border:1px solid #65b982!important;color:#247a43!important;opacity:1!important}

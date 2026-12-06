@@ -27,7 +27,7 @@ window.routeStartNavigation=async function(){
   routeCurrentPosition=await routeGetPosition();
   routeNavigating=true;routeFollowMap=true;
   $("routeStartNavigation").disabled=true;$("routeStopNavigation").disabled=false;
-  $("routeGuidanceLabel").textContent="CALCULANDO ROTA";$("routeInstruction").textContent="Calculando caminho pelas ruas...";
+  const gl=$("routeGuidanceLabel");if(gl)gl.textContent="CALCULANDO ROTA";const gi=$("routeInstruction");if(gi)gi.textContent="Calculando caminho pelas ruas...";
   routeStartGPS();
   if(routeMap){routeMap.setView([routeCurrentPosition.lat,routeCurrentPosition.lng],17,{animate:false});if(routeUserMarker)routeUserMarker.setLatLng([routeCurrentPosition.lat,routeCurrentPosition.lng]);}
   await routeFetchNavigationLeg(stop);routeLastInstruction=-1;routeUpdateGuidance();
