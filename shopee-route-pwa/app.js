@@ -1129,16 +1129,18 @@ function routeRender(){
   const info=document.createElement("div");info.className="route-stop-info";
   const name=document.createElement("strong");name.textContent=stop.address;
   const details=document.createElement("p");details.textContent=[stop.neighborhood,stop.packages+" pacote(s)",stop.status==="delivered"?"Entregue":stop.status==="failed"?"Não entregue":"Pendente"].filter(Boolean).join(" • ");
-  info.append(name,details);card.addEventListener("click",event=>{if(!event.target.closest("button"))routeSelectStop(stop);});
+  info.append(name,details);
+  if(stop.status==="pending"){
+   const statusActions=document.createElement("div");statusActions.className="route-stop-status-actions";
+   const delivered=document.createElement("button");delivered.type="button";delivered.className="route-list-delivered";delivered.textContent="✓ Entregue";delivered.onclick=()=>{routeSelectStop(stop);routeMark("delivered");};
+   const failed=document.createElement("button");failed.type="button";failed.className="route-list-failed";failed.textContent="✕ Não entregue";failed.onclick=()=>{routeSelectStop(stop);routeMark("failed");};
+   statusActions.append(delivered,failed);info.append(statusActions);
+  }
+  card.addEventListener("click",event=>{if(!event.target.closest("button"))routeSelectStop(stop);});
   if(stop.observation){const note=document.createElement("p");note.textContent="Obs.: "+stop.observation;info.append(note);}
   const actions=document.createElement("div");actions.className="route-row-actions";
   const select=document.createElement("button");select.type="button";select.className="edit";select.textContent="Selecionar";select.onclick=()=>routeSelectStop(stop);
   const navigate=document.createElement("button");navigate.type="button";navigate.className="edit";navigate.textContent="Navegar";navigate.onclick=()=>routeOpenListNavigation(stop);
-  if(stop.status==="pending"){
-   const delivered=document.createElement("button");delivered.type="button";delivered.className="edit route-list-delivered";delivered.textContent="✓ Entregue";delivered.onclick=()=>{routeSelectStop(stop);routeMark("delivered");};
-   const failed=document.createElement("button");failed.type="button";failed.className="edit route-list-failed";failed.textContent="✕ Não entregue";failed.onclick=()=>{routeSelectStop(stop);routeMark("failed");};
-   actions.append(delivered,failed);
-  }
   const edit=document.createElement("button");edit.type="button";edit.className="edit";edit.textContent="Editar";edit.onclick=()=>routeEditStop(stop);
   const adjust=document.createElement("button");adjust.type="button";adjust.className="edit";adjust.textContent="Ajustar no mapa";adjust.onclick=()=>routeBeginStopMapAdjustment(stop);
   const up=document.createElement("button");up.type="button";up.className="edit";up.textContent="↑";up.disabled=index===0;up.onclick=()=>routeMoveStop(index,-1);
@@ -1354,10 +1356,7 @@ function routeBeginStopMapAdjustment(stop){
  const cancel=document.createElement("button");cancel.type="button";cancel.className="route-edit-cancel";cancel.textContent="Cancelar";
  const close=()=>overlay.remove();
  open.onclick=()=>{
-  const query=stop.address||"";
-  const web="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(query);
-  const intent="intent://maps/search/?api=1&query="+encodeURIComponent(query)+"#Intent;scheme=https;package=com.google.android.apps.maps;S.browser_fallback_url="+encodeURIComponent(web)+";end";
-  window.location.href=intent;
+  routeOpenGoogleMapsSearch(stop.address||"");
  };
  apply.onclick=()=>{
   const point=routeExtractGoogleMapsCoordinates(input.value);
@@ -1443,6 +1442,19 @@ function routeInstallStopCardSheet(){
  handle.addEventListener("click",()=>{if(Math.abs(lastY-startY)<12)setCollapsed(!card.classList.contains("is-collapsed"));});
 }
 function routeInstallMapControls(){const screen=$("routeScreen"),top=screen?.querySelector(".route-topline");if(!top)return;if(!$("routeShowStops")){const stops=document.createElement("button");stops.id="routeShowStops";stops.type="button";stops.className="subtle";stops.textContent="☷ Paradas";stops.onclick=()=>{screen.classList.toggle("show-stop-list");stops.textContent=screen.classList.contains("show-stop-list")?"Fechar paradas":"☷ Paradas";};top.append(stops);}if(!$("routeHistoryButton")){const historyButton=document.createElement("button");historyButton.id="routeHistoryButton";historyButton.type="button";historyButton.className="subtle";historyButton.textContent="◷ Histórico";historyButton.onclick=routeOpenHistory;top.append(historyButton);}if(!$("routeRecenterMap")){const recenter=document.createElement("button");recenter.id="routeRecenterMap";recenter.type="button";recenter.className="subtle";recenter.textContent="◎ Centralizar";recenter.onclick=()=>{routeFollowMap=true;const p=routeCurrentPosition||activeRoute?.start;if(p&&routeMap){routeMap.setView([p.lat,p.lng],17,{animate:true});if(routeNavigating&&typeof routeMap.setBearing==="function")routeMap.setBearing(-routeHeading);}};top.append(recenter);}if(!$("routeGuidanceToggle")){const toggle=document.createElement("button");toggle.id="routeGuidanceToggle";toggle.type="button";toggle.className="route-guidance-toggle";toggle.textContent="−";toggle.setAttribute("aria-label","Minimizar instrução de navegação");toggle.setAttribute("aria-expanded","true");toggle.onclick=()=>{const minimized=screen.classList.toggle("guidance-minimized");toggle.textContent=minimized?"+":"−";toggle.setAttribute("aria-label",minimized?"Expandir instrução de navegação":"Minimizar instrução de navegação");toggle.setAttribute("aria-expanded",String(!minimized));};$("routeGuidance")?.append(toggle);}}
+function routeLaunchAndroidApp(appUri,fallbackUrl){
+ const fallback=()=>{window.location.href=fallbackUrl;};
+ let fallbackTimer=setTimeout(()=>{if(document.visibilityState==="visible")fallback();},1200);
+ const clearFallback=()=>clearTimeout(fallbackTimer);
+ document.addEventListener("visibilitychange",function onVisibility(){if(document.visibilityState==="hidden"){clearFallback();document.removeEventListener("visibilitychange",onVisibility);}});
+ window.location.href=appUri;
+}
+function routeOpenGoogleMapsSearch(query){
+ const q=String(query||"").trim();if(!q){alert("Informe o endereço para pesquisar no Google Maps.");return;}
+ const uri="geo:0,0?q="+encodeURIComponent(q);
+ const web="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(q);
+ routeLaunchAndroidApp(uri,web);
+}
 function routeOpenListNavigation(stop){
  if(!stop)return;
  const overlay=document.createElement("div");overlay.className="route-edit-overlay";overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");
@@ -1455,17 +1467,8 @@ function routeOpenListNavigation(stop){
  const waze=document.createElement("button");waze.type="button";waze.className="route-edit-save";waze.textContent="Abrir no Waze";
  const cancel=document.createElement("button");cancel.type="button";cancel.className="route-edit-cancel";cancel.textContent="Cancelar";
  const close=()=>overlay.remove();
- google.onclick=()=>{
-  const web="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(destination)+"&travelmode=driving&dir_action=navigate";
-  const intent="intent://navigation?q="+encodeURIComponent(destination)+"&mode=d#Intent;scheme=google.navigation;package=com.google.android.apps.maps;S.browser_fallback_url="+encodeURIComponent(web)+";end";
-  close();window.location.href=intent;
- };
- waze.onclick=()=>{
-  const web=hasPin?"https://waze.com/ul?ll="+encodeURIComponent(destination)+"&navigate=yes":"https://waze.com/ul?q="+encodeURIComponent(destination)+"&navigate=yes";
-  const path=hasPin?"?ll="+encodeURIComponent(destination)+"&navigate=yes":"?q="+encodeURIComponent(destination)+"&navigate=yes";
-  const intent="intent://"+path+"#Intent;scheme=waze;package=com.waze;S.browser_fallback_url="+encodeURIComponent(web)+";end";
-  close();window.location.href=intent;
- };
+ google.onclick=()=>{close();routeLaunchAndroidApp("google.navigation:q="+encodeURIComponent(destination)+"&mode=d","https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(destination)+"&travelmode=driving&dir_action=navigate");};
+ waze.onclick=()=>{const uri=hasPin?"waze://?ll="+encodeURIComponent(destination)+"&navigate=yes":"waze://?q="+encodeURIComponent(destination)+"&navigate=yes";const web=hasPin?"https://waze.com/ul?ll="+encodeURIComponent(destination)+"&navigate=yes":"https://waze.com/ul?q="+encodeURIComponent(destination)+"&navigate=yes";close();routeLaunchAndroidApp(uri,web);};
  cancel.onclick=close;overlay.onclick=e=>{if(e.target===overlay)close();};
  sheet.append(title,address,google,waze,cancel);overlay.append(sheet);document.body.append(overlay);
 }
@@ -1611,11 +1614,14 @@ function routeEditStop(stop){
  const neighborhood=document.createElement("input");neighborhood.className="route-edit-input";neighborhood.value=stop.neighborhood||"";neighborhood.placeholder="Bairro";
  const noteLabel=document.createElement("label");noteLabel.textContent="Instruções de acesso / observações";
  const note=document.createElement("textarea");note.className="route-edit-input";note.rows=3;note.value=stop.observation||"";note.placeholder="Ex.: casa dos fundos, portão lateral, bloco...";
- const mapButton=document.createElement("button");mapButton.type="button";mapButton.className="route-edit-map";mapButton.textContent="⌖ Ajustar localização no mapa";
+ const mapButton=document.createElement("button");mapButton.type="button";mapButton.className="route-edit-map";mapButton.textContent="⌖ Pesquisar e ajustar no Google Maps";
+ const googleLink=document.createElement("input");googleLink.type="url";googleLink.className="route-edit-input";googleLink.placeholder="Cole aqui o link compartilhado do pino do Google Maps";
+ const applyGoogleLink=document.createElement("button");applyGoogleLink.type="button";applyGoogleLink.className="route-edit-map";applyGoogleLink.textContent="Usar pino do Google Maps";
+ const pinStatus=document.createElement("p");pinStatus.className="hint";pinStatus.textContent="Pesquise o endereço no Maps, ajuste o pino, copie o link e cole aqui.";
  const footer=document.createElement("div");footer.className="route-edit-footer";
  const cancel=document.createElement("button");cancel.type="button";cancel.className="route-edit-cancel";cancel.textContent="Cancelar";
  const save=document.createElement("button");save.type="button";save.className="route-edit-save";save.textContent="Salvar alterações";
- footer.append(cancel,save);sheet.append(head,packageInfo,addressLabel,search,results,neighborhoodLabel,neighborhood,noteLabel,note,mapButton,footer);overlay.append(sheet);document.body.append(overlay);
+ footer.append(cancel,save);sheet.append(head,packageInfo,addressLabel,search,results,neighborhoodLabel,neighborhood,noteLabel,note,mapButton,googleLink,applyGoogleLink,pinStatus,footer);overlay.append(sheet);document.body.append(overlay);
  let chosen=null,timer=null,requestId=0,controller=null;
  const dismiss=()=>{if(timer)clearTimeout(timer);if(controller)controller.abort();overlay.remove();};
  close.onclick=cancel.onclick=dismiss;
@@ -1633,7 +1639,12 @@ function routeEditStop(stop){
    }catch(error){if(error.name!=="AbortError"&&id===requestId){results.replaceChildren();const msg=document.createElement("p");msg.textContent="Não foi possível pesquisar agora.";results.append(msg);}}
   },250);
  });
- mapButton.onclick=()=>{dismiss();routeBeginStopMapAdjustment(stop);};
+ mapButton.onclick=()=>routeOpenGoogleMapsSearch(search.value.trim()||stop.address);
+ applyGoogleLink.onclick=()=>{
+  const point=routeExtractGoogleMapsCoordinates(googleLink.value);
+  if(!point){pinStatus.textContent="Não encontrei as coordenadas. Cole o link completo do pino ou latitude, longitude.";pinStatus.classList.add("bad");return;}
+  chosen={lat:point.lat,lng:point.lng};pinStatus.textContent="Pino reconhecido: "+point.lat+", "+point.lng+" — salve as alterações para aplicar.";pinStatus.classList.remove("bad");
+ };
  save.onclick=async()=>{
   const address=search.value.trim();if(!address){alert("Informe o endereço da parada.");search.focus();return;}
   save.disabled=true;save.textContent="Salvando...";
