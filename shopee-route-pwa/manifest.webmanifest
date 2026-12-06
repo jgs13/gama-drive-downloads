@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Shopee Route",
-  "short_name": "Shopee Route",
-  "description": "Cadastro de paradas e exportação de planilha Shopee para Anápolis-GO.",
+  "name": "Gama Route",
+  "short_name": "Gama Route",
+  "description": "Cadastro de paradas e exportação de planilha.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -4,31 +4,33 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#1874ff">
-  <meta name="description" content="Organize paradas de entrega e exporte a planilha Shopee de Anápolis-GO.">
+  <meta name="description" content="Organize paradas de entrega e exporte a planilha.">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" href="./icons/icon.svg">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./circuit.css">
-  <title>Shopee Route</title>
+  <title>Gama Route</title>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand-mark">SR</div>
-    <div><strong>Shopee Route</strong><small>Rotas • Anápolis-GO</small></div>
+    <img class="brand-mark" src="./icons/icon.svg" alt="Gama Route" width="40" height="40">
+    <div><strong>Gama Route</strong><small>Rotas</small></div>
     <span class="status" id="connectionStatus">Conectado</span><button class="subtle" id="openRouteHistory" type="button">Histórico</button>
   </header>
   <main>
     <section class="intro">
       <p class="eyebrow">CONTROLE DE ENTREGAS</p>
       <h1>Monte sua rota.</h1>
-      <p>Importe a planilha Shopee, agrupe os endereços repetidos e veja quantos pacotes e paradas reais existem.</p>
+      <p>Importe a planilha, agrupe os endereços repetidos e veja quantos pacotes e paradas reais existem.</p>
     </section>
     <section class="panel" id="syncPanel">
-      <div class="section-head"><div><h2>Carregar dados da nuvem</h2><p>Conecte sua conta pelo menu <strong>Mais → Shopee Route</strong> do Gama Drive. Ao entrar, o aplicativo carrega a última cópia salva na nuvem.</p></div><span class="counter" id="syncStatus">Aguardando conta</span></div>
-      <p class="hint" id="syncMessage" aria-live="polite">A nuvem é carregada quando você entra na conta. As alterações feitas depois disso ficam neste aparelho até você tocar em Salvar na nuvem.</p>
+      <div class="section-head"><div><h2>Carregar dados da nuvem</h2><p>Sincronização automática com a nuvem.</p></div><span class="counter" id="syncStatus">Aguardando conta</span><button class="subtle panel-toggle" id="toggleSyncPanel" type="button" aria-expanded="true" aria-controls="syncPanelBody" aria-label="Recolher caixa da nuvem">−</button></div>
+      <div id="syncPanelBody" class="panel-body">
+      <p class="hint" id="syncMessage" aria-live="polite">Sincronizando automaticamente.</p>
       <button class="primary" id="saveCloudButton" type="button" disabled>Salvar na nuvem</button>
-      <p class="hint">O botão envia uma cópia completa dos dados deste aparelho. No outro aparelho, entre pela mesma conta para carregar a última cópia salva. Se a nuvem tiver sido atualizada por outro aparelho desde seu último acesso, o salvamento será bloqueado para evitar sobrescrever dados mais recentes.</p>
+      <details class="sync-details"><summary>Sobre a nuvem</summary><p class="hint">Salvar na nuvem envia uma cópia completa dos dados deste aparelho. No outro aparelho, entre pela mesma conta para carregar a última cópia salva. Se a nuvem tiver sido atualizada por outro aparelho desde seu último acesso, o salvamento será bloqueado para evitar sobrescrever dados mais recentes.</p></details>
+      </div>
     </section>
     <section class="panel" id="importPanel">
       <div class="section-head"><div><h2>Importar planilha Shopee</h2><p>Selecione uma ou mais planilhas e reúna os pacotes em uma única rota.</p></div><button class="subtle panel-toggle" id="toggleImportPanel" type="button" aria-expanded="true" aria-controls="importPanelBody" aria-label="Recolher caixa de importação">−</button></div>
@@ -178,7 +180,17 @@
       <p class="hint route-offline-note">Offline: o GPS e o progresso continuam funcionando. As instruções e o traçado já carregados ficam salvos; recalcular desvios e carregar mapas novos exige internet.</p>
     </section>
 
-  <footer>Feito para organizar entregas em Anápolis-GO.</footer>
+  <footer>Feito para organizar entregas.</footer>
+  <section class="exit-confirm-modal hidden" id="exitConfirmModal" role="dialog" aria-modal="true" aria-labelledby="exitConfirmTitle">
+    <div class="exit-confirm-sheet">
+      <h2 id="exitConfirmTitle">Sair do Gama Route?</h2>
+      <p>Você vai voltar para o Gama Drive. Suas rotas ficam salvas.</p>
+      <div class="exit-confirm-actions">
+        <button type="button" class="secondary" id="exitStayButton">Ficar</button>
+        <button type="button" class="primary" id="exitLeaveButton">Sair</button>
+      </div>
+    </div>
+  </section>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <script>
     if ("serviceWorker" in navigator) {

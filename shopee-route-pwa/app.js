@@ -320,9 +320,38 @@ async function reverseGeocodeMapPoint(point){
   resolve({address:best.formatted_address||"",neighborhood:get("sublocality_level_1")||get("neighborhood")||get("sublocality"),city:get("locality")||get("administrative_area_level_2")||"Anápolis",postal:get("postal_code"),houseNumber:get("street_number")});
  }));
 }
-/* O botão físico/gesto Voltar do Android fecha o mapa antes de sair da tela. */
+/* Voltar do Android: fecha a camada aberta antes de sair da tela.
+   history.length na abertura é a base para desfazer, na saída, as entradas
+   que o próprio aplicativo empilhou e voltar à página anterior (Gama Drive). */
+window.__gamaRouteHistoryBase=history.length;
 let mapBackHistoryActive=false,mapClosingFromBack=false;
 let routeExitBackArmedUntil=0;
+let exitPopupOpen=false,exitConfirmed=false,suppressNextPopstate=false;
+function pushBackGuard(){try{history.pushState({shopeeRoute:"home"},"",location.href);}catch(_){}}
+function showExitPopup(){
+ exitPopupOpen=true;
+ $("exitConfirmModal")?.classList.remove("hidden");
+ pushBackGuard();
+}
+function closeExitPopup(){
+ exitPopupOpen=false;
+ $("exitConfirmModal")?.classList.add("hidden");
+}
+function exitGamaRoute(){
+ exitConfirmed=true;exitPopupOpen=false;
+ $("exitConfirmModal")?.classList.add("hidden");
+ const base=window.__gamaRouteHistoryBase||0;
+ const extra=Math.max(0,history.length-base);
+ try{history.go(-(extra+1));}catch(_){}
+ setTimeout(()=>{try{window.close();}catch(_){}},400);
+}
+/* Chamado por quem fecha a tela de rota pelo botão: consome a entrada
+   #route-screen empilhada na abertura, para o próximo Voltar não cair
+   no pop-up de saída por engano. O popstate seguinte é ignorado. */
+window.gamaRouteConsumeRouteScreenEntry=function(){
+ if(history.state&&history.state.shopeeRoute==="screen"){suppressNextPopstate=true;try{history.back();}catch(_){}return true;}
+ return false;
+};
 history.replaceState({...history.state,shopeeRoute:"home"},"",location.href);
 history.pushState({shopeeRoute:"home"},"",location.href);
 function showAddressMap(){
@@ -344,7 +373,32 @@ function hideAddressMap(useHistory=true){
  }
 }
 window.addEventListener("popstate",event=>{
+ if(suppressNextPopstate){suppressNextPopstate=false;return;}
+ if(exitConfirmed)return;
+ // Pop-up de saída aberto: segundo Voltar sai de verdade.
+ if(exitPopupOpen){exitGamaRoute();return;}
+ // Modal de mapa de endereço (já empilha #map-selection na abertura).
  if(mapBackHistoryActive&&!$("addressMapModal")?.classList.contains("hidden")){hideAddressMap(false);mapClosingFromBack=false;return;}
+ // Fechamento do mapa pelo botão X já consumiu a entrada dele.
+ if(mapClosingFromBack){mapClosingFromBack=false;return;}
+ // Painel de histórico dentro da tela de rota.
+ const routeHistoryPanel=$("routeHistoryPanel");
+ if(routeHistoryPanel){routeHistoryPanel.remove();pushBackGuard();return;}
+ // Detalhe de rota do histórico.
+ const historyDetail=document.querySelector(".ch-history-detail");
+ if(historyDetail){historyDetail.remove();pushBackGuard();return;}
+ // Drawer de histórico (menu Minhas rotas).
+ const drawer=$("circuitDrawer");
+ if(drawer&&!drawer.hidden){drawer.hidden=true;pushBackGuard();return;}
+ // Mapa inicial.
+ const circuitHome=$("circuitHome");
+ if(circuitHome&&!circuitHome.hidden){circuitHome.hidden=true;document.querySelector("main")?.classList.remove("hidden");pushBackGuard();return;}
+ // Modal de edição de parada.
+ const groupEdit=$("groupEditModal");
+ if(groupEdit&&!groupEdit.classList.contains("hidden")){groupEdit.classList.add("hidden");pushBackGuard();return;}
+ // Overlays de escolha/edição (ex.: escolher app de navegação).
+ const editOverlay=document.querySelector(".route-edit-overlay");
+ if(editOverlay){editOverlay.remove();pushBackGuard();return;}
  const screen=$("routeScreen");
  if(screen&&!screen.classList.contains("hidden")){
   if(screen.classList.contains("navigation-fullscreen")){
@@ -358,10 +412,12 @@ window.addEventListener("popstate",event=>{
   return;
  }
  mapClosingFromBack=false;
- // Voltar na tela principal mantém o Shopee Route aberto.
- routeExitBackArmedUntil=0;
- history.pushState({shopeeRoute:"home"},"",location.href);
+ // Tela principal, sem nada aberto: primeiro Voltar pergunta se quer sair.
+ showExitPopup();
 });
+$("exitStayButton")?.addEventListener("click",closeExitPopup);
+$("exitLeaveButton")?.addEventListener("click",()=>exitGamaRoute());
+$("exitConfirmModal")?.addEventListener("click",event=>{if(event.target===$("exitConfirmModal"))closeExitPopup();});
 $("openMapGeoapify")?.addEventListener("click",()=>openAddressMap("geoapify"));
 function parseGoogleMapsPin(value){
  const raw=String(value||"").trim();
@@ -767,6 +823,22 @@ $("importButton").onclick=async()=>{
   toggle.addEventListener("click",()=>setCollapsed(!panel.classList.contains("is-collapsed")));
   /* Recolher sozinha depois de uma importação concluída. */
   window.collapseImportPanel=function(){setCollapsed(true);};
+})();
+(function initSyncPanelToggle(){
+  const panel=$("syncPanel"),toggle=$("toggleSyncPanel"),body=$("syncPanelBody");
+  if(!panel||!toggle||!body)return;
+  const KEY="shopeeRouteSyncCollapsed";
+  const setCollapsed=collapsed=>{
+    panel.classList.toggle("is-collapsed",collapsed);
+    toggle.textContent=collapsed?"+":"−";
+    toggle.setAttribute("aria-expanded",String(!collapsed));
+    toggle.setAttribute("aria-label",collapsed?"Expandir caixa da nuvem":"Recolher caixa da nuvem");
+    try{localStorage.setItem(KEY,collapsed?"1":"0");}catch(_){}
+  };
+  let collapsed=false;
+  try{collapsed=localStorage.getItem(KEY)==="1";}catch(_){}
+  setCollapsed(collapsed);
+  toggle.addEventListener("click",()=>setCollapsed(!panel.classList.contains("is-collapsed")));
 })();
 let groupEditItems=null;
 let groupEditCandidate=null;
@@ -1721,7 +1793,7 @@ async function routeReoptimize(){if(!activeRoute)return;try{const done=activeRou
 
 $("openRoutePlanner")?.addEventListener("click",routePrepare);
 $("routeToggleMap")?.addEventListener("click",async()=>{const canvas=$("routeMapCanvas"),show=!canvas.classList.contains("map-visible");canvas.classList.toggle("map-visible",show);$("routeToggleMap").textContent=show?"Ocultar mapa":"Ver mapa das paradas";routeSave();if(show){try{await routeInitMap();routeDraw();}catch(error){canvas.classList.remove("map-visible");$("routeToggleMap").textContent="Ver mapa das paradas";routeSave();alert("Não foi possível abrir o mapa: "+(error.message||error));}}});
-$("closeRouteScreen")?.addEventListener("click",()=>{routePauseNavigation();routeExitFullscreen();routeStopGPS();$("routeScreen").classList.add("hidden");document.querySelector("main").classList.remove("hidden");});
+$("closeRouteScreen")?.addEventListener("click",()=>{window.gamaRouteConsumeRouteScreenEntry?.();routePauseNavigation();routeExitFullscreen();routeStopGPS();$("routeScreen").classList.add("hidden");document.querySelector("main").classList.remove("hidden");});
 $("routeStartNavigation")?.addEventListener("click",routeStartNavigation);
 routeInstallMapControls();
 routeInstallStopCardSheet();
