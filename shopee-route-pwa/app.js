@@ -1290,7 +1290,11 @@ async function routePrepare(){
   const middle=routeStops.filter(x=>x.id!==firstStop?.id&&x.id!==lastStop?.id);
   const ordered=[...(firstStop?[firstStop]:[]),...routeOptimizeNearest(middle,origin),...(lastStop?[lastStop]:[])];
   activeRoute={createdAt:new Date().toISOString(),start:origin,stops:ordered,geometry:[],currentIndex:0,startStopId:firstStop?.id||null,endStopId:lastStop?.id||null};
-  routeSelectedId=activeRoute.stops[0]?.id||null;routeSave();stops=[];save();
+  routeSelectedId=activeRoute.stops[0]?.id||null;routeSave();
+  // As paradas saem da lista inicial para a rota ativa: registra os identificadores
+  // como removidos da lista, para a cópia da nuvem não trazê-los de volta na próxima abertura.
+  try{registerDeletedStops(stops.map(stop=>stop&&stop._syncId));}catch(_){}
+  stops=[];save();
   history.pushState({shopeeRoute:"screen"},"","#route-screen");routeBackState="screen";$("routeTitle").textContent="Rota organizada";$("routeScreen").classList.remove("hidden");document.querySelector("main").classList.add("hidden");$("routeMapCanvas")?.classList.remove("map-visible");if($("routeToggleMap"))$("routeToggleMap").textContent="Ver mapa das paradas";routeRender();
  }catch(error){showValidation("bad","Não foi possível preparar a rota",error.message||String(error));}
  finally{button.disabled=stops.length===0;button.textContent="Organizar e iniciar rota";}

@@ -802,17 +802,26 @@ if(typeof routeSave==="function"){
  const saveActiveRoute=routeSave;
  routeSave=function(){
   const result=saveActiveRoute.apply(this,arguments);
-  if(persistHistoryView())refreshHistory();
+  if(persistHistoryView())window.refreshHistory();
   return result;
  };
 }
 function dateLabel(v){const d=new Date(v);return Number.isNaN(d.getTime())?"Data não informada":d.toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"short",year:"numeric"})}
-function drawer(show){$("circuitDrawer").hidden=!show;if(show)refreshHistory()}
+function drawer(show){$("circuitDrawer").hidden=!show;if(show)window.refreshHistory()}
 function refreshHistory(){
  const list=$("chHistoryList");if(!list)return;list.replaceChildren();const items=historyItems();
  if(!items.length){const p=document.createElement("div");p.className="ch-empty";p.textContent="As rotas finalizadas ou interrompidas aparecerão aqui, organizadas por data.";list.append(p);return}
  items.forEach((item,i)=>{const b=document.createElement("button");b.type="button";b.className="ch-history-item";const d=document.createElement("strong");d.textContent=dateLabel(item.createdAt||item.finishedAt);const s=document.createElement("span");s.textContent=(item.total||item.stops?.length||0)+" paradas • "+(item.delivered||0)+" entregues • "+(item.failed||0)+" não entregues";b.append(d,s);b.onclick=()=>showHistory(item);list.append(b)})
 }
+window.refreshHistory=refreshHistory; // exposta para installHistoryActions decorá-la (a IIFE não a enxerga fora do escopo)
+// installHistoryActions (outra IIFE) também usa estes nomes — o botão ⋮ e as
+// ações Editar/Duplicar/Excluir do histórico dependem deles. historyView e
+// previousActive usam getter+setter para continuarem sincronizados com as
+// variáveis locais desta IIFE (não basta copiar o valor).
+window.H=H;window.dateLabel=dateLabel;window.historyItems=historyItems;
+window.reopenSnapshot=reopenSnapshot;window.addHomeBack=addHomeBack;
+Object.defineProperty(window,"historyView",{get:()=>historyView,set:v=>{historyView=v;},configurable:true});
+Object.defineProperty(window,"previousActive",{get:()=>previousActive,set:v=>{previousActive=v;},configurable:true});
 function makeHome(){
  if($("circuitHome"))return;
  const home=document.createElement("section");home.id="circuitHome";
@@ -827,10 +836,10 @@ function makeHome(){
   const items=historyItems();
   if(!items.length){alert("O histórico já está vazio.");return;}
   if(!confirm("Apagar todas as rotas do histórico? Esta ação não pode ser desfeita."))return;
-  localStorage.setItem(H,"[]");refreshHistory();window.dispatchEvent(new Event("shopee-route-local-change"));
+  localStorage.setItem(H,"[]");window.refreshHistory();window.dispatchEvent(new Event("shopee-route-local-change"));
  };
 $("chRecenter").onclick=()=>locateHome(true);
- refreshHistory();
+ window.refreshHistory();
 }
 function beginNewRoute(){
  drawer(false);
@@ -851,14 +860,15 @@ function beginNewRoute(){
    try{routePauseNavigation?.();routeStopGPS?.();}catch(_){}
   }
   activeRoute=null;localStorage.removeItem(A);routeSelectedId=null;
-  if(typeof stops!=="undefined"){stops=[];localStorage.setItem("shopeeRouteStops","[]");try{save();}catch(_){try{render();}catch(__){}}}
+  if(typeof stops!=="undefined"){try{if(typeof registerDeletedStops==="function")registerDeletedStops(stops.map(s=>s&&s._syncId));}catch(_){}stops=[];localStorage.setItem("shopeeRouteStops","[]");try{save();}catch(_){try{render();}catch(__){}}}
  }else if(storedActive&&storedActive.finishedAt){
   // Migração: versões anteriores mantinham os pacotes da rota finalizada na lista de entrada.
+  try{if(typeof registerDeletedStops==="function")registerDeletedStops(stops.map(s=>s&&s._syncId));}catch(_){}
   localStorage.removeItem(A);stops=[];localStorage.setItem("shopeeRouteStops","[]");try{save();}catch(_){try{render();}catch(__){}}
  }
  $("routeScreen").classList.add("hidden");$("circuitHome").hidden=true;document.querySelector("main").classList.remove("hidden");
  window.scrollTo(0,0);$("stopForm")?.classList.remove("hidden");if($("toggleManualForm"))$("toggleManualForm").textContent="Fechar";
- refreshHistory();
+ window.refreshHistory();
 }
 async function exportHistoryExcel(item){
  const routeStops=item.routeSnapshot?.stops||item.stops||[];
@@ -905,7 +915,7 @@ function addHomeBack(){
   window.gamaRouteConsumeRouteScreenEntry?.();
   persistHistoryView();routePauseNavigation?.();routeStopGPS?.();$("routeScreen").classList.add("hidden");$("circuitHome").hidden=true;document.querySelector("main").classList.remove("hidden");
   if(historyView){activeRoute=previousActive;historyView=false;historyViewItemId=null;$("chBackHome")?.remove()}
-  b.remove();refreshHistory();setTimeout(()=>homeMap?.invalidateSize(),100);
+  b.remove();window.refreshHistory();setTimeout(()=>homeMap?.invalidateSize(),100);
  };document.body.append(b);
 }
 async function initHomeMap(){
@@ -941,15 +951,24 @@ function captureHistorySnapshot(){
  document.addEventListener("click",event=>{
   if(!event.target.closest("#finishRoute"))return;
   const snapshot=typeof activeRoute!=="undefined"&&activeRoute?JSON.parse(JSON.stringify(activeRoute)):null;
-  setTimeout(()=>{if(!snapshot)return;const items=historyItems(),i=items.findIndex(x=>x.id===snapshot.createdAt);if(i>=0){items[i].routeSnapshot=snapshot;items[i].stops=snapshot.stops.map(s=>({...s}));localStorage.setItem(H,JSON.stringify(items));refreshHistory()}},0);
+  setTimeout(()=>{if(!snapshot)return;const items=historyItems(),i=items.findIndex(x=>x.id===snapshot.createdAt);if(i>=0){items[i].routeSnapshot=snapshot;items[i].stops=snapshot.stops.map(s=>({...s}));localStorage.setItem(H,JSON.stringify(items));window.refreshHistory()}},0);
  },true);
 }
 function boot(){
  makeHome();outcomeIcons();captureHistorySnapshot();
  const top=$("routeScreen")?.querySelector(".route-topline");if(top&&!$("chRouteMenu")){const m=document.createElement("button");m.id="chRouteMenu";m.type="button";m.className="subtle";m.textContent="☰";m.setAttribute("aria-label","Abrir menu de rotas");m.onclick=()=>drawer(true);top.prepend(m)}
- $("closeRouteScreen")?.addEventListener("click",()=>setTimeout(()=>{if(historyView){persistHistoryView();activeRoute=previousActive;historyView=false;historyViewItemId=null;$("chBackHome")?.remove()}$("routeScreen").classList.add("hidden");$("circuitHome").hidden=true;document.querySelector("main").classList.remove("hidden");refreshHistory();homeMap?.invalidateSize()},0));
- $("finishRoute")?.addEventListener("click",()=>setTimeout(()=>{if($("routeScreen").classList.contains("hidden")||activeRoute?.finishedAt){window.gamaRouteConsumeRouteScreenEntry?.();$("routeScreen").classList.add("hidden");$("circuitHome").hidden=true;document.querySelector("main").classList.remove("hidden")}refreshHistory()},0));
- $("routeScreen").classList.add("hidden");document.querySelector("main").classList.remove("hidden");$("circuitHome").hidden=true;$("openRouteHistory")?.addEventListener("click",()=>drawer(true));
+ $("closeRouteScreen")?.addEventListener("click",()=>setTimeout(()=>{if(historyView){persistHistoryView();activeRoute=previousActive;historyView=false;historyViewItemId=null;$("chBackHome")?.remove()}$("routeScreen").classList.add("hidden");$("circuitHome").hidden=true;document.querySelector("main").classList.remove("hidden");window.refreshHistory();homeMap?.invalidateSize()},0));
+ $("finishRoute")?.addEventListener("click",()=>setTimeout(()=>{if($("routeScreen").classList.contains("hidden")||activeRoute?.finishedAt){window.gamaRouteConsumeRouteScreenEntry?.();$("routeScreen").classList.add("hidden");$("circuitHome").hidden=true;document.querySelector("main").classList.remove("hidden")}window.refreshHistory()},0));
+ const savedRoute=(()=>{try{return JSON.parse(localStorage.getItem("shopeeRouteActivePlan")||"null")}catch(_){return null}})();
+ if(savedRoute&&!savedRoute.finishedAt){
+  // Há uma rota em andamento: NÃO volta para a tela inicial. Mantém a tela da rota
+  // já restaurada por app.js (routeRestoreActiveScreen), com a parada atual e o progresso.
+  $("circuitHome").hidden=true;document.querySelector("main").classList.add("hidden");
+  if(typeof routeRestoreActiveScreen==="function")routeRestoreActiveScreen();
+ }else{
+  $("routeScreen").classList.add("hidden");document.querySelector("main").classList.remove("hidden");$("circuitHome").hidden=true;
+ }
+ $("openRouteHistory")?.addEventListener("click",()=>drawer(true));
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
 })();
@@ -1101,7 +1120,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
  "use strict";
  var pressTimer=null,longPressed=false;
  function activeInProgress(){return typeof activeRoute!=="undefined"&&activeRoute&&!activeRoute.finishedAt&&!historyView;}
- function saveItems(items){localStorage.setItem(H,JSON.stringify(items));refreshHistory();}
+ function saveItems(items){localStorage.setItem(H,JSON.stringify(items));window.refreshHistory();}
  function routeText(item){
   return ["Rota — "+dateLabel(item.createdAt||item.finishedAt),
    (item.total||item.stops?.length||0)+" paradas",
@@ -1150,8 +1169,8 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   const close=document.createElement("button");close.textContent="Cancelar";close.onclick=()=>overlay.remove();sheet.append(close);
   overlay.append(sheet);overlay.onclick=e=>{if(e.target===overlay)overlay.remove()};document.body.append(overlay);
  }
- var originalRefresh=refreshHistory;
- refreshHistory=function(){
+ var originalRefresh=window.refreshHistory;
+ window.refreshHistory=function(){
   originalRefresh();
   const list=$("chHistoryList");if(!list)return;
   Array.from(list.querySelectorAll(".ch-history-item")).forEach((b,index)=>{
@@ -1164,7 +1183,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
    b.addEventListener("click",e=>{if(longPressed){e.preventDefault();e.stopImmediatePropagation();longPressed=false;}},{capture:true});
   });
  };
- refreshHistory();
+ window.refreshHistory();
 })();
 
 
