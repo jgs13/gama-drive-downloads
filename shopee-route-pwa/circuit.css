@@ -109,6 +109,14 @@ footer{color:#7a8aa0}
    rótulo "PRÓXIMA PARADA" da alça continua, mas o kicker do cartão some
    para não duplicar. */
 .route-current-head .route-kicker{display:none}
+/* (v184) Cabeçalho do cartão em dois trechos: o número real da parada à
+   esquerda ("PARADA {n} • CHEGADA HH:MM", em negrito como antes) e a ordem
+   à direita ("ordem {pos} de {total}"), menor e sem negrito. O trecho da
+   ordem anula a herança dos estilos em negrito do #routeStopPosition. */
+#routeStopPosition{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex:1;min-width:0}
+#routeStopPosition .route-stop-main{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#routeStopPosition .route-stop-order{flex-shrink:0;white-space:nowrap;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif!important;font-size:12px!important;font-weight:400!important;-webkit-text-stroke:0!important;color:#647384!important;text-shadow:none!important}
+html[data-theme="dark"] #routeStopPosition .route-stop-order{color:#9eacc0!important}
 #routeSheet .route-list-panel{margin:12px 0 0}
 #routeSheet .route-metrics{margin:0 0 12px}
 #routeSheet .route-footer-actions{margin:12px 0 0}

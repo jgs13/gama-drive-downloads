@@ -188,12 +188,16 @@ button{min-height:48px;border:0;border-radius:13px;padding:0 16px;font:inherit;f
 .navigation-fullscreen .route-actions{display:grid!important;grid-template-columns:1fr 1fr 1fr!important;gap:6px!important;margin-top:8px!important}
 .navigation-fullscreen .route-actions button{min-height:38px!important;font-size:10px!important;padding:0 5px!important}
 .navigation-fullscreen .route-actions .primary{background:#087da5!important;color:#fff!important}
-.navigation-fullscreen .route-current.is-collapsed{bottom:calc(6px + env(safe-area-inset-bottom,0px))!important;max-height:60px!important;padding:7px 14px 5px!important;border-radius:16px!important}
+.navigation-fullscreen .route-current.is-collapsed{bottom:calc(6px + env(safe-area-inset-bottom,0px))!important;max-height:220px!important;padding:7px 14px 5px!important;border-radius:16px!important}
 .navigation-fullscreen .route-current.is-collapsed .route-sheet-handle{min-height:44px!important}
 .navigation-fullscreen .route-current.is-collapsed .route-sheet-handle small{display:block!important;color:#1676d2!important}
 .navigation-fullscreen .route-current.is-collapsed .route-nav-controls{display:none!important}
-.navigation-fullscreen .route-current.is-collapsed .route-actions{display:none!important}
-.navigation-fullscreen .route-current.is-collapsed .route-current-head,.navigation-fullscreen .route-current.is-collapsed h2,.navigation-fullscreen .route-current.is-collapsed p,.navigation-fullscreen .route-current.is-collapsed .route-distance{display:none!important}
+/* (v184) Recolhido durante a navegação, o cartão mostra as primeiras
+   informações como fora dela (linha de navegação, cabeçalho com os dois
+   lados, endereço, bairro • pacotes e os 3 botões como ícones); escondidos
+   ficam só a distância, o botão largo e as linhas de detalhes. Antes ele
+   encolhia para 60px e escondia o cabeçalho, o endereço e os botões. */
+.navigation-fullscreen .route-current.is-collapsed .route-distance,.navigation-fullscreen .route-current.is-collapsed .route-next-wide,.navigation-fullscreen .route-current.is-collapsed .route-sheet-details{display:none!important}
 .navigation-fullscreen .route-list-panel{background:#fff!important;color:#17212b!important}
 .navigation-fullscreen .route-stop-row{background:#f4f6f8!important}
 @media(max-width:480px){

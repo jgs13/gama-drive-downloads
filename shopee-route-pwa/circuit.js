@@ -508,9 +508,10 @@ window.routeRender=function(){
  }
  const loadBtn2=$("routeLoadVehicle");
  if(loadBtn2){const st=activeRoute.loadCheck||{};const done=activeRoute.stops.filter(s=>st[s.id]).length;loadBtn2.textContent=done&&done===activeRoute.stops.length?"✓ Veículo carregado":"▣ Carregar veículo"+(done?" ("+done+"/"+activeRoute.stops.length+")":"");}
- /* (v182) Cabeçalho do cartão como na referência: "PARADA N DE M • CHEGADA
-    HH:MM" com a ETA já calculada (e.map); sem ETA, só "PARADA N DE M". */
- const cur=routeCurrentStop();if(cur){const curPos=activeRoute.stops.findIndex(s=>s.id===cur.id)+1;const curEta=e.map[cur.id];$("routeStopPosition").textContent="PARADA "+curPos+" DE "+activeRoute.stops.length+(curEta?" • CHEGADA "+fmt(curEta):"");}
+ /* (v184) Cabeçalho do cartão: "PARADA {stopNumber} • CHEGADA HH:MM" à
+    esquerda e "ordem {pos} de {total}" à direita (routeSetStopHeader, em
+    app.js; sem ETA, só "PARADA {n}"). */
+ const cur=routeCurrentStop();if(cur){const curPos=activeRoute.stops.findIndex(s=>s.id===cur.id)+1;const curEta=e.map[cur.id];const mainTxt="PARADA "+(cur.stopNumber||curPos)+(curEta?" • CHEGADA "+fmt(curEta):"");const ordTxt="ordem "+curPos+" de "+activeRoute.stops.length;if(typeof window.gamaRouteSetStopHeader==="function")window.gamaRouteSetStopHeader(mainTxt,ordTxt);else{const el=$("routeStopPosition");if(el){const m=el.querySelector(".route-stop-main"),o=el.querySelector(".route-stop-order");if(m&&o){m.textContent=mainTxt;o.textContent=ordTxt;}else el.textContent=mainTxt+"  •  "+ordTxt;}}}
  else if(!window.historyView){const screen=$("routeScreen");if(screen&&!screen.classList.contains("navigation-fullscreen"))screen.classList.remove("route-show-stop");}
  routeSyncSheetNavButtons();
  applyFilter();drag();

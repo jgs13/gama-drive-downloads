@@ -1243,6 +1243,17 @@ function routeStats(){
  $("routeDoneCount").textContent=done;$("routePendingCount").textContent=pending;$("routePackageCount").textContent=packages;
  $("routeSummary").textContent=all.length+" paradas • "+packages+" pacotes";
 }
+/* (v184) Cabeçalho do cartão em dois trechos: o principal à esquerda
+   ("PARADA {n} • CHEGADA HH:MM", ou só "Concluída") e a ordem à direita
+   ("ordem {pos} de {total}"), menor e sem negrito (CSS .route-stop-order).
+   Se os trechos não existirem (HTML antigo em cache), cai para um só texto. */
+function routeSetStopHeader(mainText,orderText){
+ const el=$("routeStopPosition");if(!el)return;
+ const main=el.querySelector(".route-stop-main"),ord=el.querySelector(".route-stop-order");
+ if(main&&ord){main.textContent=mainText;ord.textContent=orderText||"";}
+ else{el.textContent=orderText?(mainText+"  •  "+orderText):mainText;}
+}
+window.gamaRouteSetStopHeader=routeSetStopHeader;
 function routeRender(){
  if(!activeRoute)return;
  routeStats();
@@ -1263,11 +1274,13 @@ function routeRender(){
   const created=new Date(activeRoute.createdAt||Date.now());
   $("routeStartTime").textContent=Number.isNaN(created.getTime())?"--:--":created.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
  }
- /* (v182) Cabeçalho do cartão como na referência: "PARADA N DE M • CHEGADA
-    HH:MM", com a ETA que já alimenta a lista (window.shopeeEta); sem ETA,
-    só "PARADA N DE M". Rota concluída mantém "Concluída". */
+ /* (v184) Cabeçalho do cartão: à esquerda só o número real da parada
+    ("PARADA {stopNumber} • CHEGADA HH:MM"; sem stopNumber usa a posição),
+    com a ETA que já alimenta a lista (window.shopeeEta); sem ETA, só
+    "PARADA {n}". A ordem ("ordem {pos} de {total}") vai para a direita,
+    menor e sem negrito. Rota concluída mostra só "Concluída". */
  const curEta=current&&typeof window.shopeeEta==="function"?(()=>{try{const r=window.shopeeEta();return r&&r.map?r.map[current.id]:null;}catch(_){return null;}})():null;
- $("routeStopPosition").textContent=current?("PARADA "+pos+" DE "+activeRoute.stops.length+(curEta?" • CHEGADA "+new Date(curEta).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"")):"Concluída";
+ routeSetStopHeader(current?("PARADA "+(current.stopNumber||pos)+(curEta?" • CHEGADA "+new Date(curEta).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"")):"Concluída",current?("ordem "+pos+" de "+activeRoute.stops.length):"");
  const stopPosition=$("routeStopPosition");stopPosition.style.setProperty("font-family","Arial Black,system-ui,sans-serif","important");stopPosition.style.setProperty("font-weight","900","important");stopPosition.style.setProperty("-webkit-text-stroke","0.45px currentColor","important");stopPosition.style.setProperty("color","#111827","important");stopPosition.style.setProperty("font-size","15px","important");stopPosition.style.setProperty("text-shadow","none","important");
  $("routeNextAddress").textContent=current?current.address:"Todas as paradas foram processadas";
  $("routeNextDetails").textContent=current?[current.neighborhood,current.observation,current.packages+" pacote(s)"].filter(Boolean).join(" • "):"Você concluiu ou resolveu todas as paradas.";
