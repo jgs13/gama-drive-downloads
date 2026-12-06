@@ -1450,16 +1450,20 @@ function routeOpenListNavigation(stop){
  const waze=document.createElement("button");waze.type="button";waze.className="route-edit-save";waze.textContent="Abrir no Waze";
  const cancel=document.createElement("button");cancel.type="button";cancel.className="route-edit-cancel";cancel.textContent="Cancelar";
  const close=()=>overlay.remove();
+ const openExternal=url=>{
+  close();
+  const link=document.createElement("a");link.href=url;link.target="_self";link.rel="noopener";
+  link.style.display="none";document.body.appendChild(link);link.click();link.remove();
+ };
  google.onclick=()=>{
-  const web="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(destination)+"&travelmode=driving";
-  const intent="intent://navigation?q="+encodeURIComponent(destination)+"&mode=d#Intent;scheme=google.navigation;package=com.google.android.apps.maps;S.browser_fallback_url="+encodeURIComponent(web)+";end";
-  close();window.location.href=intent;
+  const url="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(destination)+"&travelmode=driving";
+  openExternal(url);
  };
  waze.onclick=()=>{
-  const web=hasPin?"https://waze.com/ul?ll="+encodeURIComponent(destination)+"&navigate=yes":"https://waze.com/ul?q="+encodeURIComponent(destination)+"&navigate=yes";
-  const path=hasPin?"?ll="+encodeURIComponent(destination)+"&navigate=yes":"?q="+encodeURIComponent(destination)+"&navigate=yes";
-  const intent="intent://"+path+"#Intent;scheme=waze;package=com.waze;S.browser_fallback_url="+encodeURIComponent(web)+";end";
-  close();window.location.href=intent;
+  const url=hasPin
+   ?"https://waze.com/ul?ll="+encodeURIComponent(destination)+"&navigate=yes"
+   :"https://waze.com/ul?q="+encodeURIComponent(destination)+"&navigate=yes";
+  openExternal(url);
  };
  cancel.onclick=close;overlay.onclick=e=>{if(e.target===overlay)close();};
  sheet.append(title,address,google,waze,cancel);overlay.append(sheet);document.body.append(overlay);
