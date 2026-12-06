@@ -99,6 +99,16 @@ footer{color:#7a8aa0}
 /* Dentro da folha, as margens laterais vêm do corpo dela. */
 #routeSheet .route-searchbar{margin:10px 0 0}
 #routeSheet .route-heading{padding:14px 2px 6px}
+/* (v182) Cabeçalho da folha como na referência: título e resumo à esquerda,
+   botão "Ocultar mapa" à direita. O botão era display:none na tela da rota;
+   aqui ele volta a aparecer (a regra abaixo vence a de cima pelo id). */
+#routeSheet .route-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+#routeSheet .route-heading-text{min-width:0;flex:1}
+#routeSheet .route-heading .route-map-toggle{display:inline-flex;align-items:center;flex-shrink:0;width:auto;min-height:44px;margin:2px 0 0;padding:0 16px;white-space:nowrap}
+/* (v182) O cabeçalho do cartão agora é "PARADA N DE M • CHEGADA HH:MM"; o
+   rótulo "PRÓXIMA PARADA" da alça continua, mas o kicker do cartão some
+   para não duplicar. */
+.route-current-head .route-kicker{display:none}
 #routeSheet .route-list-panel{margin:12px 0 0}
 #routeSheet .route-metrics{margin:0 0 12px}
 #routeSheet .route-footer-actions{margin:12px 0 0}
@@ -110,7 +120,7 @@ footer{color:#7a8aa0}
    (a lista fica atrás) e some com o ✕ ou com o Voltar. */
 .route-screen:not(.navigation-fullscreen) #routeCurrentCard{display:none}
 .route-screen:not(.navigation-fullscreen).route-show-stop #routeCurrentCard{display:block;position:absolute;left:0;right:0;bottom:0;z-index:1002;max-height:72dvh;overflow-y:auto;margin:0;border-radius:20px 20px 0 0;box-shadow:0 -8px 30px #10243a33}
-.route-screen:not(.navigation-fullscreen).route-show-stop #routeCurrentCard.is-collapsed{position:fixed;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom,0px));max-height:178px;overflow:hidden}
+.route-screen:not(.navigation-fullscreen).route-show-stop #routeCurrentCard.is-collapsed{position:fixed;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom,0px));max-height:220px;overflow:hidden}
 .route-current-close{flex-shrink:0;width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;border:0;background:#f3f6fb;color:#5b6d82;font-size:15px;font-weight:800}
 .navigation-fullscreen .route-current-close{display:none}
 /* Cantos do Leaflet (v176): o zoom fica no canto superior direito, junto da
@@ -289,20 +299,19 @@ html[data-theme="dark"] .route-edit-option{background:#172438;color:#eaf1fa;bord
 /* O styles.css dá display:flex ao .route-guidance, que anularia o atributo
    hidden; sem navegação ativa a faixa fica escondida. */
 .route-guidance[hidden]{display:none}
-.route-nav-footer{display:none}
-/* (v178) A barra fica logo acima do cartão da próxima parada: o cartão
-   recolhido em navegação tem ~60px de altura e fica a 6px do rodapé, então
-   78px = 60 + 6 + 12 de respiro. O valor antigo (198px) era uma estimativa
-   da v170 e deixava a barra flutuando no meio do mapa, como no print da
-   v177. O JS (gamaRoutePositionNavFooter) mede o topo real do cartão e
-   ajusta quando ele abre — este valor é só o ponto de partida. */
-.navigation-fullscreen .route-nav-footer:not([hidden]){display:flex;position:absolute;z-index:1000;left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom,0px));align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border:0;border-radius:14px;background:#fff;color:#17212b;box-shadow:0 5px 24px #0003}
-.navigation-fullscreen .route-nav-footer-main{display:flex;flex-direction:column;gap:1px}
-.navigation-fullscreen .route-nav-footer-main strong{font-size:16px;color:#1676d2}
-.navigation-fullscreen .route-nav-footer-main small{font-size:11px;color:#647384}
-.navigation-fullscreen .route-nav-footer-distance{font-size:13px;font-weight:800;color:#15202b;white-space:nowrap}
-.navigation-fullscreen.show-stop-list .route-nav-footer{display:none}
-@media(max-width:480px){.navigation-fullscreen .route-nav-footer:not([hidden]){bottom:calc(78px + env(safe-area-inset-bottom,0px))}}
+/* (v183) A linha de tempo/chegada/distância vive dentro do cartão da parada,
+   no topo dele — a barra flutuante sobre o mapa não existe mais. Fora da
+   navegação ela fica escondida (atributo hidden, ligado por gamaRouteNavShow/
+   gamaRouteNavHide); recolhido, continua visível com as primeiras informações. */
+.route-nav-line{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 2px 8px;margin-bottom:4px;border-bottom:1px solid #edf0f3}
+.route-nav-line[hidden]{display:none}
+.route-nav-line-main{display:flex;flex-direction:column;gap:1px}
+.route-nav-line-main strong{font-size:16px;color:#1676d2}
+.route-nav-line-main small{font-size:11px;color:#647384}
+.route-nav-line-distance{font-size:13px;font-weight:800;color:#15202b;white-space:nowrap}
+html[data-theme="dark"] .route-nav-line{border-color:#29384d}
+html[data-theme="dark"] .route-nav-line-main small{color:#9db4cc}
+html[data-theme="dark"] .route-nav-line-distance{color:#f3f6fb}
 /* Busca de endereço com microfone (reaproveita a ditadura por voz existente). */
 .route-add-search-row{display:flex;gap:8px;align-items:center}
 .route-add-search-row .route-edit-input{flex:1;margin-bottom:0}

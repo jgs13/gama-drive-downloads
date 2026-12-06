@@ -1,5 +1,5 @@
-const CACHE="shopee-route-v181",RUNTIME="shopee-route-runtime-v1";
-const CORE=["./","./index.html","./styles.css?v=181","./app.js?v=181","./sync.js?v=181","./circuit.js?v=181","./circuit.css?v=181","./spoke.js?v=181","./extras.js?v=181","./settings.js?v=181","./manifest.webmanifest","./icons/icon.svg"];
+const CACHE="shopee-route-v183",RUNTIME="shopee-route-runtime-v1";
+const CORE=["./","./index.html","./styles.css?v=183","./app.js?v=183","./sync.js?v=183","./circuit.js?v=183","./circuit.css?v=183","./spoke.js?v=183","./extras.js?v=183","./settings.js?v=183","./manifest.webmanifest","./icons/icon.svg"];
 const LIBS=["https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js","https://unpkg.com/leaflet@1.9.4/dist/leaflet.css","https://unpkg.com/leaflet@1.9.4/dist/leaflet.js","https://unpkg.com/leaflet-rotate@0.6.2/dist/leaflet-rotate.js"];
 const CACHEABLE=["cdn.jsdelivr.net","unpkg.com","tile.openstreetmap.org","server.arcgisonline.com"];
 self.addEventListener("install",e=>e.waitUntil((async()=>{

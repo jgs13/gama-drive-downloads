@@ -30,8 +30,6 @@ window.routeStartNavigation=async function(){
      visível durante a navegação; desligado = ele recolhe para não cobrir o mapa. */
   const balloon=window.gamaRouteSettings?window.gamaRouteSettings.get().navBalloon!==false:true;
   const card=$("routeCurrentCard");if(card){card.classList.toggle("is-collapsed",!balloon);$("routeSheetHandle")?.setAttribute("aria-expanded",String(balloon));}
-  /* (v178) Encosta a barra de tempo/chegada/distância no cartão da parada. */
-  if(typeof window.gamaRoutePositionNavFooter==="function"){requestAnimationFrame(()=>window.gamaRoutePositionNavFooter());setTimeout(()=>window.gamaRoutePositionNavFooter(),280);}
   $("routeStartNavigation").disabled=true;$("routeStopNavigation").disabled=false;
   routeSyncSheetNavButtons();
   /* Faixa de navegação curva a curva (estilo Circuit): entra em tela cheia com
@@ -45,29 +43,24 @@ window.routeStartNavigation=async function(){
   await routeFetchNavigationLeg(stop);routeLastInstruction=-1;routeUpdateGuidance();
  }catch(e){routePauseNavigation();alert(e.message||String(e));}
 };
-/* Mostra/esconde a faixa e a barra de navegação (tela cheia com o mapa). */
+/* Mostra/esconde a faixa de navegação (tela cheia com o mapa) e a linha de
+   tempo/chegada/distância dentro do cartão da parada (v183: a barra
+   flutuante sobre o mapa não existe mais). */
 function gamaRouteNavShow(){
- const screen=$("routeScreen"),banner=$("routeGuidance"),footer=$("routeNavFooter");
+ const screen=$("routeScreen"),banner=$("routeGuidance"),navLine=$("routeNavLine");
  if(screen)screen.classList.add("navigation-fullscreen");
  if(banner)banner.hidden=false;
- if(footer)footer.hidden=false;
+ if(navLine)navLine.hidden=false;
  /* (v178) Ao entrar na navegação, redesenha os azulejos (a troca de modo pode
-    deixar um canto cinza sem azulejo, como no print da v177) e encosta a barra
-    de tempo/chegada/distância no cartão da próxima parada. */
+    deixar um canto cinza sem azulejo, como no print da v177). */
  if(typeof window.gamaRouteInvalidateMap==="function")[150,500,1200].forEach(d=>setTimeout(()=>window.gamaRouteInvalidateMap(),d));
- if(typeof window.gamaRoutePositionNavFooter==="function"){requestAnimationFrame(()=>window.gamaRoutePositionNavFooter());setTimeout(()=>window.gamaRoutePositionNavFooter(),280);}
 }
 function gamaRouteNavHide(){
- const screen=$("routeScreen"),banner=$("routeGuidance"),footer=$("routeNavFooter");
+ const screen=$("routeScreen"),banner=$("routeGuidance"),navLine=$("routeNavLine");
  if(screen)screen.classList.remove("navigation-fullscreen");
  if(banner)banner.hidden=true;
- if(footer)footer.hidden=true;
- if(typeof window.gamaRoutePositionNavFooter==="function")window.gamaRoutePositionNavFooter();
+ if(navLine)navLine.hidden=true;
 }
-/* (v178) Se a tela girar ou mudar de tamanho durante a navegação, a barra de
-   tempo/chegada/distância acompanha o cartão da próxima parada. */
-window.addEventListener("resize",()=>{if(typeof window.gamaRoutePositionNavFooter==="function")window.gamaRoutePositionNavFooter();});
-window.addEventListener("orientationchange",()=>{setTimeout(()=>{if(typeof window.gamaRoutePositionNavFooter==="function")window.gamaRoutePositionNavFooter();},300);});
 window.gamaRouteNavShow=gamaRouteNavShow;window.gamaRouteNavHide=gamaRouteNavHide;
 const rebind=(id,fn)=>{const o=$(id);if(!o)return null;const n=o.cloneNode(true);o.replaceWith(n);n.addEventListener("click",fn);return n;};
 rebind("routeStartNavigation",()=>routeStartNavigation());
@@ -498,16 +491,26 @@ window.routeRender=function(){
   const etaEl=rows[i]?.querySelector(".route-stop-eta");
   if(etaEl)etaEl.textContent=e.map[s.id]?fmt(e.map[s.id]):"";
  });
+ /* (v182) Linha abaixo do título como na referência: "🚩 {término} • N
+    paradas • X km", com o mesmo cálculo de ETA/distância da lista. Sem
+    paradas pendentes, sem inventar horário: só "N paradas • X km" (distância
+    total da rota). */
  if(routePending().length){
-  $("routeSummary").textContent="Término: "+fmt(e.end)+" • "+activeRoute.stops.length+" paradas • "+e.km.toFixed(1).replace(".",",")+" km";
+  $("routeSummary").textContent="🚩 "+fmt(e.end)+" • "+activeRoute.stops.length+" paradas • "+e.km.toFixed(1).replace(".",",")+" km";
   const pill=$("routeFinishPill");
   if(pill){pill.hidden=false;pill.textContent="⚑ "+fmt(e.end);}
+ }else if(activeRoute.stops.length){
+  const all=etaForOrder(activeRoute.stops);
+  $("routeSummary").textContent=activeRoute.stops.length+" paradas • "+all.km.toFixed(1).replace(".",",")+" km";
+  const pill=$("routeFinishPill");if(pill)pill.hidden=true;
  }else{
   const pill=$("routeFinishPill");if(pill)pill.hidden=true;
  }
  const loadBtn2=$("routeLoadVehicle");
  if(loadBtn2){const st=activeRoute.loadCheck||{};const done=activeRoute.stops.filter(s=>st[s.id]).length;loadBtn2.textContent=done&&done===activeRoute.stops.length?"✓ Veículo carregado":"▣ Carregar veículo"+(done?" ("+done+"/"+activeRoute.stops.length+")":"");}
- const cur=routeCurrentStop();if(cur)$("routeStopPosition").textContent="Parada "+(cur.stopNumber||"—");
+ /* (v182) Cabeçalho do cartão como na referência: "PARADA N DE M • CHEGADA
+    HH:MM" com a ETA já calculada (e.map); sem ETA, só "PARADA N DE M". */
+ const cur=routeCurrentStop();if(cur){const curPos=activeRoute.stops.findIndex(s=>s.id===cur.id)+1;const curEta=e.map[cur.id];$("routeStopPosition").textContent="PARADA "+curPos+" DE "+activeRoute.stops.length+(curEta?" • CHEGADA "+fmt(curEta):"");}
  else if(!window.historyView){const screen=$("routeScreen");if(screen&&!screen.classList.contains("navigation-fullscreen"))screen.classList.remove("route-show-stop");}
  routeSyncSheetNavButtons();
  applyFilter();drag();

@@ -1263,7 +1263,11 @@ function routeRender(){
   const created=new Date(activeRoute.createdAt||Date.now());
   $("routeStartTime").textContent=Number.isNaN(created.getTime())?"--:--":created.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
  }
- $("routeStopPosition").textContent=current?("Parada "+(current.stopNumber||pos)+" • Ordem "+pos+" de "+activeRoute.stops.length):"Concluída";
+ /* (v182) Cabeçalho do cartão como na referência: "PARADA N DE M • CHEGADA
+    HH:MM", com a ETA que já alimenta a lista (window.shopeeEta); sem ETA,
+    só "PARADA N DE M". Rota concluída mantém "Concluída". */
+ const curEta=current&&typeof window.shopeeEta==="function"?(()=>{try{const r=window.shopeeEta();return r&&r.map?r.map[current.id]:null;}catch(_){return null;}})():null;
+ $("routeStopPosition").textContent=current?("PARADA "+pos+" DE "+activeRoute.stops.length+(curEta?" • CHEGADA "+new Date(curEta).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"")):"Concluída";
  const stopPosition=$("routeStopPosition");stopPosition.style.setProperty("font-family","Arial Black,system-ui,sans-serif","important");stopPosition.style.setProperty("font-weight","900","important");stopPosition.style.setProperty("-webkit-text-stroke","0.45px currentColor","important");stopPosition.style.setProperty("color","#111827","important");stopPosition.style.setProperty("font-size","15px","important");stopPosition.style.setProperty("text-shadow","none","important");
  $("routeNextAddress").textContent=current?current.address:"Todas as paradas foram processadas";
  $("routeNextDetails").textContent=current?[current.neighborhood,current.observation,current.packages+" pacote(s)"].filter(Boolean).join(" • "):"Você concluiu ou resolveu todas as paradas.";
@@ -1293,7 +1297,7 @@ function routeRender(){
    const place=[current.neighborhood,current.city,current.zipcode].filter(Boolean).join(", ");
    mkRow("✎","Adicionar notas",current.observation||"",()=>{if(typeof window.shopeeStopDetails==="function")window.shopeeStopDetails();else routeEditStop(current);});
    mkRow("🗺",place||current.address,"",()=>routeOpenGoogleMapsSearch(current.address));
-   mkRow("📍","Parada "+orderPos,current.originalIndex?("Originalmente "+current.originalIndex+"º"):"",null);
+   mkRow("📍","Parada "+(current.stopNumber||orderPos),current.originalIndex?("Originalmente "+current.originalIndex+"º"):"",null);
    mkRow("✎","Editar parada","",()=>routeEditStop(current));
    mkRow("⧉","Duplicar parada","",()=>routeDuplicateStop(current));
    /* Parada já resolvida (como no histórico do Circuit): mostra como foi marcada
@@ -1354,9 +1358,6 @@ function routeRender(){
  }
  if(rebuildBtn)rebuildBtn.hidden=!!window.historyView;
  $("routeConnection").textContent=navigator.onLine?"Online":"Offline — dados salvos";
- /* (v178) O conteúdo do cartão pode mudar de altura (endereço maior, cartão
-    recolhido/aberto); a barra de navegação acompanha o topo do cartão. */
- routePositionNavFooter();
 }
 async function routeGetPosition(action){
  if(!navigator.geolocation)throw new Error("Este aparelho não disponibiliza GPS pelo navegador.");
@@ -1655,23 +1656,6 @@ window.gamaRouteInvalidateMap=function(){
  if(typeof routeMap!=="undefined"&&routeMap){try{routeMap.invalidateSize({pan:false});}catch(_){}}
  if(typeof routeMapTileLayer!=="undefined"&&routeMapTileLayer&&routeMapTileLayer.redraw){try{routeMapTileLayer.redraw();}catch(_){}}
 };
-/* (v178) Encostar a barra de navegação (tempo restante, chegada, distância)
-   logo acima do cartão da próxima parada. A posição antiga era um valor fixo
-   de 198px (estimativa da v170) e deixava a barra flutuando no meio do mapa:
-   o cartão recolhido em navegação tem só ~60px de altura. Mede o topo real
-   do cartão (vale recolhido e aberto), em vez de chutar um valor fixo; fora
-   da navegação, limpa o estilo inline e volta a valer o CSS. */
-let routeLastNavFooterBottom=-1;
-function routePositionNavFooter(){
- const footer=$("routeNavFooter"),card=$("routeCurrentCard"),screen=$("routeScreen");
- if(!footer||!card||!screen)return;
- if(!screen.classList.contains("navigation-fullscreen")||footer.hidden){footer.style.bottom="";routeLastNavFooterBottom=-1;return;}
- const rect=card.getBoundingClientRect();
- if(!rect||rect.height<=0)return;
- const bottom=Math.max(8,Math.round(screen.clientHeight-rect.top)+12);
- if(bottom!==routeLastNavFooterBottom){footer.style.bottom=bottom+"px";routeLastNavFooterBottom=bottom;}
-}
-window.gamaRoutePositionNavFooter=routePositionNavFooter;
 /* Centralizar o mapa num ponto deixando-o visível acima da folha (v173). */
 function routeCenterMapOn(lat,lng,zoom){
  if(!routeMap)return;
@@ -1958,7 +1942,7 @@ function routeInstallStopCardSheet(){
  const closeBtn=$("routeCurrentClose");
  if(closeBtn&&!closeBtn.dataset.bound){closeBtn.dataset.bound="true";closeBtn.addEventListener("click",routeHideStopCard);}
  let startY=0,lastY=0,dragging=false;
- const setCollapsed=collapsed=>{card.classList.toggle("is-collapsed",collapsed);handle.setAttribute("aria-expanded",String(!collapsed));routePositionNavFooter();setTimeout(routePositionNavFooter,280);};
+ const setCollapsed=collapsed=>{card.classList.toggle("is-collapsed",collapsed);handle.setAttribute("aria-expanded",String(!collapsed));};
  handle.addEventListener("pointerdown",event=>{startY=event.clientY;lastY=startY;dragging=true;handle.setPointerCapture?.(event.pointerId);});
  handle.addEventListener("pointermove",event=>{if(dragging)lastY=event.clientY;});
  const finish=()=>{if(!dragging)return;dragging=false;const delta=lastY-startY;if(delta>35)setCollapsed(true);else if(delta< -35)setCollapsed(false);};

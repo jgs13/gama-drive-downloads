@@ -148,10 +148,15 @@ button{min-height:48px;border:0;border-radius:13px;padding:0 16px;font:inherit;f
 .route-sheet-handle{display:flex;align-items:center;justify-content:flex-start;flex-direction:column;gap:5px;width:100%;min-height:36px;margin:-8px 0 8px;padding:0 0 5px;background:transparent;color:#647384;touch-action:none;cursor:grab}
 .route-sheet-handle>span{display:block;width:42px;height:5px;border-radius:8px;background:#aab5c1}
 .route-sheet-handle small{font-size:9px;letter-spacing:.1em;font-weight:850}
-.route-current.is-collapsed{position:fixed;z-index:8500;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom,0px));margin:0;padding:8px 14px 7px;border-radius:17px;background:#fff;color:#17212b;box-shadow:0 5px 24px #10243a45;max-height:178px;overflow:hidden;transition:max-height .22s ease,padding .22s ease}
+.route-current.is-collapsed{position:fixed;z-index:8500;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom,0px));margin:0;padding:8px 14px 7px;border-radius:17px;background:#fff;color:#17212b;box-shadow:0 5px 24px #10243a45;max-height:220px;overflow:hidden;transition:max-height .22s ease,padding .22s ease}
 .route-current.is-collapsed .route-sheet-handle{min-height:42px;margin:0;padding:0;gap:4px}
 .route-current.is-collapsed .route-sheet-handle small{font-size:10px;color:#1676d2}
-.route-current.is-collapsed p,.route-current.is-collapsed .route-distance,.route-current.is-collapsed .route-nav-controls,.route-current.is-collapsed .route-next-wide,.route-current.is-collapsed .route-sheet-details{display:none}
+/* (v183) Recolhido, o cartão continua mostrando as primeiras informações:
+   a linha de tempo/chegada/distância, o cabeçalho "PARADA N DE M • CHEGADA
+   HH:MM", o endereço e o bairro • pacotes. Escondidos ficam só as linhas de
+   detalhes, o botão largo e os controles Iniciar/Pausar; os 3 botões de ação
+   continuam como ícones. */
+.route-current.is-collapsed .route-distance,.route-current.is-collapsed .route-nav-controls,.route-current.is-collapsed .route-next-wide,.route-current.is-collapsed .route-sheet-details{display:none}
 .route-current.is-collapsed .route-kicker{display:none}
 .route-current.is-collapsed .route-sheet-handle>span{background:#8b98a7}
 .route-current:not(.is-collapsed) .route-sheet-handle{display:flex}

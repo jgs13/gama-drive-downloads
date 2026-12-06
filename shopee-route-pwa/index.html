@@ -8,8 +8,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=181">
-  <link rel="stylesheet" href="./circuit.css?v=181">
+  <link rel="stylesheet" href="./styles.css?v=183">
+  <link rel="stylesheet" href="./circuit.css?v=183">
   <title>Gama Route</title>
 </head>
 <body>
@@ -146,11 +146,7 @@
         <strong id="routeInstruction">Procurando trajeto...</strong>
         <small id="routeInstructionDistance"></small>
       </div>
-      <div class="route-nav-footer" id="routeNavFooter" hidden>
-        <div class="route-nav-footer-main"><strong id="routeNavRemaining">—</strong><small id="routeNavEta"></small></div>
-        <span class="route-nav-footer-distance" id="routeNavDistance">—</span>
-      </div>
-            <button class="secondary route-map-toggle" id="routeToggleMap" type="button">Ver mapa das paradas</button><div id="routeMapCanvas" aria-label="Mapa das paradas" style="position:absolute;inset:0;width:100%;height:100%;max-height:none;min-height:0"></div>
+            <div id="routeMapCanvas" aria-label="Mapa das paradas" style="position:absolute;inset:0;width:100%;height:100%;max-height:none;min-height:0"></div>
 
       <div class="route-map-float" id="routeMapFloat">
       <button id="routeFloatEdit" type="button" aria-label="Editar rota" title="Editar rota">✎</button>
@@ -159,7 +155,8 @@
       </div>
 
       <div class="route-current panel" id="routeCurrentCard">
-      <button class="route-sheet-handle" id="routeSheetHandle" type="button" aria-label="Recolher ou expandir o card da próxima parada" aria-expanded="true"><span></span><small>PRÓXIMA PARADA</small></button>
+      <button class="route-sheet-handle" id="routeSheetHandle" type="button" aria-label="Recolher ou expandir o card da próxima parada" aria-expanded="true"><span></span></button>
+      <div class="route-nav-line" id="routeNavLine" hidden><div class="route-nav-line-main"><strong id="routeNavRemaining">—</strong><small id="routeNavEta"></small></div><span class="route-nav-line-distance" id="routeNavDistance">—</span></div>
       <div class="route-current-head"><span class="route-kicker">PRÓXIMA PARADA</span><span id="routeStopPosition">—</span><button class="route-current-close" id="routeCurrentClose" type="button" aria-label="Fechar cartão da parada">✕</button></div>
       <h2 id="routeNextAddress">Nenhuma parada selecionada</h2>
       <p id="routeNextDetails">Aguardando rota</p>
@@ -184,9 +181,12 @@
 
         <div class="route-sheet-body" id="routeSheetBody">
           <div class="route-heading">
+          <div class="route-heading-text">
           <p class="eyebrow">NAVEGAÇÃO DE ENTREGAS</p>
           <h1 id="routeTitle">Sua rota</h1>
           <p id="routeSummary">Paradas e pacotes</p>
+          </div>
+          <button class="secondary route-map-toggle" id="routeToggleMap" type="button">Ver mapa das paradas</button>
           </div>
 
           <div class="panel route-list-panel">
@@ -300,11 +300,11 @@
     }
   </script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <script src="./app.js?v=181"></script>
-  <script src="./sync.js?v=181"></script>
-  <script src="./circuit.js?v=181"></script>
-  <script src="./spoke.js?v=181"></script>
-  <script src="./extras.js?v=181"></script>
-  <script src="./settings.js?v=181"></script>
+  <script src="./app.js?v=183"></script>
+  <script src="./sync.js?v=183"></script>
+  <script src="./circuit.js?v=183"></script>
+  <script src="./spoke.js?v=183"></script>
+  <script src="./extras.js?v=183"></script>
+  <script src="./settings.js?v=183"></script>
 </body>
 </html>
