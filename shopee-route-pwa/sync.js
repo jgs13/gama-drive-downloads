@@ -13,6 +13,11 @@
   if($("syncStatus"))$("syncStatus").textContent=label;
   if($("syncMessage")){$("syncMessage").textContent=message;$("syncMessage").classList.toggle("bad",bad);}
  };
+ /* O botão de salvar no topo (ao lado de "Monte sua rota.") faz a mesma coisa que o botão da caixa da nuvem: os dois ficam habilitados/desabilitados juntos. */
+ const setSaveDisabled=disabled=>{
+  const main=$("saveCloudButton");if(main)main.disabled=disabled;
+  const hero=$("saveCloudHeroButton");if(hero)hero.disabled=disabled;
+ };
  const parse=(key,fallback)=>{try{const value=JSON.parse(localStorage.getItem(key)||"null");return value===null?fallback:value;}catch(_){return fallback;}};
  const copy=value=>JSON.parse(JSON.stringify(value));
  const equal=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
@@ -207,7 +212,7 @@
    status("Sem conexão","Conecte-se à internet para salvar a cópia na nuvem.",true);
    return;
   }
-  busy=true;if(button)button.disabled=true;
+  busy=true;setSaveDisabled(true);
   const startCounter=changeCounter;
   status("Salvando...","Enviando uma cópia completa deste aparelho para sua conta Gama Drive.");
   try{
@@ -227,7 +232,7 @@
     conflict?"A cópia da nuvem mudou desde seu último acesso. Entre novamente para carregar a versão atual antes de salvar. Nenhum dado foi sobrescrito.":(error.message||"Verifique a conexão e tente novamente."),
     true);
   }finally{
-   busy=false;if(button)button.disabled=!initialized||!navigator.onLine;
+   busy=false;setSaveDisabled(!initialized||!navigator.onLine);
   }
  }
  async function boot(){
@@ -264,7 +269,7 @@
     status("Conta conectada","Ainda não há dados salvos na nuvem. Os dados deste aparelho foram mantidos; toque em Salvar na nuvem para criar a primeira cópia.");
    }
    initialized=true;bootDone=true;
-   const button=$("saveCloudButton");if(button)button.disabled=!navigator.onLine;
+   setSaveDisabled(!navigator.onLine);
    if(localStorage.getItem(PENDING_KEY))autoSync();
   }catch(error){
    status("Aguardando conexão",error.message||"Abra o Shopee Route pelo Gama Drive.",true);
@@ -331,9 +336,11 @@
  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushAutoSync();});
  const saveButton=$("saveCloudButton");
  if(saveButton)saveButton.addEventListener("click",saveToCloud);
- addEventListener("online",()=>{if(!initialized)boot();else{if($("saveCloudButton"))$("saveCloudButton").disabled=!ready;autoSync();}});
+ const heroButton=$("saveCloudHeroButton");
+ if(heroButton)heroButton.addEventListener("click",()=>{const b=$("saveCloudButton");if(b&&!b.disabled)b.click();});
+ addEventListener("online",()=>{if(!initialized)boot();else{setSaveDisabled(!ready);autoSync();}});
  addEventListener("offline",()=>{
-  if($("saveCloudButton"))$("saveCloudButton").disabled=true;
+  setSaveDisabled(true);
   status("Offline","As alterações ficam neste aparelho. Para enviar à nuvem, reconecte-se e toque em Salvar na nuvem.");
  });
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);
