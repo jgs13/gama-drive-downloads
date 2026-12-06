@@ -1179,7 +1179,7 @@ async function shareExportFile(blob,filename){
 $("csvButton").onclick=async()=>{
   const btn=$("csvButton");btn.disabled=true;btn.textContent="Gerando CSV...";
   try{
-    const filename=`Shopee_Rota_Circuit_${new Date().toISOString().slice(0,10)}.csv`;
+    const filename=`Gama_Route_${new Date().toISOString().slice(0,10)}.csv`;
     const groups=groupStops();
     const rows=[HEADERS,...exportGroupedRows(groups)];
     const output="\uFEFF"+rows.map(row=>row.map(csvEscape).join(",")).join("\r\n");
