@@ -74,13 +74,21 @@ footer{color:#7a8aa0}
    inferior sobre o mapa e o cartão da parada é outra folha sobre o mapa.
    Fora do modo tela cheia de navegação. */
 .route-screen{position:relative}
-.route-screen:not(.navigation-fullscreen){display:flex;flex-direction:column;padding:0;height:100dvh;overflow:hidden;background:#e9edf1}
-/* O mapa fica atrás de tudo, em tela cheia. */
-.route-screen:not(.navigation-fullscreen) #routeMapCanvas{position:absolute;inset:0;width:100%;height:100%;min-height:0;border:0;border-radius:0}
+.route-screen:not(.navigation-fullscreen){display:flex;flex-direction:column;padding:0;height:100dvh;overflow:hidden;background:#e9edf1;position:fixed;inset:0}
+/* O mapa fica atrás de tudo, em tela cheia. A tela é position:fixed com
+   inset:0 (v174) para cobrir exatamente a viewport, sem depender do fluxo da
+   página nem do 100dvh dentro do WebView do Gama Drive. O seletor com
+   #routeScreen e o !important garantem que nenhuma regra antiga do styles.css
+   (mesma especificidade, 48dvh) encolha o mapa — foi o que aconteceu no print
+   da v173, onde o mapa ficou pequeno e sobrou uma faixa cinza até a folha. */
+#routeScreen:not(.navigation-fullscreen) #routeMapCanvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;border:0;border-radius:0}
 .route-screen:not(.navigation-fullscreen) .route-map-toggle{display:none}
-/* Folha inferior com busca, resumo e lista, sobre o mapa. Estados: peek (só
-   busca e resumo), half (metade da tela, padrão) e full (quase toda). */
+/* Folha inferior com busca, resumo e lista, sobre o mapa. Estados: mini (só a
+   alça e a busca, 116px), peek (só busca e resumo), half (metade da tela,
+   padrão) e full (quase toda). */
 #routeSheet{position:absolute;left:0;right:0;bottom:0;z-index:1001;display:flex;flex-direction:column;height:56dvh;background:var(--bg);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px #10243a33;transition:height .25s ease}
+.route-screen:not(.navigation-fullscreen).sheet-mini #routeSheet{height:116px}
+.route-screen:not(.navigation-fullscreen).sheet-mini #routeSheetBody{display:none}
 .route-screen:not(.navigation-fullscreen).sheet-peek #routeSheet{height:232px}
 .route-screen:not(.navigation-fullscreen).sheet-half #routeSheet{height:56dvh}
 .route-screen:not(.navigation-fullscreen).sheet-full #routeSheet{height:calc(100dvh - 132px)}

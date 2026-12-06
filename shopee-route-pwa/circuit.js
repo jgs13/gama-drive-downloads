@@ -500,11 +500,13 @@ window.routeRender=function(){
  routeSyncSheetNavButtons();
  applyFilter();drag();
 };
-/* Folha inferior da lista (v173): estados peek/half/full. Toque na alça alterna
-   peek↔full; arrastar encaixa no estado mais próximo. O estado é lembrado; o
+/* Folha inferior da lista (v173, mini na v174): estados mini/peek/half/full.
+   Toque na alça recolhe tudo (mini: só alça e busca) ou volta ao estado
+   anterior; arrastar encaixa no estado mais próximo. O estado é lembrado; o
    padrão é half (metade da tela). */
-const SHEET_STATES=["peek","half","full"];
+const SHEET_STATES=["mini","peek","half","full"];
 const SHEET_KEY="gamaRouteSheetState";
+let sheetLastOpen="half";
 function routeSheetState(){
  const screen=$("routeScreen");
  if(!screen)return "half";
@@ -517,8 +519,13 @@ function routeSetSheetState(state,persist){
  SHEET_STATES.forEach(s=>screen.classList.toggle("sheet-"+s,s===next));
  sheet.style.height="";sheet.style.transition="";
  const handle=$("routeListSheetHandle");
- if(handle)handle.setAttribute("aria-expanded",String(next!=="peek"));
+ if(handle)handle.setAttribute("aria-expanded",String(next!=="mini"));
+ if(next!=="mini")sheetLastOpen=next;
  if(persist!==false){try{localStorage.setItem(SHEET_KEY,next);}catch(_){}}
+ /* O mapa cresce/diminui com a folha: avisa o Leaflet depois da transição
+    (250ms) para os tiles cobrirem a área nova em vez de ficar cinza — era o
+    retângulo cinza no meio do mapa no print da v173. */
+ setTimeout(()=>{try{if(typeof window!=="undefined"&&typeof window.gamaRouteInvalidateMap==="function")window.gamaRouteInvalidateMap();}catch(_){}},280);
 }
 window.gamaRouteSheetSetState=routeSetSheetState;
 window.gamaRouteSheetState=routeSheetState;
@@ -551,17 +558,26 @@ function routeInstallRouteSheet(){
    routeSetSheetState(next);
   };
   handle.addEventListener("pointerdown",event=>{startY=event.clientY;moved=0;dragging=true;startH=sheet.getBoundingClientRect?sheet.getBoundingClientRect().height:0;if(startH>0)sheet.style.transition="none";handle.setPointerCapture?.(event.pointerId);});
-  handle.addEventListener("pointermove",event=>{if(!dragging||startH<=0)return;moved=event.clientY-startY;sheet.style.height=Math.max(160,Math.min(viewH()-100,startH-moved))+"px";});
+  handle.addEventListener("pointermove",event=>{if(!dragging||startH<=0)return;moved=event.clientY-startY;sheet.style.height=Math.max(116,Math.min(viewH()-100,startH-moved))+"px";});
   const finish=()=>{if(!dragging)return;dragging=false;sheet.style.height="";sheet.style.transition="";snap();};
   handle.addEventListener("pointerup",finish);
   handle.addEventListener("pointercancel",finish);
-  handle.addEventListener("click",()=>{if(Math.abs(moved)<12){const cur=routeSheetState();routeSetSheetState(cur==="peek"?"full":"peek");}});
+  handle.addEventListener("click",()=>{if(Math.abs(moved)<12){const cur=routeSheetState();routeSetSheetState(cur==="mini"?sheetLastOpen:"mini");}});
  }
  const startBtn=$("routeSheetStartNavigation");
  if(startBtn&&!startBtn.dataset.bound){startBtn.dataset.bound="true";startBtn.addEventListener("click",()=>routeStartNavigation());}
  const pauseBtn=$("routeSheetPauseNavigation");
  if(pauseBtn&&!pauseBtn.dataset.bound){pauseBtn.dataset.bound="true";pauseBtn.addEventListener("click",()=>routePauseNavigation());}
  routeSyncSheetNavButtons();
+ /* Girar a tela ou redimensionar muda a área visível do mapa: recalcula os
+    tiles (v174). Ligado uma só vez. */
+ if(typeof window!=="undefined"&&!window.__gamaRouteSheetResizeBound){
+  window.__gamaRouteSheetResizeBound=true;
+  let resizeTimer=null;
+  const onResize=()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{try{const sc=$("routeScreen");if(sc&&!sc.classList.contains("hidden")&&typeof window.gamaRouteInvalidateMap==="function")window.gamaRouteInvalidateMap();}catch(_){}},200);};
+  window.addEventListener("resize",onResize);
+  window.addEventListener("orientationchange",onResize);
+ }
 }
 routeInstallRouteSheet();
 if(activeRoute&&!$("routeScreen").classList.contains("hidden"))routeRender();

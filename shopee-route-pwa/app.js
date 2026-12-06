@@ -1549,10 +1549,17 @@ function routeMapSheetHeight(){
  if(!screen||screen.classList.contains("navigation-fullscreen"))return 0;
  const h=(typeof window!=="undefined"&&window.innerHeight)||800;
  if(screen.classList.contains("sheet-full"))return Math.max(0,h-132);
+ if(screen.classList.contains("sheet-mini"))return 116;
  if(screen.classList.contains("sheet-peek"))return 232;
  return Math.round(h*0.56);
 }
 window.gamaRouteSheetHeight=routeMapSheetHeight;
+/* Recalcular o tamanho do mapa (v174): chamar depois que a folha muda de
+   tamanho ou a tela gira, para os tiles cobrirem a área nova. Não recalcula
+   a rota nem recentraliza — só avisa o Leaflet do tamanho novo. */
+window.gamaRouteInvalidateMap=function(){
+ if(typeof routeMap!=="undefined"&&routeMap){try{routeMap.invalidateSize({pan:false});}catch(_){}}
+};
 /* Centralizar o mapa num ponto deixando-o visível acima da folha (v173). */
 function routeCenterMapOn(lat,lng,zoom){
  if(!routeMap)return;
