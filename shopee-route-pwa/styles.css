@@ -359,5 +359,5 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 /* Status das paradas no espaço livre à esquerda dos controles. */
 .route-stop-status-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px;width:100%}
 .route-stop-status-actions button{min-height:38px;margin:0;padding:6px 8px;font-size:12px;font-weight:850;border-radius:9px}
-.route-stop-status-actions .route-list-delivered{background:#e8f7ed!important;border:1px solid #25a55a!important;color:#187a3b!important}
-.route-stop-status-actions .route-list-failed{background:#fff0f0!important;border:1px solid #dc4545!important;color:#c62828!important}
+.route-stop-status-actions button.route-list-delivered{background:#e4f5e9!important;background-color:#e4f5e9!important;border:1px solid #65b982!important;color:#247a43!important;opacity:1!important}
+.route-stop-status-actions button.route-list-failed{background:#fde8e8!important;background-color:#fde8e8!important;border:1px solid #e58a8a!important;color:#b83232!important;opacity:1!important}
