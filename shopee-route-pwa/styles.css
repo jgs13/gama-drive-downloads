@@ -354,3 +354,8 @@ button{min-height:46px;border:0;border-radius:11px;padding:0 15px;font:inherit;f
 .route-stop-number.route-stop-delivered::after{content:"✓";position:absolute;right:-5px;top:-6px;width:15px;height:15px;display:grid;place-items:center;border:1.5px solid var(--panel2);border-radius:50%;background:#16a34a;color:#fff;font-size:11px;font-weight:950;line-height:1}
 .route-stop-number.route-stop-failed::after{content:"×";position:absolute;right:-5px;top:-6px;width:15px;height:15px;display:grid;place-items:center;border:1.5px solid var(--panel2);border-radius:50%;background:#dc2626;color:#fff;font-size:14px;font-weight:950;line-height:1}
 .route-stop-row.completed{opacity:.78}
+
+/* Ações rápidas de status na lista de paradas */
+.route-row-actions .route-list-delivered{background:#e8f7ed!important;border-color:#25a55a!important;color:#187a3b!important;font-weight:800}
+.route-row-actions .route-list-failed{background:#fff0f0!important;border-color:#dc4545!important;color:#c62828!important;font-weight:800}
+.route-row-actions .route-list-delivered,.route-row-actions .route-list-failed{min-height:46px}
