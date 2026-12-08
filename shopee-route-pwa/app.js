@@ -30,7 +30,7 @@ const mapboxTokenReady=(async()=>{
   }
   const data=await response.json();
   if(!String(data.token||"").startsWith("pk."))throw new Error("Token público Mapbox não configurado.");
-  const styleCheck=await fetch("https://api.mapbox.com/styles/v1/mapbox/streets-v12?access_token="+encodeURIComponent(data.token));
+  const styleCheck=await fetch("https://api.mapbox.com/styles/v1/mapbox/navigation-day-v1?access_token="+encodeURIComponent(data.token));
   if(!styleCheck.ok)throw new Error(styleCheck.status===401||styleCheck.status===403?"Mapbox recusou o token público ou o acesso a mapas está bloqueado.":"Não foi possível validar o serviço de mapas Mapbox (HTTP "+styleCheck.status+").");
   MAPBOX_PUBLIC_TOKEN=data.token;
   window.__GAMA_ROUTE_MAPBOX_TOKEN=data.token;
@@ -1543,7 +1543,7 @@ async function routePrepare(){
 function routeCreateTileLayer(L){
  const token=mapboxToken();
  if(!token)throw new Error("Mapbox não está disponível. Confira a conexão e tente novamente.");
- const style=routeMapDark?"dark-v11":"streets-v12";
+ const style=routeMapDark?"navigation-night-v1":"navigation-day-v1";
  const url="https://api.mapbox.com/styles/v1/mapbox/"+style+"/tiles/512/{z}/{x}/{y}?access_token="+encodeURIComponent(token);
  return L.tileLayer(url,{attribution:'© <a href="https://www.mapbox.com/about/maps/">Mapbox</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',tileSize:512,zoomOffset:-1,maxZoom:20,updateWhenIdle:false,keepBuffer:4});
 }
