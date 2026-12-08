@@ -19,7 +19,7 @@ let editingItems = null;
 let MAPBOX_PUBLIC_TOKEN="";
 const mapboxTokenReady=(async()=>{
  try{
-  const response=await fetch("/api/mapbox-token",{cache:"no-store"});
+  const response=await fetch("https://shopee-route-pin-resolver.vercel.app/api/mapbox-token",{cache:"no-store",mode:"cors"});
   if(!response.ok)throw new Error("Mapbox indisponível neste ambiente (HTTP "+response.status+").");
   const data=await response.json();
   if(!String(data.token||"").startsWith("pk."))throw new Error("Token público Mapbox não configurado.");
