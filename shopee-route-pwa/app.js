@@ -139,7 +139,7 @@ function initializeMapboxAutocomplete(){
 }
 initializeMapboxAutocomplete();
 window.addEventListener("gama-route-map-token-updated",initializeMapboxAutocomplete);
-/* Google Maps Places: provedor independente, sem substituir a Geoapify. */
+/* Google Maps Places: integração externa opcional, independente do Mapbox padrão. */
 const GOOGLE_KEY_STORAGE="shopeeRouteGoogleMapsKey";
 const GOOGLE_MAPS_ENABLED=true; // Integração pronta para receber a chave própria do usuário.
 let googlePlacesPromise=null, googleSessionToken=null, googleRequestId=0, googleTimer=null;
@@ -878,33 +878,25 @@ $("groupEditClose").addEventListener("click",closeGroupEditor);
 $("groupEditCancel").addEventListener("click",closeGroupEditor);
 $("groupEditModal").addEventListener("click",e=>{if(e.target===$("groupEditModal"))closeGroupEditor();});
 $("groupEditAddressSearch").addEventListener("input",()=>{
-  const input=$("groupEditAddressSearch"),results=$("groupEditAddressResults"),query=input.value.trim();
-  groupEditCandidate=null;results.replaceChildren();
-  if(query.length<3){$("groupEditStatus").textContent="Digite pelo menos 3 caracteres para buscar sugestões.";return;}
-  clearTimeout(window.groupEditSearchTimer);
-  window.groupEditSearchTimer=setTimeout(async()=>{
-    try{
-      $("groupEditStatus").textContent="Buscando endereços...";
-      const params=new URLSearchParams({text:query,format:"json",lang:"pt",limit:"6",filter:"countrycode:br",bias:"proximity:-48.9530,-16.3281"});
-      const response=await geoapifyRequest("autocomplete",params);
-      if(!response.ok)throw new Error("Falha ao consultar a Geoapify.");
-      const data=await response.json(),items=Array.isArray(data.results)?data.results:[];
-      if(!items.length){$("groupEditStatus").textContent="Nenhuma sugestão encontrada. Você também pode manter ou editar o endereço manualmente.";return;}
-      items.forEach(properties=>{
-        const option=document.createElement("button");option.type="button";option.className="group-edit-suggestion";
-        option.textContent=properties.formatted||properties.address_line1||"Endereço sugerido";
-        option.addEventListener("click",()=>{
-          const d=geoapifyAddressData(properties),formatted=properties.formatted||option.textContent;
-          $("groupEditAddress").value=formatted;
-          if(d.neighborhood)$("groupEditNeighborhood").value=d.neighborhood;
-          groupEditCandidate={address:formatted,postal:d.postal,lat:properties.lat??"",lng:properties.lon??"",neighborhood:d.neighborhood,city:d.city};
-          results.replaceChildren();$("groupEditStatus").textContent="Sugestão selecionada. Confira os dados e salve.";
-        });
-        results.append(option);
-      });
-      $("groupEditStatus").textContent="Selecione o endereço correto na lista.";
-    }catch(error){$("groupEditStatus").textContent=error.message||"Não foi possível buscar sugestões.";}
-  },300);
+ const input=$("groupEditAddressSearch"),results=$("groupEditAddressResults"),query=input.value.trim();
+ groupEditCandidate=null;results.replaceChildren();if(query.length<3){$("groupEditStatus").textContent="Digite pelo menos 3 caracteres para buscar sugestões.";return;}
+ clearTimeout(window.groupEditSearchTimer);
+ window.groupEditSearchTimer=setTimeout(async()=>{
+  try{
+   $("groupEditStatus").textContent="Buscando endereços no Mapbox...";
+   const items=await mapboxGeocode(query,{limit:6});
+   if(!items.length){$("groupEditStatus").textContent="Nenhuma sugestão encontrada. Você também pode manter ou editar o endereço manualmente.";return;}
+   items.forEach(feature=>{
+    const d=mapboxFeatureData(feature),option=document.createElement("button");option.type="button";option.className="group-edit-suggestion";option.textContent=d.formatted||"Endereço sugerido";
+    option.addEventListener("click",()=>{
+     $("groupEditAddress").value=d.formatted;if(d.neighborhood)$("groupEditNeighborhood").value=d.neighborhood;
+     groupEditCandidate={address:d.formatted,postal:d.postal,lat:d.lat,lng:d.lng,neighborhood:d.neighborhood,city:d.city};
+     results.replaceChildren();$("groupEditStatus").textContent="Sugestão Mapbox selecionada. Confira os dados e salve.";
+    });results.append(option);
+   });
+   $("groupEditStatus").textContent="Selecione o endereço correto na lista.";
+  }catch(error){$("groupEditStatus").textContent=error.message||"Não foi possível buscar sugestões.";}
+ },250);
 });
 $("groupEditForm").addEventListener("submit",e=>{
   e.preventDefault();if(!groupEditItems?.length)return;
@@ -1436,7 +1428,7 @@ async function routeOptimizeMapbox(stops,start,fixedEnd){
  return ordered;
 }
 /* Traçado completo da rota no mapa.
-   A mesma API de rotas do trecho atual (Geoapify, via geoapifyRequest), mas com
+   O Mapbox Directions traça o trecho completo da rota, com
    todos os pontos de passagem numa só chamada (em pedaços de até 20 waypoints).
    O traçado fica em activeRoute.geometry e é persistido por routeSave(), então
    sobrevive a fechar e reabrir o app. Sem internet ou se a API falhar, desenha
@@ -1682,14 +1674,14 @@ function routeEditStop(stop){
  overlay.addEventListener("click",e=>{if(e.target===overlay)dismiss();});
  search.addEventListener("input",()=>{
   chosen=null;const q=search.value.trim(),id=++requestId;if(timer)clearTimeout(timer);if(controller)controller.abort();results.replaceChildren();
-  if(q.length<3||!geoapifyAvailable())return;
+  if(q.length<3)return;
   timer=setTimeout(async()=>{
    controller=new AbortController();
-   const loading=document.createElement("p");loading.textContent="Buscando endereços...";results.append(loading);
+   const loading=document.createElement("p");loading.textContent="Buscando endereços no Mapbox...";results.append(loading);
    try{
-    const items=await fetchGeoapifySuggestions(q,geoapifyKey(),controller.signal);if(id!==requestId)return;results.replaceChildren();
+    const items=await mapboxGeocode(q,{limit:6});if(id!==requestId)return;results.replaceChildren();
     if(!items.length){const empty=document.createElement("p");empty.textContent="Nenhum endereço encontrado.";results.append(empty);return;}
-    items.forEach(item=>{const option=document.createElement("button");option.type="button";option.className="route-edit-option";option.textContent=item.formatted||item.address_line1||"Endereço sugerido";option.onclick=()=>{const data=geoapifyAddressData(item);chosen={lat:Number(item.lat),lng:Number(item.lon)};search.value=item.formatted||option.textContent;neighborhood.value=data.neighborhood||"";results.replaceChildren();};results.append(option);});
+    items.forEach(feature=>{const option=document.createElement("button");option.type="button";option.className="route-edit-option";const data=mapboxFeatureData(feature);option.textContent=data.formatted||"Endereço sugerido";option.onclick=()=>{chosen={lat:data.lat,lng:data.lng};search.value=data.formatted||option.textContent;neighborhood.value=data.neighborhood||"";results.replaceChildren();};results.append(option);});
    }catch(error){if(error.name!=="AbortError"&&id===requestId){results.replaceChildren();const msg=document.createElement("p");msg.textContent="Não foi possível pesquisar agora.";results.append(msg);}}
   },250);
  });
