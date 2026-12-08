@@ -73,11 +73,13 @@ function infoSheet(title,lines){
   const b=document.createElement("button");b.type="button";b.className="route-edit-save";b.textContent="Fechar";b.onclick=close;sh.append(b);
  });
 }
-let settingsReturnTo="main";
+let settingsReturnTo="home";
 window.gamaRouteOpenSettings=function(){
  const screen=$("settingsScreen");if(!screen)return;
- settingsReturnTo=($("routeScreen")&&!$("routeScreen").classList.contains("hidden"))?"route":"main";
+ const home=$("circuitHome"),route=$("routeScreen");
+ settingsReturnTo=home&&!home.hidden?"home":(route&&!route.classList.contains("hidden"))?"route":"main";
  document.querySelector("main")?.classList.add("hidden");
+ $("circuitHome")?.setAttribute("hidden","");
  $("routeScreen")?.classList.add("hidden");
  refreshSettingsUI();
  screen.classList.remove("hidden");
@@ -88,12 +90,20 @@ window.gamaRouteCloseSettings=function(useHistory=true){
  const screen=$("settingsScreen");if(!screen||screen.classList.contains("hidden"))return;
  screen.classList.add("hidden");
  if(settingsReturnTo==="route"){
+  $("circuitHome")?.setAttribute("hidden","");
   $("routeScreen")?.classList.remove("hidden");
   document.querySelector("main")?.classList.add("hidden");
   document.body.classList.add("route-home");
   if(typeof window.refreshRouteHomeState==="function")window.refreshRouteHomeState();
   if(typeof window.gamaRouteEnsureRouteMap==="function")window.gamaRouteEnsureRouteMap();
+ }else if(settingsReturnTo==="home"){
+  $("routeScreen")?.classList.add("hidden");
+  document.querySelector("main")?.classList.add("hidden");
+  const home=$("circuitHome");if(home)home.hidden=false;
+  document.body.classList.remove("route-home");
+  if(typeof initHomeMap==="function")initHomeMap().then(()=>{try{homeMap?.invalidateSize();}catch(_){}});
  }else{
+  $("circuitHome")?.setAttribute("hidden","");
   document.querySelector("main")?.classList.remove("hidden");
   document.body.classList.remove("route-home");
  }
