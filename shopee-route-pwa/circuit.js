@@ -255,9 +255,10 @@ if(loadBtn)loadBtn.onclick=()=>{
    const cb=document.createElement("input");cb.type="checkbox";cb.checked=!!state[s.id];
    cb.onchange=()=>{state[s.id]=cb.checked;routeSave();update();};
    const tx=document.createElement("span");
+   const stopNo=document.createElement("strong");stopNo.className="load-stop-number";stopNo.textContent="PARADA "+(String(s.stopNumber||"").trim()||"SEM NÚMERO");
    const n=document.createElement("strong");n.textContent=(i+1)+"º a carregar — "+s.address;
    const d=document.createElement("small");d.textContent=(s.neighborhood?s.neighborhood+" • ":"")+s.packages+" pacote(s)";
-   tx.append(n,d);row.append(cb,tx);list.append(row);
+   tx.append(stopNo,n,d);row.append(cb,tx);list.append(row);
   });
   sh.append(list);update();
   const done=document.createElement("button");done.type="button";done.className="route-edit-save";done.textContent="Concluir";done.style.marginTop="12px";done.onclick=close;sh.append(done);
