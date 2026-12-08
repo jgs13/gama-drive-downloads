@@ -19,8 +19,15 @@ let editingItems = null;
 let MAPBOX_PUBLIC_TOKEN="";
 const mapboxTokenReady=(async()=>{
  try{
-  const response=await fetch("/api/mapbox-token",{cache:"no-store"});
-  if(!response.ok)throw new Error("Mapbox indisponível neste ambiente (HTTP "+response.status+").");
+  /* Resolve a API a partir da pasta real do PWA. O caminho absoluto
+     /api/mapbox-token quebrava quando o Gama Route era servido em subpasta. */
+  const appBaseUrl=new URL("./",document.baseURI);
+  const tokenEndpoint=new URL("api/mapbox-token",appBaseUrl);
+  const response=await fetch(tokenEndpoint.href,{cache:"no-store",credentials:"same-origin"});
+  if(!response.ok){
+   if(response.status===404)throw new Error("A hospedagem não encontrou /api/mapbox-token. Publique o PWA na Vercel com a pasta shopee-route-pwa como Root Directory; GitHub Pages não executa funções de API.");
+   throw new Error("A API Mapbox respondeu HTTP "+response.status+". Confira MAPBOX_PUBLIC_TOKEN no ambiente Preview da Vercel.");
+  }
   const data=await response.json();
   if(!String(data.token||"").startsWith("pk."))throw new Error("Token público Mapbox não configurado.");
   const styleCheck=await fetch("https://api.mapbox.com/styles/v1/mapbox/streets-v12?access_token="+encodeURIComponent(data.token));
