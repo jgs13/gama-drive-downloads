@@ -1489,7 +1489,7 @@ async function routeFetchRoadLine(){
  }catch(error){console.warn("Mapbox Directions não conseguiu calcular o traçado:",error);routeRoadLineFailedFor=signature;return false;}
  finally{routeRoadLineBusy=false;}
 }
-function routeFetchNavigationLeg(stop){
+async function routeFetchNavigationLeg(stop){
  if(!navigator.onLine)throw new Error("Conecte-se à internet para calcular a rota pelas ruas.");
  const from=routeCurrentPosition||activeRoute.start;if(!from)throw new Error("A localização de origem ainda não está disponível.");
  const route=await mapboxDirections([from,{lat:Number(stop.lat),lng:Number(stop.lng)}],{steps:true});
@@ -1728,9 +1728,7 @@ function routeAdjustStopOnMap(stop){
  if(!navigator.onLine){alert("Conecte-se à internet para localizar o endereço no mapa.");return;}
  editingRouteStopOnMap=stop;
  selectedAddressCandidate={_mapSelected:true,display_name:stop.address,_lat:stop.lat,_lng:stop.lng,_neighborhood:stop.neighborhood||"",_city:"Anápolis"};
- const source="mapbox";
- if(!source){editingRouteStopOnMap=null;alert("Mapbox não está disponível para ajustar a parada no mapa.");return;}
- openAddressMap(source);
+ openAddressMap("mapbox");
 }
 /* Otimização separada em calcular e aplicar, para o modal com progresso
    (estilo Circuit) poder mostrar a economia antes de confirmar. */
