@@ -8,7 +8,7 @@ css.textContent=`.route-nav-controls.route-app-choices{display:grid;grid-templat
 .route-stop-number{cursor:grab;touch-action:none}.route-filter{margin:0 0 10px}.route-wide{grid-column:1/-1}
 .route-edit-sheet .route-edit-option{margin-top:6px;font-weight:700}#toggleManualForm{width:auto;margin:0;min-height:38px}`;
 document.head.append(css);
-// Google Maps permanece como provedor opcional e independente; Geoapify não é alterada.
+// Mapbox é o provedor integrado de endereços, mapas e rotas; Google Maps permanece como opção externa.
 // Botão do Google Maps permanece disponível como alternativa independente.
 (()=>{
  const form=$("stopForm");if(!form)return;
@@ -108,7 +108,7 @@ function addStopSheet(){
   const imp=document.createElement("button");imp.type="button";imp.className="route-edit-option";imp.textContent="Importar arquivo — selecionar planilha";
   imp.onclick=()=>{close();if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("import");};
   const mapBtn=document.createElement("button");mapBtn.type="button";mapBtn.className="route-edit-option";mapBtn.textContent="Escolher no mapa";
-  mapBtn.onclick=()=>{close();if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("manual");setTimeout(()=>$("openMapGeoapify")?.click(),200);};
+  mapBtn.onclick=()=>{close();if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("manual");setTimeout(()=>$("openMapMapbox")?.click(),200);};
   const searchRow=document.createElement("div");searchRow.className="route-add-search-row";
   const inp=document.createElement("input");inp.type="search";inp.id="routeAddStopSearch";inp.className="route-edit-input";inp.placeholder="Rua, número, bairro ou CEP";
   const mic=document.createElement("button");mic.type="button";mic.id="routeAddStopVoice";mic.className="mic";mic.textContent="🎙";mic.setAttribute("aria-label","Falar endereço para pesquisar");
@@ -149,9 +149,9 @@ function addStopSheet(){
   addBtn.onclick=()=>{if(!chosen)return;insertStop(chosen,num.value.trim(),{kind,packageLocator:loc.value.trim(),packages:pkgCount,order});close();};
   inp.oninput=()=>{clearTimeout(t);res.replaceChildren();const q=inp.value.trim();if(q.length<3)return;
    t=setTimeout(async()=>{try{
-    const items=await fetchGeoapifySuggestions(q,geoapifyKey(),new AbortController().signal);
+    const items=await mapboxGeocode(q,{limit:6});
     res.replaceChildren();
-    items.forEach(it=>{const b=document.createElement("button");b.type="button";b.className="route-edit-option";b.textContent=it.formatted||it.address_line1;
+    items.forEach(it=>{const b=document.createElement("button");b.type="button";b.className="route-edit-option";b.textContent=mapboxFeatureData(it).formatted;
      b.onclick=()=>{chosen=it;addr.textContent=it.formatted||it.address_line1;res.replaceChildren();form.hidden=false;};res.append(b);});
     if(!items.length)res.textContent="Nenhum endereço encontrado.";
    }catch(e){res.textContent="Sem conexão para pesquisar.";}},250);};
@@ -161,7 +161,7 @@ function addStopSheet(){
 function insertStop(it,number,opts){
  if(!activeRoute)return;
  const o=opts||{};
- const d=geoapifyAddressData(it),lat=Number(it.lat),lng=Number(it.lon),addr=it.formatted||it.address_line1;
+ const d=mapboxFeatureData(it),lat=d.lat,lng=d.lng,addr=d.formatted;
  const num=number||nextNumber();
  const packages=Math.max(1,Math.min(99,Number(o.packages)||1));
  const stop={id:"m"+Date.now(),stopNumber:num,address:addr,neighborhood:d.neighborhood||"",city:d.city||"Anápolis",zipcode:d.postal||"",observation:"",kind:o.kind==="pickup"?"pickup":"delivery",packageLocator:String(o.packageLocator||"").trim(),packages,lat,lng,status:"pending",sourceIndexes:[],originalIndex:null,priority:o.order==="first"?"first":o.order==="last"?"last":"normal"};
