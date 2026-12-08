@@ -1462,6 +1462,23 @@ function routeOptimizeShorter(stops,start){
  }
  return candidate;
 }
+async function routeOptimizeMapbox(stops,start,fixedEnd){
+ const vehicle=gamaSettings().vehicle||"scooter";
+ const profile=vehicle==="walk"?"walking":vehicle==="bicycle"?"cycling":"driving";
+ const points=[start,...stops.map(s=>({lat:Number(s.lat),lng:Number(s.lng)})),...(fixedEnd?[{lat:Number(fixedEnd.lat),lng:Number(fixedEnd.lng)}]:[])];
+ if(points.length>12)return null;
+ const coordinates=points.map(p=>Number(p.lng)+","+Number(p.lat)).join(";");
+ const params=new URLSearchParams({source:"first",destination:fixedEnd?"last":"any",roundtrip:"false",overview:"false",access_token:mapboxToken()});
+ const response=await fetch("https://api.mapbox.com/optimized-trips/v1/mapbox/"+profile+"/"+coordinates+"?"+params.toString());
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok||data.code!=="Ok"||!Array.isArray(data.waypoints)||data.waypoints.length!==points.length)throw new Error(data.message||data.code||("Mapbox Optimization respondeu HTTP "+response.status));
+ const ordered=data.waypoints.map((waypoint,inputIndex)=>({inputIndex,order:Number(waypoint.waypoint_index)}))
+  .filter(item=>item.inputIndex>0&&item.inputIndex<=stops.length)
+  .sort((a,b)=>a.order-b.order)
+  .map(item=>stops[item.inputIndex-1]);
+ if(ordered.length!==stops.length)throw new Error("Mapbox não retornou a sequência completa das paradas.");
+ return ordered;
+}
 /* Traçado completo da rota no mapa.
    A mesma API de rotas do trecho atual (Geoapify, via geoapifyRequest), mas com
    todos os pontos de passagem numa só chamada (em pedaços de até 20 waypoints).
@@ -2389,11 +2406,16 @@ function routeAdjustStopOnMap(stop){
 }
 /* Otimização separada em calcular e aplicar, para o modal com progresso
    (estilo Circuit) poder mostrar a economia antes de confirmar. */
-function routeComputeOptimizedOrder(){
+async function routeComputeOptimizedOrder(){
  if(!activeRoute)return null;
- const done=activeRoute.stops.filter(x=>x.status!=="pending"),pending=routePending(),lastDone=[...done].reverse().find(x=>Number.isFinite(Number(x.lat))&&Number.isFinite(Number(x.lng))),origin=lastDone?{lat:Number(lastDone.lat),lng:Number(lastDone.lng)}:activeRoute.start,fixedEnd=pending.find(x=>x.id===activeRoute.endStopId),candidates=pending.filter(x=>x.id!==activeRoute.endStopId),ordered=routeOptimizeShorter(candidates,origin);
- if(fixedEnd)ordered.push(fixedEnd);
- return {ordered,done,pending,origin};
+ const done=activeRoute.stops.filter(x=>x.status!=="pending"),pending=routePending(),lastDone=[...done].reverse().find(x=>Number.isFinite(Number(x.lat))&&Number.isFinite(Number(x.lng))),origin=lastDone?{lat:Number(lastDone.lat),lng:Number(lastDone.lng)}:activeRoute.start,fixedEnd=pending.find(x=>x.id===activeRoute.endStopId),candidates=pending.filter(x=>x.id!==activeRoute.endStopId);
+ let ordered=null,source="otimização local";
+ if(mapboxToken()&&origin){
+  try{ordered=await routeOptimizeMapbox(candidates,origin,fixedEnd);if(ordered)source="Mapbox Optimization";}
+  catch(error){console.warn("Mapbox Optimization indisponível; usando otimização local:",error);}
+ }
+ if(!ordered){ordered=routeOptimizeShorter(candidates,origin);if(fixedEnd)ordered.push(fixedEnd);if(mapboxToken()&&candidates.length+(fixedEnd?2:1)>12)source="otimização local (limite de 12 pontos do Mapbox)";}
+ return {ordered,done,pending,origin,source};
 }
 function routeApplyOptimizedOrder(ordered){
  if(!activeRoute||!ordered)return false;
@@ -2401,7 +2423,7 @@ function routeApplyOptimizedOrder(ordered){
  activeRoute.stops=done.concat(ordered);activeRoute.geometry=[];activeRoute.currentLeg=null;activeRoute.currentLegFor=null;activeRoute.currentLegGeometry=null;activeRoute.instructions=[];routeSelectedId=ordered[0]?.id||null;routeSave();routeRender();if(routeMap){routeDraw();if(ordered[0])routeFocusStop(ordered[0]);}
  return true;
 }
-async function routeReoptimize(){if(!activeRoute)return;try{const computed=routeComputeOptimizedOrder();if(!computed)return;routeApplyOptimizedOrder(computed.ordered);alert("Ordem reotimizada pela proximidade dos pinos. A parada final escolhida foi mantida.");}catch(error){alert(error.message||String(error));}}
+async function routeReoptimize(){if(!activeRoute)return;try{const computed=await routeComputeOptimizedOrder();if(!computed)return;routeApplyOptimizedOrder(computed.ordered);alert(computed.source==="Mapbox Optimization"?"Ordem otimizada pelo Mapbox considerando a rede viária. A parada final escolhida foi mantida.":"Ordem reotimizada pela proximidade dos pinos. A parada final escolhida foi mantida.");}catch(error){alert(error.message||String(error));}}
 /* Remover uma parada da rota ativa (linha "Remover parada" do cartão). */
 function routeRemoveStop(stop){
  if(!activeRoute||!stop)return;
