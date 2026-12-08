@@ -8,8 +8,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=184">
-  <link rel="stylesheet" href="./circuit.css?v=184">
+  <link rel="stylesheet" href="./styles.css?v=185">
+  <link rel="stylesheet" href="./circuit.css?v=185">
   <title>Gama Route</title>
 </head>
 <body>
@@ -253,6 +253,18 @@
     <div class="settings-list">
       <button class="settings-row" id="setTheme" type="button"><span><strong>Tema</strong><small id="setThemeValue">Claro</small></span><span class="settings-chev" aria-hidden="true">›</span></button>
     </div>
+    <p class="settings-section">Mapa e navegação</p>
+    <div class="settings-list">
+      <div class="settings-row settings-row-static" style="display:block">
+        <strong>Mapbox — token público</strong>
+        <small>Use somente o token público que começa com pk. Nunca cole um token secreto sk.</small>
+        <div class="input-action" style="margin-top:10px">
+          <input id="mapboxPublicToken" type="password" autocomplete="off" placeholder="Cole aqui seu token público pk...">
+          <button class="secondary" type="button" id="saveMapboxToken">Salvar e testar</button>
+        </div>
+        <p class="hint" id="mapboxTokenStatus" role="status" aria-live="polite">Sem token Mapbox: o mapa antigo continua disponível até configurar.</p>
+      </div>
+    </div>
     <p class="settings-section">Assinatura</p>
     <div class="settings-list">
       <button class="settings-row" id="setPlan" type="button"><span><strong>Comparar planos</strong><small>Gama Route incluído na licença do Gama Drive</small></span><span class="settings-chev" aria-hidden="true">›</span></button>
@@ -300,11 +312,11 @@
     }
   </script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <script src="./app.js?v=184"></script>
-  <script src="./sync.js?v=184"></script>
-  <script src="./circuit.js?v=184"></script>
-  <script src="./spoke.js?v=184"></script>
-  <script src="./extras.js?v=184"></script>
-  <script src="./settings.js?v=184"></script>
+  <script src="./app.js?v=185"></script>
+  <script src="./sync.js?v=185"></script>
+  <script src="./circuit.js?v=185"></script>
+  <script src="./spoke.js?v=185"></script>
+  <script src="./extras.js?v=185"></script>
+  <script src="./settings.js?v=185"></script>
 </body>
 </html>
