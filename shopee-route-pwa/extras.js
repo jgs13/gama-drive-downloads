@@ -874,6 +874,7 @@ function makeHome(){
  $("chOpenSettings").onclick=()=>{drawer(false);if(typeof window.gamaRouteOpenSettings==="function")window.gamaRouteOpenSettings();};
  $("chOpenHelp").onclick=()=>{drawer(false);if(typeof window.shopeeSheet==="function"){window.shopeeSheet("Ajuda",(sh,close)=>{const p=document.createElement("p");p.className="hint";p.textContent="Gama Route v170. Importe a planilha da Shopee, monte a rota e acompanhe as entregas no mapa. As rotas ficam salvas neste aparelho e sincronizam com a nuvem do Gama Drive.";sh.append(p);const b=document.createElement("button");b.type="button";b.className="route-edit-save";b.textContent="Fechar";b.onclick=close;sh.append(b);});}};
  $("chAddRoute").onclick=()=>{if(typeof window.gamaRouteOpenCreateRoute==="function")window.gamaRouteOpenCreateRoute();else beginNewRoute();};$("chNewRoute").onclick=()=>{if(typeof window.gamaRouteOpenCreateRoute==="function")window.gamaRouteOpenCreateRoute();else beginNewRoute();};
+ $("chContinueRoute").onclick=()=>openActiveRouteScreen();
  $("chClearHistory").onclick=()=>{
   const items=historyItems();
   if(!items.length){alert("O histórico já está vazio.");return;}
