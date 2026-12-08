@@ -30,7 +30,7 @@ const mapboxTokenReady=(async()=>{
   }
   const data=await response.json();
   if(!String(data.token||"").startsWith("pk."))throw new Error("Token público Mapbox não configurado.");
-  const styleCheck=await fetch("https://api.mapbox.com/styles/v1/mapbox/streets-v12?access_token="+encodeURIComponent(data.token));
+  const styleCheck=await fetch("https://api.mapbox.com/styles/v1/mapbox/navigation-day-v1?access_token="+encodeURIComponent(data.token));
   if(!styleCheck.ok)throw new Error(styleCheck.status===401||styleCheck.status===403?"Mapbox recusou o token público ou o acesso a mapas está bloqueado.":"Não foi possível validar o serviço de mapas Mapbox (HTTP "+styleCheck.status+").");
   MAPBOX_PUBLIC_TOKEN=data.token;
   window.__GAMA_ROUTE_MAPBOX_TOKEN=data.token;
@@ -1200,7 +1200,7 @@ const ACTIVE_ROUTE_KEY="shopeeRouteActivePlan";const ROUTE_HISTORY_KEY="shopeeRo
 let activeRoute=null,routeMap=null,routeLine=null,routePastLine=null,routeStopsLayer=null,routeUserMarker=null,routeWatchId=null,routeCurrentPosition=null,routeSelectedId=null,routeNavigating=false,routeLastInstruction=-1,routeNavLeg=null,routeFollowMap=true,routeBackState=null,routeLastSpokenText='',routeLastRerouteAt=0,routeInstructionRerouting=false,routeHeading=0,routeLastGpsPoint=null,routeLastGpsAt=0;
 let routeStopMarkers=[],routeClusterLayer=null,routeClusterBound=false;
 
-let routeAddressLabelsVisible=localStorage.getItem('shopeeRouteAddressLabels')!=='false',routeAddressLabelsControl=null,routeAddressBold=localStorage.getItem('shopeeRouteAddressBold')!=='false',routeMapDark=localStorage.getItem('shopeeRouteMapDark')==='true',routeMapTileLayer=null;
+let routeAddressLabelsVisible=localStorage.getItem('shopeeRouteAddressLabels')!=='false',routeAddressLabelsControl=null,routeAddressBold=localStorage.getItem('shopeeRouteAddressBold')!=='false',routeAddressBoldControl=null,routeMapDark=localStorage.getItem('shopeeRouteMapDark')==='true',routeMapDarkControl=null,routeMapTileLayer=null;
 try{activeRoute=JSON.parse(localStorage.getItem(ACTIVE_ROUTE_KEY)||"null");if(activeRoute?.finishedAt)activeRoute=null;routeSelectedId=activeRoute?.stops?.some(s=>s.id===activeRoute.selectedStopId&&s.status==="pending")?activeRoute.selectedStopId:(activeRoute?.stops?.find(s=>s.status==="pending")?.id||null);}catch(error){activeRoute=null;}
 function routeSave(){
  if(!activeRoute)return;
@@ -1543,7 +1543,7 @@ async function routePrepare(){
 function routeCreateTileLayer(L){
  const token=mapboxToken();
  if(!token)throw new Error("Mapbox não está disponível. Confira a conexão e tente novamente.");
- const style=routeMapDark?"dark-v11":"streets-v12";
+ const style=routeMapDark?"navigation-night-v1":"navigation-day-v1";
  const url="https://api.mapbox.com/styles/v1/mapbox/"+style+"/tiles/512/{z}/{x}/{y}?access_token="+encodeURIComponent(token);
  return L.tileLayer(url,{attribution:'© <a href="https://www.mapbox.com/about/maps/">Mapbox</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',tileSize:512,zoomOffset:-1,maxZoom:20,updateWhenIdle:false,keepBuffer:4});
 }
@@ -1634,11 +1634,25 @@ async function routeInitMap(){
     L.DomEvent.on(button,"click",()=>{onClick();update();});
     return button;
    };
-   control.addTo(routeMap);return control;
+   control.addTo(routeMap);control.getContainer()?.classList.add("route-map-option-legacy");return control;
   };
   routeAddressLabelsControl=addRouteMapToggle(()=>routeAddressLabelsVisible?"Endereços: ligados":"Endereços: desligados",()=>{routeAddressLabelsVisible=!routeAddressLabelsVisible;localStorage.setItem("shopeeRouteAddressLabels",String(routeAddressLabelsVisible));routeDraw();});
-  addRouteMapToggle(()=>routeAddressBold?"Texto: negrito":"Texto: normal",()=>{routeAddressBold=!routeAddressBold;localStorage.setItem("shopeeRouteAddressBold",String(routeAddressBold));routeDraw();});
-  addRouteMapToggle(()=>routeMapDark?"Mapa: escuro":"Mapa: claro",()=>routeToggleMapDark());
+  routeAddressBoldControl=addRouteMapToggle(()=>routeAddressBold?"Texto: negrito":"Texto: normal",()=>{routeAddressBold=!routeAddressBold;localStorage.setItem("shopeeRouteAddressBold",String(routeAddressBold));routeDraw();});
+  routeMapDarkControl=addRouteMapToggle(()=>routeMapDark?"Mapa: escuro":"Mapa: claro",()=>routeToggleMapDark());
+  /* Menu compacto de camadas: reúne os três controles num único botão +. */
+  const optionsControl=L.control({position:"topright"});
+  optionsControl.onAdd=function(){
+   const wrap=L.DomUtil.create("div","route-map-options-control");
+   const trigger=L.DomUtil.create("button","route-map-options-trigger",wrap);trigger.type="button";trigger.textContent="+";trigger.setAttribute("aria-label","Opções do mapa");
+   const panel=L.DomUtil.create("div","route-map-options-panel",wrap);panel.hidden=true;
+   const addOption=(label,control)=>{const button=L.DomUtil.create("button","",panel);button.type="button";button.textContent=label;button.onclick=()=>{const target=control?.getContainer?.()?.querySelector("button");target?.click();label=target?.textContent||label;button.textContent=label;};};
+   addOption("Endereços: "+(routeAddressLabelsVisible?"ligados":"desligados"),routeAddressLabelsControl);
+   addOption("Texto: "+(routeAddressBold?"negrito":"normal"),routeAddressBoldControl);
+   addOption("Mapa: "+(routeMapDark?"escuro":"claro"),routeMapDarkControl);
+   trigger.onclick=()=>{panel.hidden=!panel.hidden;trigger.textContent=panel.hidden?"+":"×";};
+   L.DomEvent.disableClickPropagation(wrap);L.DomEvent.disableScrollPropagation(wrap);return wrap;
+  };
+  optionsControl.addTo(routeMap);
  }
  routeDraw();setTimeout(()=>{try{if(typeof window.gamaRouteInvalidateMap==="function")window.gamaRouteInvalidateMap();}catch(_){}},150);
  }finally{
