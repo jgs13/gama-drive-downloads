@@ -24,6 +24,8 @@ const mapboxTokenReady=(async()=>{
   if(!response.ok)throw new Error("Mapbox indisponível neste ambiente (HTTP "+response.status+").");
   const data=await response.json();
   if(!String(data.token||"").startsWith("pk."))throw new Error("Token público Mapbox não configurado.");
+  const styleCheck=await fetch("https://api.mapbox.com/styles/v1/mapbox/streets-v12?access_token="+encodeURIComponent(data.token));
+  if(!styleCheck.ok)throw new Error(styleCheck.status===401||styleCheck.status===403?"Mapbox recusou o token público ou o acesso a mapas está bloqueado.":"Não foi possível validar o serviço de mapas Mapbox (HTTP "+styleCheck.status+").");
   MAPBOX_PUBLIC_TOKEN=data.token;
   window.__GAMA_ROUTE_MAPBOX_TOKEN=data.token;
   window.dispatchEvent(new Event("gama-route-map-token-updated"));
@@ -31,7 +33,9 @@ const mapboxTokenReady=(async()=>{
   return data.token;
  }catch(error){
   console.warn("Mapbox não inicializou:",error);
-  setMapboxAddressStatus(error.message||"Mapbox indisponível.",true);
+  window.__GAMA_ROUTE_MAPBOX_ERROR=error.message||"Mapbox indisponível.";
+  setMapboxAddressStatus(window.__GAMA_ROUTE_MAPBOX_ERROR,true);
+  window.dispatchEvent(new Event("gama-route-map-token-updated"));
   return "";
  }
 })();
