@@ -370,3 +370,6 @@ html[data-theme="dark"] .route-current-close{background:#203149;color:#9eacc0}
 #circuitHomeMap .leaflet-top.leaflet-left{top:calc(env(safe-area-inset-top,0px) + 62px)}
 #circuitHomeMap .leaflet-control-attribution{background:rgba(255,255,255,.88);border-radius:8px;box-shadow:0 2px 10px #0002;color:#5b6d82;font-size:10px;padding:2px 6px}
 #circuitHomeMap .leaflet-control-attribution a{color:#1874ff}
+
+/* v203: durante navegação, menu de camadas substitui os três botões individuais */
+.navigation-fullscreen .route-map-options-control{z-index:1002}
