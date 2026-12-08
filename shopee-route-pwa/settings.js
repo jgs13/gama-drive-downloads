@@ -6,6 +6,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const KEY="gamaRouteSettings";
+const MAPBOX_TOKEN_KEY="gamaRouteMapboxPublicToken";
 const DEFAULTS={navApp:"ask",stopSide:"any",stopMinutes:2,vehicle:"scooter",avoidTolls:false,stopIdMode:"both",navBalloon:true,theme:"light"};
 let cache=null;
 function load(){
@@ -50,6 +51,10 @@ function refreshSettingsUI(){
  const title=$("setAvoidTollsTitle");if(title)title.style.opacity=tollsOk?"1":".45";
  const balloon=$("setNavBalloon");
  if(balloon){balloon.setAttribute("aria-checked",String(s.navBalloon!==false));balloon.classList.toggle("on",s.navBalloon!==false);}
+ const tokenInput=$("mapboxPublicToken"),token=localStorage.getItem(MAPBOX_TOKEN_KEY)||"";
+ if(tokenInput&&document.activeElement!==tokenInput)tokenInput.value=token;
+ const mapboxStatus=$("mapboxTokenStatus");
+ if(mapboxStatus)mapboxStatus.textContent=token?"Token público Mapbox salvo neste aparelho. O mapa usa Mapbox Streets.":"Cole um token público pk... para ativar o mapa Mapbox gratuito de teste.";
  applyTheme();
 }
 function optionSheet(title,options,current,onPick,note){
@@ -100,6 +105,21 @@ window.gamaRouteCloseSettings=function(useHistory=true){
  }
 };
 $("closeSettings")?.addEventListener("click",()=>window.gamaRouteCloseSettings(true));
+$("saveMapboxToken")?.addEventListener("click",async()=>{
+ const input=$("mapboxPublicToken"),status=$("mapboxTokenStatus"),button=$("saveMapboxToken"),value=String(input?.value||"").trim();
+ if(!value.startsWith("pk.")){if(status){status.textContent="Token inválido. Use o token público que começa com pk.";status.classList.add("bad");}return;}
+ button.disabled=true;button.textContent="Testando...";
+ if(status){status.textContent="Validando o token com o Mapbox...";status.classList.remove("bad");}
+ try{
+  const response=await fetch("https://api.mapbox.com/styles/v1/mapbox/streets-v12?access_token="+encodeURIComponent(value));
+  if(!response.ok)throw new Error(response.status===401||response.status===403?"O Mapbox recusou o token. Confira se ele é público e está ativo.":"Mapbox respondeu HTTP "+response.status+".");
+  localStorage.setItem(MAPBOX_TOKEN_KEY,value);
+  window.dispatchEvent(new Event("gama-route-map-token-updated"));
+  if(status)status.textContent="Mapbox conectado! O mapa de ruas será usado no Gama Route. Token salvo somente neste aparelho.";
+ }catch(error){
+  if(status){status.textContent=error.message||"Não foi possível validar o token.";status.classList.add("bad");}
+ }finally{button.disabled=false;button.textContent="Salvar e testar";}
+});
 $("setNavApp")?.addEventListener("click",()=>{
  const s=load();
  optionSheet("App de navegação",[["ask","Perguntar sempre"],["google","Google Maps"],["waze","Waze"],["internal","Navegação do Gama Route"]],s.navApp,v=>window.gamaRouteSettings.set({navApp:v}),"Usado pelo botão Navegar da parada atual e pelo Navegar da lista.");
@@ -138,7 +158,7 @@ $("setPlan")?.addEventListener("click",()=>{
  infoSheet("Comparar planos",["O Gama Route está incluído na licença do Gama Drive. Não há planos pagos, cobrança ou renovação dentro do aplicativo."]);
 });
 $("setLicenses")?.addEventListener("click",()=>{
- infoSheet("Licenças",["Leaflet 1.9.4 (BSD-2-Clause) — mapa interativo.","ExcelJS 4.4.0 (MIT) — exportação da planilha.","OpenStreetMap — dados do mapa, © contribuidores do OpenStreetMap.","Esri — mapa escuro (Esri, HERE, Garmin, © OpenStreetMap contributors).","Geoapify — rotas e geocodificação, via licença do Gama Drive."]);
+ infoSheet("Licenças",["Leaflet 1.9.4 (BSD-2-Clause) — controles e marcadores do mapa.","Mapbox — mapas, geocodificação e rotas, conforme limites do plano da conta.","ExcelJS 4.4.0 (MIT) — exportação da planilha.","OpenStreetMap — dados cartográficos, © contribuidores do OpenStreetMap.","Geoapify — provedor de reserva quando o Mapbox não estiver configurado."]);
 });
 refreshSettingsUI();
 })();
