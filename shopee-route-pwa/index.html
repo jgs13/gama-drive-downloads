@@ -43,17 +43,11 @@
       <form id="stopForm">
         <label for="stopNumber">Número da parada / identificação</label>
         <div class="input-action"><input id="stopNumber" inputmode="numeric" placeholder="Ex.: 15" required><button type="button" class="mic" id="voiceStopNumber" aria-label="Ditado do número da parada" title="Ditado do número da parada">🎙</button></div>
-        <details class="google-config">
-          <summary>Configurar pesquisa de endereços</summary>
-          <label for="geoapifyApiKey">Chave Geoapify manual (opcional)</label>
-          <div class="input-action"><input id="geoapifyApiKey" type="password" autocomplete="off" placeholder="Cole sua chave própria para substituir a padrão"><button type="button" class="secondary" id="saveGeoapifyKey">Salvar</button></div>
-          <p class="hint" id="geoapifyKeyStatus" aria-live="polite">A configuração padrão é fornecida pelo Gama Drive. Se informar uma chave própria, ela ficará salva somente neste aparelho.</p>
-          <p class="hint">A Geoapify será usada somente para traçar a navegação. O endereço e as coordenadas de origem permanecem os do Google Maps.</p>
-        </details>
-        <label for="geoapifyAddressSearch">Buscar endereço com sugestões automáticas</label>
-        <div id="googlePlaceMount" class="google-place-mount"><div class="input-action"><input id="geoapifyAddressSearch" type="search" autocomplete="off" placeholder="Digite rua, número, bairro ou CEP em Anápolis" aria-label="Buscar endereço com sugestões automáticas"><button type="button" class="mic" id="voiceGeoapifySearch" aria-label="Falar endereço para pesquisar" title="Falar endereço para pesquisar" disabled>🎙</button></div><div id="geoapifyAddressResults" class="google-address-results"></div></div>
-        <button class="secondary map-open-button" type="button" id="openMapGeoapify">Marcar endereço no mapa</button>
-        <p class="hint">Digite pelo menos 3 caracteres e escolha uma sugestão. O endereço e os dados disponíveis serão preenchidos automaticamente. Depois, toque em Salvar pacote. Dados: Geoapify / © OpenStreetMap.</p>
+        <label for="mapboxAddressSearch">Buscar endereço com Mapbox</label>
+        <div class="google-place-mount"><div class="input-action"><input id="mapboxAddressSearch" type="search" autocomplete="off" placeholder="Digite rua, número, bairro ou CEP em Anápolis" aria-label="Buscar endereço com Mapbox"><button type="button" class="mic" id="voiceMapboxSearch" aria-label="Falar endereço para pesquisar" title="Falar endereço para pesquisar">🎙</button></div><div id="mapboxAddressResults" class="google-address-results"></div></div>
+        <p class="hint" id="mapboxAddressStatus" role="status" aria-live="polite">Conectando ao Mapbox automaticamente...</p>
+        <button class="secondary map-open-button" type="button" id="openMapMapbox">Marcar endereço no mapa Mapbox</button>
+        <p class="hint">Digite pelo menos 3 caracteres e escolha uma sugestão. O endereço e as coordenadas são preenchidos automaticamente. Depois, toque em Salvar pacote.</p>
         <div class="google-web-search">
           <label for="googleMapsWebSearch">Pesquisar endereço no Google Maps</label>
           <div class="google-web-search-row">
@@ -256,13 +250,9 @@
     <p class="settings-section">Mapa e navegação</p>
     <div class="settings-list">
       <div class="settings-row settings-row-static" style="display:block">
-        <strong>Mapbox — token público</strong>
-        <small>Use somente o token público que começa com pk. Nunca cole um token secreto sk.</small>
-        <div class="input-action" style="margin-top:10px">
-          <input id="mapboxPublicToken" type="password" autocomplete="off" placeholder="Cole aqui seu token público pk...">
-          <button class="secondary" type="button" id="saveMapboxToken">Salvar e testar</button>
-        </div>
-        <p class="hint" id="mapboxTokenStatus" role="status" aria-live="polite">Sem token Mapbox: o mapa antigo continua disponível até configurar.</p>
+        <strong>Mapbox integrado</strong>
+        <small>Pesquisa de endereços, mapas, rotas e navegação são conectados automaticamente pelo Gama Route. Não é necessário configurar token no aparelho.</small>
+        <p class="hint" id="mapboxTokenStatus" role="status" aria-live="polite">Conectando ao Mapbox...</p>
       </div>
     </div>
     <p class="settings-section">Assinatura</p>
@@ -272,7 +262,7 @@
     <div class="settings-list">
       <button class="settings-row" id="setLicenses" type="button"><span><strong>Licenças</strong><small>Bibliotecas e mapas usados pelo aplicativo</small></span><span class="settings-chev" aria-hidden="true">›</span></button>
     </div>
-    <p class="hint settings-foot">Gama Route v185 • Os ajustes ficam salvos neste aparelho.</p>
+    <p class="hint settings-foot">Gama Route v186 • Os ajustes ficam salvos neste aparelho.</p>
   </section>
 
   <footer>Feito para organizar entregas.</footer>
