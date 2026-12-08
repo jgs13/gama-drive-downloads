@@ -1545,7 +1545,7 @@ function routeCreateTileLayer(L){
  if(!token)throw new Error("Mapbox não está disponível. Confira a conexão e tente novamente.");
  const style=routeMapDark?"dark-v11":"streets-v12";
  const url="https://api.mapbox.com/styles/v1/mapbox/"+style+"/tiles/512/{z}/{x}/{y}?access_token="+encodeURIComponent(token);
- return L.tileLayer(url,{attribution:'© <a href="https://www.mapbox.com/about/maps/">Mapbox</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',tileSize:512,zoomOffset:-1,maxZoom:20,updateWhenIdle:true,updateWhenZooming:false,keepBuffer:2,reuseTiles:true});
+ return L.tileLayer(url,{attribution:'© <a href="https://www.mapbox.com/about/maps/">Mapbox</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',tileSize:512,zoomOffset:-1,maxZoom:20,updateWhenIdle:false,updateWhenZooming:false,keepBuffer:2});
 }
 window.gamaRouteRefreshMapProvider=function(){
  if(!routeMap||!window.L)return false;
