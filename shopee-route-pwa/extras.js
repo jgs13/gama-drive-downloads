@@ -883,18 +883,26 @@ $("chRecenter").onclick=()=>locateHome(true);
 /* A visão geral da rota é a tela inicial: mapa, busca, resumo e lista. Sem rota
    ativa ela abre vazia, com os atalhos para criar uma. */
 function showRouteHome(push){
- const screen=$("routeScreen"),main=document.querySelector("main");
- if(!screen||!main)return;
- $("circuitHome").hidden=true;
+ const screen=$("routeScreen"),main=document.querySelector("main"),home=$("circuitHome");
+ if(!screen||!main||!home)return;
+ const hasActive=typeof activeRoute!=="undefined"&&activeRoute&&!activeRoute.finishedAt;
  main.classList.add("hidden");
- screen.classList.remove("hidden");
- document.body.classList.add("route-home");
  try{window.scrollTo(0,0);}catch(_){}
- const canvas=$("routeMapCanvas");
- canvas?.classList.add("map-visible");
- if($("routeToggleMap"))$("routeToggleMap").textContent="Ocultar mapa";
- if(typeof window.refreshRouteHomeState==="function")window.refreshRouteHomeState();
- if(typeof window.gamaRouteEnsureRouteMap==="function")window.gamaRouteEnsureRouteMap();
+ if(!hasActive){
+  screen.classList.add("hidden");
+  home.hidden=false;
+  document.body.classList.remove("route-home");
+  initHomeMap().then(()=>{try{homeMap?.invalidateSize();}catch(_){}});
+ }else{
+  home.hidden=true;
+  screen.classList.remove("hidden");
+  document.body.classList.add("route-home");
+  const canvas=$("routeMapCanvas");
+  canvas?.classList.add("map-visible");
+  if($("routeToggleMap"))$("routeToggleMap").textContent="Ocultar mapa";
+  if(typeof window.refreshRouteHomeState==="function")window.refreshRouteHomeState();
+  if(typeof window.gamaRouteEnsureRouteMap==="function")window.gamaRouteEnsureRouteMap();
+ }
  if(push){try{if(!history.state||history.state.shopeeRoute!=="route-home")history.pushState({shopeeRoute:"route-home"},"","#rota");}catch(_){}}
 }
 /* Adicionar: a antiga tela inicial (importar planilha, adicionar pacote e resumo),
@@ -1071,10 +1079,18 @@ function boot(){
   $("circuitHome").hidden=true;document.querySelector("main").classList.add("hidden");
   if(typeof routeRestoreActiveScreen==="function")routeRestoreActiveScreen();
  }
- // A visão geral da rota é a tela inicial: abre sempre nela (com a rota em
- // andamento, se houver; vazia, com os atalhos para criar uma, se não houver).
+ // Sem rota ativa, abre o mapa principal independente. Com rota em andamento,
+ // retoma a tela operacional da rota e preserva o progresso.
  wireRouteHome();
- showRouteHome(false);
+ if(savedRoute&&!savedRoute.finishedAt){
+  $("circuitHome").hidden=true;
+  $("routeScreen").classList.remove("hidden");
+  document.querySelector("main").classList.add("hidden");
+  document.body.classList.add("route-home");
+  if(typeof routeRestoreActiveScreen==="function")routeRestoreActiveScreen();
+ }else{
+  showRouteHome(false);
+ }
  $("openRouteHistory")?.addEventListener("click",()=>drawer(true));
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
