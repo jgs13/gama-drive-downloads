@@ -1034,6 +1034,7 @@ function addHomeBack(){
 async function initHomeMap(){
   try{if(typeof loadLeaflet!=="function")return;await mapboxTokenReady;const token=mapboxToken();if(!token)throw new Error("Mapbox não está disponível.");const L=await loadLeaflet();if(homeMap)return;homeMap=L.map("circuitHomeMap",{zoomControl:false,scrollWheelZoom:true}).setView([-16.3281,-48.9530],13);L.tileLayer("https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}?access_token="+encodeURIComponent(token),{attribution:"© Mapbox © OpenStreetMap contributors",maxZoom:20,tileSize:256}).addTo(homeMap);setTimeout(()=>homeMap?.invalidateSize(),180);locateHome(false)}catch(e){console.warn("Mapa inicial indisponível:",e)}
 }
+window.gamaRouteRefreshHomeMap=()=>initHomeMap().then(()=>{try{homeMap?.invalidateSize();}catch(_){}});
  function locateHome(showError){
   const button=$("chRecenter");
   if(!homeMap)return;
