@@ -1413,7 +1413,7 @@ async function routeOptimizeMapbox(stops,start,fixedEnd){
  // Optimization v1 só aceita rota aberta com início E fim fixos; sem fim definido, usa o otimizador local.
  if(!fixedEnd)return null;
  const vehicle=gamaSettings().vehicle||"scooter";
- const profile=vehicle==="walk"?"walking":vehicle==="bicycle"?"cycling":"driving-traffic";
+ const profile=vehicle==="walk"?"walking":vehicle==="bicycle"?"cycling":"driving";
  const points=[start,...stops.map(s=>({lat:Number(s.lat),lng:Number(s.lng)})),{lat:Number(fixedEnd.lat),lng:Number(fixedEnd.lng)}];
  if(points.length>12)return null;
  const coordinates=points.map(p=>Number(p.lng)+","+Number(p.lat)).join(";");
