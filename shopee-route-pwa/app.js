@@ -40,6 +40,8 @@ const mapboxTokenReady=(async()=>{
  }
 })();
 function mapboxToken(){return MAPBOX_PUBLIC_TOKEN||window.__GAMA_ROUTE_MAPBOX_TOKEN||localStorage.getItem(MAPBOX_TOKEN_STORAGE)||"";}
+let autocompleteRequestId=0,autocompleteTimer=null,autocompleteController=null;
+const autocompleteCache=new Map();
 function mapboxProfile(){
  const mode=gamaVehicleMode();
  return mode==="walk"?"walking":mode==="bicycle"?"cycling":"driving-traffic";
