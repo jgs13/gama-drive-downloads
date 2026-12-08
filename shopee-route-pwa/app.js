@@ -1197,7 +1197,7 @@ window.addEventListener("online",()=>$("connectionStatus").textContent="Conectad
 window.addEventListener("offline",()=>$("connectionStatus").textContent="Sem internet");
 /* Roteirizador interno: execução, status e progresso persistidos neste aparelho. */
 const ACTIVE_ROUTE_KEY="shopeeRouteActivePlan";const ROUTE_HISTORY_KEY="shopeeRouteHistory";
-let activeRoute=null,routeMap=null,routeLine=null,routePastLine=null,routeStopsLayer=null,routeUserMarker=null,routeWatchId=null,routeCurrentPosition=null,routeSelectedId=null,routeNavigating=false,routeLastInstruction=-1,routeNavLeg=null,routeFollowMap=true,routeBackState=null,routeLastSpokenText='',routeLastRerouteAt=0,routeInstructionRerouting=false,routeHeading=0,routeLastGpsPoint=null,routeLastGpsAt=0;
+let activeRoute=null,routeMap=null,routeLine=null,routeCurrentLine=null,routePastLine=null,routeStopsLayer=null,routeUserMarker=null,routeWatchId=null,routeCurrentPosition=null,routeSelectedId=null,routeNavigating=false,routeLastInstruction=-1,routeNavLeg=null,routeFollowMap=true,routeBackState=null,routeLastSpokenText='',routeLastRerouteAt=0,routeInstructionRerouting=false,routeHeading=0,routeLastGpsPoint=null,routeLastGpsAt=0;
 let routeStopMarkers=[],routeClusterLayer=null,routeClusterBound=false;
 
 let routeAddressLabelsVisible=localStorage.getItem('shopeeRouteAddressLabels')!=='false',routeAddressLabelsControl=null,routeAddressBold=localStorage.getItem('shopeeRouteAddressBold')!=='false',routeAddressBoldControl=null,routeMapDark=localStorage.getItem('shopeeRouteMapDark')==='true',routeMapDarkControl=null,routeMapTileLayer=null;
@@ -1543,9 +1543,9 @@ async function routePrepare(){
 function routeCreateTileLayer(L){
  const token=mapboxToken();
  if(!token)throw new Error("Mapbox não está disponível. Confira a conexão e tente novamente.");
- const style=routeMapDark?"navigation-night-v1":"navigation-day-v1";
+ const style=routeMapDark?"dark-v11":"streets-v12";
  const url="https://api.mapbox.com/styles/v1/mapbox/"+style+"/tiles/512/{z}/{x}/{y}?access_token="+encodeURIComponent(token);
- return L.tileLayer(url,{attribution:'© <a href="https://www.mapbox.com/about/maps/">Mapbox</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',tileSize:512,zoomOffset:-1,maxZoom:20,updateWhenIdle:false,keepBuffer:4});
+ return L.tileLayer(url,{attribution:'© <a href="https://www.mapbox.com/about/maps/">Mapbox</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',tileSize:512,zoomOffset:-1,maxZoom:20,updateWhenIdle:true,updateWhenZooming:false,keepBuffer:2,reuseTiles:true});
 }
 window.gamaRouteRefreshMapProvider=function(){
  if(!routeMap||!window.L)return false;
@@ -1619,7 +1619,8 @@ async function routeInitMap(){
    }catch(_){}
   }
   routePastLine=L.polyline([],{color:"#8b98a8",weight:6,opacity:.38,lineCap:"round",lineJoin:"round"}).addTo(routeMap);
-  routeLine=L.geoJSON(null,{style:{color:"#1688ff",weight:7,opacity:.96,lineCap:"round",lineJoin:"round"}}).addTo(routeMap);
+  routeLine=L.geoJSON(null,{style:{color:"#9dccf5",weight:6,opacity:.82,lineCap:"round",lineJoin:"round"}}).addTo(routeMap);
+  routeCurrentLine=L.geoJSON(null,{style:{color:"#087cf0",weight:7,opacity:.98,lineCap:"round",lineJoin:"round"}}).addTo(routeMap);
   routeStopsLayer=L.layerGroup().addTo(routeMap);
   routeClusterLayer=L.layerGroup().addTo(routeMap);
   if(!routeClusterBound){routeClusterBound=true;routeMap.on("moveend zoomend",()=>{try{routeClusterStops();}catch(_){}});}
@@ -1722,20 +1723,18 @@ function routeFitRoute(){
 window.gamaRouteFitRoute=routeFitRoute;
 function routeDrawProgress(){
  if(!routeMap||!activeRoute||!routeLine)return;
- routeLine.clearLayers();if(routePastLine)routePastLine.setLatLngs([]);
- // Traçado completo da rota (todas as paradas, em ordem) quando existe.
- if(activeRoute.geometry?.length){
-  activeRoute.geometry.forEach(feature=>routeLine.addData(feature));
- }
- // Trecho atual por cima: vem da posição do GPS e é mais recente que o traçado completo.
+ routeLine.clearLayers();if(routeCurrentLine)routeCurrentLine.clearLayers();if(routePastLine)routePastLine.setLatLngs([]);
+ // A rota completa fica em azul claro, apenas como referência visual.
+ if(activeRoute.geometry?.length)activeRoute.geometry.forEach(feature=>routeLine.addData(feature));
+ // Somente o trecho atual, da posição GPS até a próxima parada, fica em azul forte.
  if(activeRoute.currentLegGeometry){
   const geometry=activeRoute.currentLegGeometry.geometry;
-  if(geometry?.coordinates?.length)routeLine.addData(activeRoute.currentLegGeometry);
-  else routeLine.addData(routeNavLeg||activeRoute.currentLegGeometry);
+  if(geometry?.coordinates?.length)(routeCurrentLine||routeLine).addData(activeRoute.currentLegGeometry);
+  else (routeCurrentLine||routeLine).addData(routeNavLeg||activeRoute.currentLegGeometry);
  }
  if(!activeRoute.geometry?.length&&!activeRoute.currentLegGeometry){
   const next=routeCurrentStop(),from=routeCurrentPosition||activeRoute.start;
-  if(next&&from)routeLine.addData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[[from.lng,from.lat],[next.lng,next.lat]]}});
+  if(next&&from)(routeCurrentLine||routeLine).addData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[[from.lng,from.lat],[next.lng,next.lat]]}});
  }
 }
 function routeMarkerAddressLabel(stop){
@@ -2025,9 +2024,6 @@ function routeOpenGoogleMapsSearch(query){
 }
 function routeOpenListNavigation(stop){
  if(!stop)return;
- const pref=gamaSettings().navApp||"ask";
- if(pref==="google"||pref==="waze"){routeOpenExternalNavigationUrl(routeExternalNavUrl(pref,stop));return;}
- if(pref==="internal"){if(stop!==routeCurrentStop())routeSelectStop(stop);routeStartNavigation();return;}
  const overlay=document.createElement("div");overlay.className="route-edit-overlay";overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");
  const sheet=document.createElement("div");sheet.className="route-edit-sheet";
  const title=document.createElement("h2");title.textContent="Escolher aplicativo de navegação";
@@ -2232,12 +2228,10 @@ function routeExternalNavUrl(app,stop){
 /* Navegar respeitando a preferência de app (Configurações): Google Maps ou Waze
    direto, navegação interna do Gama Route, ou o seletor quando "Perguntar sempre". */
 function routeNavigateWithPreference(stop){
+ // O botão principal sempre pergunta o destino da navegação, independentemente
+ // de uma preferência antiga salva nas configurações.
  if(!stop)return;
- const pref=gamaSettings().navApp||"ask";
- if(pref==="google"){routeOpenExternalNavigationUrl(routeExternalNavUrl("google",stop));return;}
- if(pref==="waze"){routeOpenExternalNavigationUrl(routeExternalNavUrl("waze",stop));return;}
- if(pref==="internal"){if(stop!==routeCurrentStop())routeSelectStop(stop);routeStartNavigation();return;}
- routeOpenGoogleMaps(stop);
+ routeOpenListNavigation(stop);
 }
 function routeEditStop(stop){
  const overlay=document.createElement("div");overlay.className="route-edit-overlay";overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","Editar parada");
