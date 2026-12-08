@@ -261,16 +261,15 @@ if($("googleMapsApiKey"))$("googleMapsApiKey").value=googleMapsKey();
 initializeGoogleMapsAutocomplete();
 
 
-/* Seletor de ponto no mapa: Geoapify para a primeira opção; Google independente na segunda. */
-let addressMap=null,mapMarker=null,mapGeocoder=null,geoapifyLeafletMap=null,geoapifyMapSource=false,mapSource="google",mapStartCenter={lat:-16.3281,lng:-48.9530},mapSelectedPoint=null,mapAddressTimer=null,mapAddressRequest=0;
+/* Seletor de ponto no mapa: Mapbox é o provedor padrão; Google Maps permanece opcional. */
+let addressMap=null,mapMarker=null,mapGeocoder=null,mapboxLeafletMap=null,mapboxMapSource=false,mapSource="mapbox",mapStartCenter={lat:-16.3281,lng:-48.9530},mapSelectedPoint=null,mapAddressTimer=null,mapAddressRequest=0;
 function setMapAddressPreview(value){const el=$("mapAddressPreviewText");if(el)el.textContent=value;}
-async function geoapifyReverse(point){
- if(!geoapifyAvailable())throw new Error("Conecte o Gama Route pelo Gama Drive para ativar a Geoapify.");
- const params=new URLSearchParams({lat:String(point.lat),lon:String(point.lng),format:"json",lang:"pt"});
- const response=await geoapifyRequest("reverse",params);
- if(!response.ok)throw new Error("Geoapify respondeu HTTP "+response.status);
- const data=await response.json(),p=data.results?.[0];if(!p)throw new Error("Nenhum endereço encontrado neste ponto.");
- const d=geoapifyAddressData(p);return {address:p.formatted||[d.street,d.number,d.city,d.state].filter(Boolean).join(", "),neighborhood:d.neighborhood,city:d.city||"Anápolis",postal:d.postal,houseNumber:d.number};
+async function mapboxReverse(point){
+ const features=await mapboxGeocode("",{limit:5,reverse:point});
+ const feature=features.find(f=>f.place_type?.includes("address"))||features[0];
+ if(!feature)throw new Error("Nenhum endereço encontrado neste ponto.");
+ const d=mapboxFeatureData(feature);
+ return {address:d.formatted,neighborhood:d.neighborhood,city:d.city||"Anápolis",postal:d.postal,houseNumber:d.number};
 }
 function updateMapAddressPreview(point){
  const request=++mapAddressRequest;clearTimeout(mapAddressTimer);setMapAddressPreview("Atualizando endereço...");
@@ -280,35 +279,35 @@ function setMapStatus(message,bad=false){const el=$("mapSelectionStatus");if(el)
 function loadLeaflet(){
  if(window.L&&window.L.Map?.prototype?.setBearing)return Promise.resolve(window.L);
  if(window.__shopeeLeafletPromise)return window.__shopeeLeafletPromise;
- window.__shopeeLeafletPromise=new Promise((resolve,reject)=>{const finish=()=>{if(!window.L){reject(new Error("Leaflet não carregou."));return;}if(window.L.Map?.prototype?.setBearing){resolve(window.L);return;}const plugin=document.createElement("script");plugin.src="https://unpkg.com/leaflet-rotate@0.6.2/dist/leaflet-rotate.js";plugin.onload=()=>resolve(window.L);plugin.onerror=()=>{console.warn("Plugin de rotação do mapa indisponível; mapa seguirá no modo norte fixo.");resolve(window.L);};document.head.appendChild(plugin);};if(window.L){finish();return;}const script=document.createElement("script");script.src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";script.onload=finish;script.onerror=()=>reject(new Error("Não foi possível carregar o mapa Geoapify."));document.head.appendChild(script);});
+ window.__shopeeLeafletPromise=new Promise((resolve,reject)=>{const finish=()=>{if(!window.L){reject(new Error("Leaflet não carregou."));return;}if(window.L.Map?.prototype?.setBearing){resolve(window.L);return;}const plugin=document.createElement("script");plugin.src="https://unpkg.com/leaflet-rotate@0.6.2/dist/leaflet-rotate.js";plugin.onload=()=>resolve(window.L);plugin.onerror=()=>{console.warn("Plugin de rotação indisponível; mapa seguirá no modo norte fixo.");resolve(window.L);};document.head.appendChild(plugin);};if(window.L){finish();return;}const script=document.createElement("script");script.src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";script.onload=finish;script.onerror=()=>reject(new Error("Não foi possível carregar o mapa."));document.head.appendChild(script);});
  return window.__shopeeLeafletPromise;
 }
-async function openGeoapifyMap(){
+async function openMapboxMap(){
  if(addressMap){addressMap=null;mapMarker=null;$("addressMapCanvas").innerHTML="";}
- if(!geoapifyAvailable()){setMapStatus("Abra o Gama Route pelo Gama Drive para ativar a Geoapify padrão.",true);return;}
- geoapifyMapSource=true;showAddressMap();setMapStatus("Carregando mapa Geoapify...");
+ await mapboxTokenReady;if(!mapboxToken()){setMapStatus("Mapbox não está disponível neste Preview.",true);return;}
+ mapboxMapSource=true;showAddressMap();setMapStatus("Carregando mapa Mapbox...");
  const candidate=selectedAddressCandidate,lat=Number(candidate?._lat),lng=Number(candidate?._lng);
  mapStartCenter=Number.isFinite(lat)&&Number.isFinite(lng)&&lat!==0&&lng!==0?{lat,lng}:{lat:-16.3281,lng:-48.9530};mapSelectedPoint={...mapStartCenter};
  try{
-  const L=await loadLeaflet(),key=geoapifyKey();
-  const tileUrl=key?"https://maps.geoapify.com/v1/tile/osm-bright-smooth/{z}/{x}/{y}.png?apiKey="+encodeURIComponent(key):await window.shopeeRouteGeoapifyTileUrl("osm-bright-smooth");
-  if(!geoapifyLeafletMap){
-   geoapifyLeafletMap=L.map("addressMapCanvas",{zoomControl:true,scrollWheelZoom:true}).setView([mapStartCenter.lat,mapStartCenter.lng],17);
-   geoapifyLeafletMap.on("moveend",()=>{const p=geoapifyLeafletMap.getCenter();mapSelectedPoint={lat:p.lat,lng:p.lng};updateMapAddressPreview(mapSelectedPoint);});
+  const L=await loadLeaflet(),token=mapboxToken();
+  if(!mapboxLeafletMap){
+   mapboxLeafletMap=L.map("addressMapCanvas",{zoomControl:true,scrollWheelZoom:true}).setView([mapStartCenter.lat,mapStartCenter.lng],17);
+   mapboxLeafletMap.on("moveend",()=>{const p=mapboxLeafletMap.getCenter();mapSelectedPoint={lat:p.lat,lng:p.lng};updateMapAddressPreview(mapSelectedPoint);});
   }else{
-   geoapifyLeafletMap.eachLayer(layer=>{if(layer instanceof L.TileLayer)geoapifyLeafletMap.removeLayer(layer);});
-   geoapifyLeafletMap.setView([mapStartCenter.lat,mapStartCenter.lng],17);
+   mapboxLeafletMap.eachLayer(layer=>{if(layer instanceof L.TileLayer)mapboxLeafletMap.removeLayer(layer);});
+   mapboxLeafletMap.setView([mapStartCenter.lat,mapStartCenter.lng],17);
   }
-  L.tileLayer(tileUrl,{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://www.geoapify.com/">Geoapify</a>',maxZoom:20}).addTo(geoapifyLeafletMap);
-  setTimeout(()=>geoapifyLeafletMap.invalidateSize(),180);
-  setMapStatus("Mapa Geoapify carregado. Mova o mapa até o imóvel; o marcador fica no centro.");
+  const tileUrl="https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}?access_token="+encodeURIComponent(token);
+  L.tileLayer(tileUrl,{attribution:'© <a href="https://www.mapbox.com/">Mapbox</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',maxZoom:20,tileSize:256}).addTo(mapboxLeafletMap);
+  setTimeout(()=>mapboxLeafletMap.invalidateSize(),180);
+  setMapStatus("Mapa Mapbox carregado. Mova o mapa até o imóvel; o marcador fica no centro.");
   updateMapAddressPreview(mapSelectedPoint);
- }catch(error){setMapStatus("Mapa Geoapify indisponível: "+(error.message||error),true);}
+ }catch(error){setMapStatus("Mapa Mapbox indisponível: "+(error.message||error),true);}
 }
 function openGoogleAddressMap(){
- if(geoapifyLeafletMap){geoapifyLeafletMap.remove();geoapifyLeafletMap=null;$("addressMapCanvas").innerHTML="";}
- if(!googleMapsKey()){setMapStatus("Para abrir esta opção, salve a chave do Google Maps.",true);return;}
- geoapifyMapSource=false;showAddressMap();const candidate=selectedAddressCandidate,lat=Number(candidate?._lat),lng=Number(candidate?._lng);
+ if(mapboxLeafletMap){mapboxLeafletMap.remove();mapboxLeafletMap=null;$("addressMapCanvas").innerHTML="";}
+ if(!googleMapsKey()){setMapStatus("Google Maps não está configurado neste aparelho.",true);return;}
+ mapboxMapSource=false;showAddressMap();const candidate=selectedAddressCandidate,lat=Number(candidate?._lat),lng=Number(candidate?._lng);
  mapStartCenter=Number.isFinite(lat)&&Number.isFinite(lng)&&lat!==0&&lng!==0?{lat,lng}:{lat:-16.3281,lng:-48.9530};mapSelectedPoint={...mapStartCenter};setMapStatus("Carregando Google Maps...");
  loadGoogleLibrary("maps").then(async maps=>{
   if(!mapGeocoder)mapGeocoder=new google.maps.Geocoder();
@@ -320,16 +319,8 @@ function openGoogleAddressMap(){
   google.maps.event.trigger(addressMap,"resize");addressMap.setZoom(17);setMapStatus("Google Maps carregado. Mova o mapa até o imóvel.");updateMapAddressPreview(mapSelectedPoint);
  }).catch(error=>setMapStatus("Google Maps indisponível: "+(error.message||error),true));
 }
-function openAddressMap(source){mapSource=source;if(source==="geoapify"){openGeoapifyMap();return;}openGoogleAddressMap();}
-async function reverseGeocodeMapPoint(point){
- if(!googleMapsKey())throw new Error("Salve a chave do Google Maps para identificar o endereço.");
- if(!mapGeocoder){const maps=await loadGoogleLibrary("maps");mapGeocoder=new maps.Geocoder();}
- return new Promise((resolve,reject)=>mapGeocoder.geocode({location:point},(results,status)=>{
-  if(status!=="OK"||!results?.length){reject(new Error("Falha na consulta reversa do Google: "+status));return;}
-  const best=results.find(r=>r.types?.includes("street_address"))||results.find(r=>r.types?.includes("premise"))||results[0],parts=best.address_components||[],get=type=>parts.find(p=>p.types.includes(type))?.long_name||"";
-  resolve({address:best.formatted_address||"",neighborhood:get("sublocality_level_1")||get("neighborhood")||get("sublocality"),city:get("locality")||get("administrative_area_level_2")||"Anápolis",postal:get("postal_code"),houseNumber:get("street_number")});
- }));
-}
+function openAddressMap(source){mapSource=source;if(source==="google"){openGoogleAddressMap();return;}openMapboxMap();}
+async function reverseGeocodeMapPoint(point){return mapboxReverse(point);}
 /* Voltar do Android: fecha a camada aberta antes de sair da tela.
    history.length na abertura é a base para desfazer, na saída, as entradas
    que o próprio aplicativo empilhou e voltar à página anterior (Gama Drive). */
@@ -442,7 +433,7 @@ window.addEventListener("popstate",event=>{
 $("exitStayButton")?.addEventListener("click",closeExitPopup);
 $("exitLeaveButton")?.addEventListener("click",()=>exitGamaRoute());
 $("exitConfirmModal")?.addEventListener("click",event=>{if(event.target===$("exitConfirmModal"))closeExitPopup();});
-$("openMapGeoapify")?.addEventListener("click",()=>openAddressMap("geoapify"));
+$("openMapMapbox")?.addEventListener("click",()=>openAddressMap("mapbox"));
 function parseGoogleMapsPin(value){
  const raw=String(value||"").trim();
  if(!raw)return null;
@@ -588,7 +579,7 @@ $("closeAddressMap")?.addEventListener("click",()=>hideAddressMap(true));
 $("addressMapModal")?.addEventListener("click",event=>{if(event.target===$("addressMapModal"))hideAddressMap(true);});
 $("centerMapOnSearch")?.addEventListener("click",()=>{
  const candidate=selectedAddressCandidate,lat=Number(candidate?._lat),lng=Number(candidate?._lng);
- if(Number.isFinite(lat)&&Number.isFinite(lng)&&lat!==0&&lng!==0){mapSelectedPoint={lat,lng};if(geoapifyMapSource)geoapifyLeafletMap?.setView([lat,lng],17);else{const p=new google.maps.LatLng(lat,lng);addressMap?.setCenter(p);mapMarker?.setPosition(p);addressMap?.setZoom(17);}updateMapAddressPreview(mapSelectedPoint);setMapStatus("Voltando ao endereço pesquisado.");}
+ if(Number.isFinite(lat)&&Number.isFinite(lng)&&lat!==0&&lng!==0){mapSelectedPoint={lat,lng};if(mapboxMapSource)mapboxLeafletMap?.setView([lat,lng],17);else{const p=new google.maps.LatLng(lat,lng);addressMap?.setCenter(p);mapMarker?.setPosition(p);addressMap?.setZoom(17);}updateMapAddressPreview(mapSelectedPoint);setMapStatus("Voltando ao endereço pesquisado.");}
  else setMapStatus("Não há coordenadas na pesquisa selecionada. Mova o mapa manualmente.",true);
 });
 $("confirmMapAddress")?.addEventListener("click",async()=>{
@@ -616,7 +607,7 @@ $("confirmMapAddress")?.addEventListener("click",async()=>{
   $("address").dispatchEvent(new Event("change",{bubbles:true}));$("neighborhood").dispatchEvent(new Event("change",{bubbles:true}));
   selectedAddressCandidate={_mapSelected:true,display_name:$("address").value.trim(),_postal:result.postal||"",_lat:point.lat,_lng:point.lng,_neighborhood:$("neighborhood").value.trim(),_city:result.city||"Anápolis",_houseNumberVerified:!!result.houseNumber,_requestedHouseNumber:result.houseNumber||""};
   hideAddressMap(true);
-  const statusId=geoapifyMapSource?"geoapifyKeyStatus":"googleMapsKeyStatus";
+  const statusId=mapboxMapSource?"geoapifyKeyStatus":"googleMapsKeyStatus";
   if($(statusId))$(statusId).textContent=result.address?"Ponto confirmado. Endereço e coordenadas atualizados; confira e salve o pacote.":"Coordenadas confirmadas. Complete o endereço manualmente e salve o pacote.";
  }catch(error){setMapStatus("Não foi possível confirmar: "+(error.message||error),true);}
  finally{button.disabled=false;button.textContent="Confirmar este ponto";}
@@ -961,7 +952,7 @@ $("stopForm").addEventListener("submit",e=>{
       if(candidate){item.values[7]=candidate._postal||"";item.values[8]=candidate._lat??"";item.values[9]=candidate._lng??"";item._lat=candidate._lat;item._lng=candidate._lng;}
       else if(addressChanged){item.values[8]="";item.values[9]="";delete item._lat;delete item._lng;}
     });
-    cancelEditing();save();setGeoapifyStatus("Endereço atualizado nos pacotes selecionados.");
+    cancelEditing();save();setMapboxAddressStatus("Endereço atualizado nos pacotes selecionados.");
   }else{
     if(stops.some(s=>String(s.stop)===stop)){showValidation("bad","Número já cadastrado","Já existe um registro com esse número de parada. Escolha outro número.");return;}
     const values=["","",stop,"",address,finalNeighborhood,city,candidate?candidate._postal||"":"",candidate?candidate._lat??"":"",candidate?candidate._lng??"":""];
@@ -969,7 +960,7 @@ $("stopForm").addEventListener("submit",e=>{
     selectedAddressCandidate=null;
     $("validationBox").classList.add("hidden");
     $("stopForm").reset();save();$("stopNumber").focus();
-    setGeoapifyStatus("Pacote salvo na rota.");
+    setMapboxAddressStatus("Pacote salvo na rota.");
   }
 });
 $("clearButton").onclick=()=>{if(!stops.length)return;if(confirm("Apagar todos os pacotes desta rota?")){try{registerDeletedStops(stops.map(stop=>stop&&stop._syncId));}catch(_){}stops=[];save();}};
@@ -1812,7 +1803,7 @@ function routeStartInlineStopMove(stop,marker,displayStop){
  marker.off("dragend");
  marker.on("dragend",async()=>{
   const id=++request,p=marker.getLatLng();pendingPoint={lat:p.lat,lng:p.lng};pendingAddress=null;preview.textContent="Consultando endereço do novo local...";save.disabled=true;marker.openPopup();
-  try{const source=geoapifyAvailable()?"geoapify":googleMapsKey()?"google":null;if(!source)throw new Error("Configure Geoapify ou Google Maps para consultar o endereço.");const result=source==="geoapify"?await geoapifyReverse(pendingPoint):await reverseGeocodeMapPoint(pendingPoint);if(id!==request)return;pendingAddress=result;preview.textContent="Novo endereço: "+([result.address,result.neighborhood,result.city].filter(Boolean).join(" • ")||"Endereço não identificado");save.disabled=false;marker.openPopup();}
+  try{const source=geoapifyAvailable()?"geoapify":googleMapsKey()?"google":null;if(!source)throw new Error("Configure Geoapify ou Google Maps para consultar o endereço.");const result=source==="geoapify"?await mapboxReverse(pendingPoint):await reverseGeocodeMapPoint(pendingPoint);if(id!==request)return;pendingAddress=result;preview.textContent="Novo endereço: "+([result.address,result.neighborhood,result.city].filter(Boolean).join(" • ")||"Endereço não identificado");save.disabled=false;marker.openPopup();}
   catch(error){if(id===request)preview.textContent="Não foi possível consultar: "+(error.message||error);}
  });
  save.onclick=()=>{
