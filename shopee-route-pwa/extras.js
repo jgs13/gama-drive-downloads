@@ -858,7 +858,7 @@ Object.defineProperty(window,"previousActive",{get:()=>previousActive,set:v=>{pr
 function makeHome(){
  if($("circuitHome"))return;
  const home=document.createElement("section");home.id="circuitHome";
- home.innerHTML='<div class="ch-map-wrap"><div id="circuitHomeMap" aria-label="Mapa principal"></div><div class="ch-top"><button class="ch-menu" id="chOpenDrawer" aria-label="Abrir menu">☰</button><div class="ch-brand">Gama Route<small>Mapa de entregas</small></div></div><button class="ch-location" id="chRecenter" aria-label="Centralizar mapa">◎</button><div class="ch-bottom"><button class="ch-add" id="chAddRoute">＋ Adicionar nova rota</button></div></div>';
+ home.innerHTML='<div class="ch-map-wrap"><div id="circuitHomeMap" aria-label="Mapa principal"></div><div id="circuitHomeMapStatus" class="ch-map-status" role="status" aria-live="polite" hidden></div><div class="ch-top"><button class="ch-menu" id="chOpenDrawer" aria-label="Abrir menu">☰</button><div class="ch-brand">Gama Route<small>Mapa de entregas</small></div></div><button class="ch-location" id="chRecenter" aria-label="Centralizar mapa">◎</button><div class="ch-bottom"><button class="ch-add" id="chAddRoute">＋ Adicionar nova rota</button></div></div>';
  document.body.append(home);
  const dr=document.createElement("div");dr.id="circuitDrawer";dr.hidden=true;
  dr.innerHTML='<aside class="ch-drawer" aria-label="Menu de rotas"><div class="ch-account"><div class="ch-account-info"><strong id="chAccountEmail">jardellgama13@gmail.com</strong><small>Conta Gama Drive • Gama Route</small></div><div class="ch-account-actions"><button class="ch-icon-btn" id="chOpenHelp" type="button" aria-label="Ajuda">?</button><button class="ch-icon-btn" id="chOpenSettings" type="button" aria-label="Configurações">⚙</button></div></div><div class="ch-drawer-head"><strong>Minhas rotas</strong><button class="ch-close" id="chCloseDrawer" aria-label="Fechar menu">×</button></div><button class="ch-new" id="chNewRoute">＋ Criar rota</button><div class="ch-history-head"><div class="ch-history-title">HISTÓRICO DE ROTAS</div><button class="ch-clear-history" id="chClearHistory" type="button">Limpar histórico</button></div><div class="ch-history-list" id="chHistoryList"></div></aside>';
@@ -1032,7 +1032,23 @@ function addHomeBack(){
  };document.body.append(b);
 }
 async function initHomeMap(){
-  try{if(typeof loadLeaflet!=="function")return;await mapboxTokenReady;const token=mapboxToken();if(!token)throw new Error("Mapbox não está disponível.");const L=await loadLeaflet();if(homeMap)return;homeMap=L.map("circuitHomeMap",{zoomControl:false,scrollWheelZoom:true}).setView([-16.3281,-48.9530],13);L.tileLayer("https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}?access_token="+encodeURIComponent(token),{attribution:"© Mapbox © OpenStreetMap contributors",maxZoom:20,tileSize:256}).addTo(homeMap);setTimeout(()=>homeMap?.invalidateSize(),180);locateHome(false)}catch(e){console.warn("Mapa inicial indisponível:",e)}
+  const status=$("circuitHomeMapStatus");
+  const report=message=>{if(status){status.textContent=message;status.hidden=!message;}};
+  try{
+   if(typeof loadLeaflet!=="function")throw new Error("A biblioteca do mapa não carregou.");
+   await mapboxTokenReady;
+   const token=mapboxToken();if(!token)throw new Error(window.__GAMA_ROUTE_MAPBOX_ERROR||"Mapbox não está disponível.");
+   const L=await loadLeaflet();
+   if(!homeMap){
+    homeMap=L.map("circuitHomeMap",{zoomControl:false,scrollWheelZoom:true}).setView([-16.3281,-48.9530],13);
+    const tiles=L.tileLayer("https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}?access_token="+encodeURIComponent(token),{attribution:"© Mapbox © OpenStreetMap contributors",maxZoom:20,tileSize:256});
+    tiles.on("tileerror",()=>report("O Mapbox não conseguiu carregar as imagens do mapa. Confira a conexão e a autorização do token."));
+    tiles.addTo(homeMap);
+   }
+   report("");
+   [80,250,700].forEach(delay=>setTimeout(()=>homeMap?.invalidateSize(),delay));
+   locateHome(false);
+  }catch(error){console.warn("Mapa inicial indisponível:",error);report("Não foi possível abrir o mapa: "+(error.message||"erro de inicialização"))}
 }
 window.gamaRouteRefreshHomeMap=()=>initHomeMap().then(()=>{try{homeMap?.invalidateSize();}catch(_){}});
  function locateHome(showError){
