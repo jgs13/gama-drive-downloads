@@ -141,7 +141,7 @@ $("setPlan")?.addEventListener("click",()=>{
  infoSheet("Comparar planos",["O Gama Route está incluído na licença do Gama Drive. Não há planos pagos, cobrança ou renovação dentro do aplicativo."]);
 });
 $("setLicenses")?.addEventListener("click",()=>{
- infoSheet("Licenças",["Leaflet 1.9.4 (BSD-2-Clause) — controles e marcadores do mapa.","Mapbox — mapas, geocodificação e rotas, conforme limites do plano da conta.","ExcelJS 4.4.0 (MIT) — exportação da planilha.","OpenStreetMap — dados cartográficos, © contribuidores do OpenStreetMap.","Geoapify — provedor de reserva quando o Mapbox não estiver configurado."]);
+ infoSheet("Licenças",["Leaflet 1.9.4 (BSD-2-Clause) — controles e marcadores do mapa.","Mapbox — mapas, geocodificação e rotas, conforme limites do plano da conta.","ExcelJS 4.4.0 (MIT) — exportação da planilha.","OpenStreetMap — dados cartográficos, © contribuidores do OpenStreetMap.","Mapbox — mapas, geocodificação e rotas."]);
 });
 window.addEventListener("gama-route-map-token-updated",refreshSettingsUI);
 refreshSettingsUI();
