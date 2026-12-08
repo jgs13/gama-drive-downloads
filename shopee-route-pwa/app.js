@@ -16,156 +16,129 @@ let pendingCandidate = null;
 let selectedAddressCandidate = null;
 let editingRouteStopOnMap = null;
 let editingItems = null;
-const GEOAPIFY_KEY_STORAGE="shopeeRouteGeoapifyKey";
 const MAPBOX_TOKEN_STORAGE="gamaRouteMapboxPublicToken";
-function mapboxToken(){return localStorage.getItem(MAPBOX_TOKEN_STORAGE)||"";}
+let MAPBOX_PUBLIC_TOKEN="";
+const mapboxTokenReady=(async()=>{
+ try{
+  const response=await fetch("/api/mapbox-token",{cache:"no-store"});
+  if(!response.ok)throw new Error("Mapbox indisponível neste ambiente (HTTP "+response.status+").");
+  const data=await response.json();
+  if(!String(data.token||"").startsWith("pk."))throw new Error("Token público Mapbox não configurado.");
+  MAPBOX_PUBLIC_TOKEN=data.token;
+  window.__GAMA_ROUTE_MAPBOX_TOKEN=data.token;
+  window.dispatchEvent(new Event("gama-route-map-token-updated"));
+  setMapboxAddressStatus("Mapbox conectado automaticamente. Pesquise o endereço abaixo.");
+  return data.token;
+ }catch(error){
+  console.warn("Mapbox não inicializou:",error);
+  setMapboxAddressStatus(error.message||"Mapbox indisponível.",true);
+  return "";
+ }
+})();
+function mapboxToken(){return MAPBOX_PUBLIC_TOKEN||window.__GAMA_ROUTE_MAPBOX_TOKEN||localStorage.getItem(MAPBOX_TOKEN_STORAGE)||"";}
 function mapboxProfile(){
  const mode=gamaVehicleMode();
  return mode==="walk"?"walking":mode==="bicycle"?"cycling":"driving-traffic";
 }
 async function mapboxDirections(points,options={}){
+ await mapboxTokenReady;
  const token=mapboxToken();
- if(!token)throw new Error("Configure o token público do Mapbox em Configurações.");
+ if(!token)throw new Error("Mapbox não está disponível. Confira a conexão e tente novamente.");
  if(!Array.isArray(points)||points.length<2||points.length>25)throw new Error("O Mapbox aceita de 2 a 25 coordenadas por trecho.");
  const profile=mapboxProfile();
  const coordinates=points.map(p=>Number(p.lng)+","+Number(p.lat)).join(";");
- const params=new URLSearchParams({
-  alternatives:"false",geometries:"geojson",overview:"full",
-  steps:String(!!options.steps),language:"pt-BR",access_token:token
- });
+ const params=new URLSearchParams({alternatives:"false",geometries:"geojson",overview:"full",steps:String(!!options.steps),language:"pt",access_token:token});
  if(profile==="driving-traffic")params.set("annotations","duration,distance,congestion");
  if(gamaAvoidTolls()&&profile.startsWith("driving"))params.set("exclude","toll");
  const response=await fetch("https://api.mapbox.com/directions/v5/mapbox/"+profile+"/"+coordinates+"?"+params.toString());
  const data=await response.json().catch(()=>({}));
- if(!response.ok||data.code!=="Ok"||!data.routes?.length){
-  const detail=data.message||data.code||("HTTP "+response.status);
-  throw new Error("Mapbox não conseguiu calcular a rota: "+detail);
- }
+ if(!response.ok||data.code!=="Ok"||!data.routes?.length)throw new Error("Mapbox não conseguiu calcular a rota: "+(data.message||data.code||("HTTP "+response.status)));
  return data.routes[0];
 }
-let autocompleteRequestId=0;
-let autocompleteTimer=null;
-let autocompleteController=null;
-const autocompleteCache=new Map();
-
-function geoapifyKey(){return localStorage.getItem(GEOAPIFY_KEY_STORAGE)||"";}
-function geoapifyAvailable(){return !!geoapifyKey()||typeof window.shopeeRouteGeoapifyRequest==="function";}
-async function geoapifyRequest(operation,params){
- const values=params instanceof URLSearchParams?new URLSearchParams(params):new URLSearchParams(params||{});
- const key=geoapifyKey();
- const endpoints={autocomplete:"https://api.geoapify.com/v1/geocode/autocomplete",reverse:"https://api.geoapify.com/v1/geocode/reverse",search:"https://api.geoapify.com/v1/geocode/search",routing:"https://api.geoapify.com/v1/routing"};
- const endpoint=endpoints[operation];if(!endpoint)throw new Error("Operação Geoapify inválida.");
- if(key){values.set("apiKey",key);return fetch(endpoint+"?"+values.toString());}
- if(typeof window.shopeeRouteGeoapifyRequest!=="function")throw new Error("Abra o Gama Route pelo menu Mais do Gama Drive para ativar a Geoapify padrão.");
- const result=await window.shopeeRouteGeoapifyRequest({operation,params:Object.fromEntries(values.entries())});
- return {ok:true,status:200,json:async()=>result.data};
+function setMapboxAddressStatus(message,bad=false){
+ const el=$("mapboxAddressStatus")||$("mapboxAddressResultsStatus");
+ if(el){el.textContent=message;el.classList.toggle("bad",bad);}
 }
-function setGeoapifyStatus(message,bad=false){
-  const el=$("geoapifyKeyStatus");if(!el)return;
-  el.textContent=message;el.classList.toggle("bad",bad);
+function mapboxFeatureData(feature){
+ const context=feature?.context||[];
+ const part=type=>{const item=context.find(x=>String(x.id||"").startsWith(type+"."));return item?.text||"";};
+ return {
+  number:feature?.address||"",
+  street:feature?.text||"",
+  neighborhood:part("neighborhood")||part("locality"),
+  city:part("place")||part("district")||part("locality")||"Anápolis",
+  state:part("region"),
+  country:part("country"),
+  postal:part("postcode"),
+  formatted:feature?.place_name||feature?.text||"",
+  lat:Number(feature?.center?.[1]),
+  lng:Number(feature?.center?.[0])
+ };
 }
-function geoapifyAddressData(p){
-  return {
-    number:p.housenumber||"",
-    street:p.street||p.address_line1||"",
-    neighborhood:p.suburb||p.district||p.city_district||p.neighbourhood||"",
-    city:p.city||p.town||p.village||p.municipality||p.county||"",
-    state:p.state||"",
-    country:p.country||"",
-    postal:p.postcode||""
-  };
+async function mapboxGeocode(query,{limit=6,reverse=null}={}){
+ await mapboxTokenReady;
+ const token=mapboxToken();if(!token)throw new Error("Mapbox não está configurado neste Preview.");
+ const base="https://api.mapbox.com/geocoding/v5/mapbox.places/";
+ const target=reverse?Number(reverse.lng)+","+Number(reverse.lat):encodeURIComponent(query);
+ const params=new URLSearchParams({access_token:token,language:"pt",country:"BR",limit:String(limit),types:"address,poi,place,locality,neighborhood"});
+ if(!reverse){params.set("autocomplete","true");params.set("proximity",routeCurrentPosition?Number(routeCurrentPosition.lng)+","+Number(routeCurrentPosition.lat):"-48.9530,-16.3281");}
+ const response=await fetch(base+target+".json?"+params.toString());
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.message||("Mapbox respondeu HTTP "+response.status));
+ return Array.isArray(data.features)?data.features:[];
 }
-function hideAddressSuggestions(results){
-  results.replaceChildren();
-  results.classList.remove("visible");
+async function fetchMapboxSuggestions(query){
+ if(autocompleteCache.has(query))return autocompleteCache.get(query);
+ const items=await mapboxGeocode(query,{limit:6});
+ autocompleteCache.set(query,items);
+ if(autocompleteCache.size>100)autocompleteCache.delete(autocompleteCache.keys().next().value);
+ return items;
 }
-async function fetchGeoapifySuggestions(query,key,signal){
-  if(autocompleteCache.has(query))return autocompleteCache.get(query);
-  const params=new URLSearchParams({
-    text:query,format:"json",lang:"pt",limit:"6",
-    filter:"countrycode:br",bias:"proximity:-48.9530,-16.3281",apiKey:key
-  });
-  const response=await geoapifyRequest("autocomplete",params);
-  if(!response.ok){
-    if(response.status===401||response.status===403)throw new Error("Chave Geoapify inválida ou sem autorização. Confira a chave e as restrições do projeto.");
-    if(response.status===429)throw new Error("Limite diário ou de velocidade da Geoapify atingido. Aguarde a renovação da cota.");
-    throw new Error("Geoapify respondeu com erro HTTP "+response.status+".");
-  }
-  const data=await response.json();
-  const items=Array.isArray(data.results)?data.results:[];
-  autocompleteCache.set(query,items);
-  if(autocompleteCache.size>100)autocompleteCache.delete(autocompleteCache.keys().next().value);
-  return items;
-}
-function initializeGeoapifyAutocomplete(){
- const input=$("geoapifyAddressSearch"),results=$("geoapifyAddressResults"),voiceButton=$("voiceGeoapifySearch");
+function hideAddressSuggestions(results){results.replaceChildren();results.classList.remove("visible");}
+function initializeMapboxAutocomplete(){
+ const input=$("mapboxAddressSearch"),results=$("mapboxAddressResults"),voiceButton=$("voiceMapboxSearch");
  if(!input||!results)return;
- // Geoapify não escolhe nem altera endereços: fica reservada ao cálculo da navegação.
- input.disabled=true;if(voiceButton)voiceButton.disabled=true;
- input.placeholder="Use a pesquisa do Google Maps para definir o endereço";
- results.replaceChildren();results.classList.remove("visible");
- setGeoapifyStatus("Geoapify será usada somente para traçar a navegação. Cadastre endereços pela pesquisa do Google Maps.");
- return;
- const key=geoapifyKey(),available=geoapifyAvailable();
- input.disabled=!available;if(voiceButton)voiceButton.disabled=!available;
- input.placeholder=available?"Digite rua, número, bairro ou CEP em Anápolis":"Conecte o Gama Route pelo Gama Drive para ativar a Geoapify";
- results.replaceChildren();
- if(!available){setGeoapifyStatus("A configuração padrão será ativada ao conectar sua conta pelo Gama Drive.");return;}
- if(input.dataset.geoapifyBound==="true"){setGeoapifyStatus("Geoapify pronta. Digite pelo menos 3 caracteres para buscar.");return;}
- input.dataset.geoapifyBound="true";
+ input.disabled=false;if(voiceButton)voiceButton.disabled=false;
+ input.placeholder="Digite rua, número, bairro ou CEP em Anápolis";
+ if(input.dataset.mapboxBound==="true")return;
+ input.dataset.mapboxBound="true";
  input.addEventListener("input",()=>{
   selectedAddressCandidate=null;const query=input.value.trim(),requestId=++autocompleteRequestId;
   clearTimeout(autocompleteTimer);if(autocompleteController)autocompleteController.abort();hideAddressSuggestions(results);
-  if(query.length<3){setGeoapifyStatus("Digite pelo menos 3 caracteres para pesquisar.");return;}
+  if(query.length<3){setMapboxAddressStatus("Digite pelo menos 3 caracteres para pesquisar.");return;}
   autocompleteTimer=setTimeout(async()=>{
    autocompleteController=new AbortController();
    try{
-    setGeoapifyStatus("Buscando endereços...");
-    const suggestions=await fetchGeoapifySuggestions(query,key,autocompleteController.signal);
+    setMapboxAddressStatus("Buscando endereços no Mapbox...");
+    const suggestions=await fetchMapboxSuggestions(query);
     if(requestId!==autocompleteRequestId)return;
-    if(!suggestions.length){setGeoapifyStatus("Nenhuma sugestão encontrada. Tente informar rua, número, bairro ou CEP.",true);return;}
-    suggestions.forEach(properties=>{
+    if(!suggestions.length){setMapboxAddressStatus("Nenhum endereço encontrado. Tente informar rua, número ou CEP.",true);return;}
+    suggestions.forEach(feature=>{
      const option=document.createElement("button");option.type="button";option.className="google-address-option";
-     option.textContent=properties.formatted||[properties.address_line1,properties.address_line2].filter(Boolean).join(", ")||"Endereço sugerido";
+     const data=mapboxFeatureData(feature);option.textContent=data.formatted||"Endereço sugerido";
      option.addEventListener("click",()=>{
-      const data=geoapifyAddressData(properties);
-      const formatted=properties.formatted||option.textContent;
-      $("address").value=formatted;$("neighborhood").value=data.neighborhood||"";
+      const center=feature.center||[];
+      if(center.length<2){setMapboxAddressStatus("O Mapbox não retornou coordenadas para este endereço.",true);return;}
+      $("address").value=data.formatted;$("neighborhood").value=data.neighborhood||"";
       $("address").dispatchEvent(new Event("change",{bubbles:true}));$("neighborhood").dispatchEvent(new Event("change",{bubbles:true}));
-      selectedAddressCandidate={_geoapify:true,display_name:formatted,_postal:data.postal,_lat:properties.lat??"",_lng:properties.lon??"",_neighborhood:data.neighborhood,_city:data.city,_houseNumberVerified:!!data.number,_requestedHouseNumber:data.number};
-      input.value=formatted;hideAddressSuggestions(results);setGeoapifyStatus("Endereço selecionado e preenchido. Confira os dados e toque em Salvar pacote.");
+      selectedAddressCandidate={_mapbox:true,display_name:data.formatted,_postal:data.postal,_lat:data.lat,_lng:data.lng,_neighborhood:data.neighborhood,_city:data.city,_houseNumberVerified:!!data.number,_requestedHouseNumber:data.number};
+      input.value=data.formatted;hideAddressSuggestions(results);
+      setMapboxAddressStatus("Endereço selecionado. Confira os dados e toque em Salvar pacote.");
      });
      results.appendChild(option);
     });
-    results.classList.add("visible");setGeoapifyStatus("Selecione uma das sugestões encontradas.");
-   }catch(error){if(error.name!=="AbortError"&&requestId===autocompleteRequestId)setGeoapifyStatus("Falha na pesquisa: "+(error.message||error),true);}
-  },160);
+    results.classList.add("visible");setMapboxAddressStatus("Selecione o endereço correto na lista.");
+   }catch(error){if(requestId===autocompleteRequestId)setMapboxAddressStatus("Falha na pesquisa Mapbox: "+(error.message||error),true);}
+  },180);
  });
  input.addEventListener("keydown",event=>{
   if(event.key==="Escape")hideAddressSuggestions(results);
   if(event.key==="Enter"&&results.classList.contains("visible")){const first=results.querySelector("button");if(first){event.preventDefault();first.click();}}
  });
  document.addEventListener("click",event=>{if(!input.parentElement.contains(event.target))hideAddressSuggestions(results);});
- setGeoapifyStatus("Geoapify pronta. Digite pelo menos 3 caracteres para buscar.");
 }
-$("saveGeoapifyKey")?.addEventListener("click",()=>{
-  const value=$("geoapifyApiKey").value.trim();
-  if(!value){setGeoapifyStatus("Cole sua chave da Geoapify antes de salvar.",true);return;}
-  localStorage.setItem(GEOAPIFY_KEY_STORAGE,value);
-  selectedAddressCandidate=null;
-  autocompleteCache.clear();
-  initializeGeoapifyAutocomplete();
-});
-if($("geoapifyApiKey"))$("geoapifyApiKey").value=geoapifyKey();
-initializeGeoapifyAutocomplete();
-window.addEventListener("shopee-route-auth-ready",initializeGeoapifyAutocomplete);
-
-// Se o usuário editar manualmente os campos após escolher uma sugestão,
-// descarta os dados vinculados à seleção para evitar CEP/coordenadas desatualizados.
-$("address")?.addEventListener("input",()=>{if(selectedAddressCandidate?._mapSelected||selectedAddressCandidate?._googleMapsPin){selectedAddressCandidate.display_name=$("address").value.trim();return;}selectedAddressCandidate=null;});
-$("neighborhood")?.addEventListener("input",()=>{if(selectedAddressCandidate?._mapSelected||selectedAddressCandidate?._googleMapsPin){selectedAddressCandidate._neighborhood=$("neighborhood").value.trim();return;}selectedAddressCandidate=null;});
-
-
+initializeMapboxAutocomplete();
+window.addEventListener("gama-route-map-token-updated",initializeMapboxAutocomplete);
 /* Google Maps Places: provedor independente, sem substituir a Geoapify. */
 const GOOGLE_KEY_STORAGE="shopeeRouteGoogleMapsKey";
 const GOOGLE_MAPS_ENABLED=true; // Integração pronta para receber a chave própria do usuário.
