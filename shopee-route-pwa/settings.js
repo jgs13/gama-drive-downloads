@@ -52,7 +52,7 @@ function refreshSettingsUI(){
  if(balloon){balloon.setAttribute("aria-checked",String(s.navBalloon!==false));balloon.classList.toggle("on",s.navBalloon!==false);}
  const mapboxStatus=$("mapboxTokenStatus");
  const token=!!window.__GAMA_ROUTE_MAPBOX_TOKEN;
- if(mapboxStatus)mapboxStatus.textContent=token?"Mapbox conectado automaticamente: endereços, mapas e navegação prontos.":"Conectando ao serviço Mapbox...";
+ if(mapboxStatus)mapboxStatus.textContent=token?"Mapbox conectado automaticamente: mapas e endereços prontos.":(window.__GAMA_ROUTE_MAPBOX_ERROR||"Conectando ao serviço Mapbox...");
  applyTheme();
 }
 function optionSheet(title,options,current,onPick,note){
