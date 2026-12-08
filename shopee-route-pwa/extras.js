@@ -621,7 +621,7 @@
 
     (async function () {
       try {
-        var r = await geoapifyReverse(point);
+        var r = await mapboxReverse(point);
         if (!touched) addr.value = r.address || fallback;
         if (!nb.value) nb.value = r.neighborhood || "";
         city = r.city || city; postal = r.postal || "";
@@ -909,7 +909,7 @@ function showAddScreen(section){
  if(section==="manual"){
   const form=$("stopForm");
   if(form&&form.classList.contains("hidden")){form.classList.remove("hidden");const t=$("toggleManualForm");if(t)t.textContent="Fechar";}
-  setTimeout(()=>$("geoapifyAddressSearch")?.focus(),80);
+  setTimeout(()=>$("mapboxAddressSearch")?.focus(),80);
  }else if(section==="import"){
   const panel=$("importPanel"),toggle=$("toggleImportPanel");
   if(panel&&toggle&&panel.classList.contains("is-collapsed"))toggle.click();
