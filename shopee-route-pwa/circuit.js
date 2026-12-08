@@ -323,7 +323,7 @@ function openCreateRouteSheet(){
    close();
    if(typeof window.gamaRouteBeginNewRoute==="function")window.gamaRouteBeginNewRoute();
    if(reuseStops?.length){const added=copyStopsIntoDraft(reuseStops);showRouteToast(added+" parada(s) copiada(s)"+(reuseName?" da rota "+reuseName:""));if(typeof render==="function")render();}
-   if(typeof window.gamaRouteShowRouteHome==="function")window.gamaRouteShowRouteHome(false);
+   if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("manual");
   };
   foot.append(cancel,confirm);
   sh.append(nameLabel,nameInput,dateLabel,dateRow,dateInput,reuseLabel,reuseBtn,reuseInfo,foot);
