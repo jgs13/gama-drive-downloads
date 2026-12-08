@@ -101,7 +101,7 @@ window.gamaRouteCloseSettings=function(useHistory=true){
   document.querySelector("main")?.classList.add("hidden");
   const home=$("circuitHome");if(home)home.hidden=false;
   document.body.classList.remove("route-home");
-  if(typeof initHomeMap==="function")initHomeMap().then(()=>{try{homeMap?.invalidateSize();}catch(_){}});
+  if(typeof window.gamaRouteRefreshHomeMap==="function")window.gamaRouteRefreshHomeMap();
  }else{
   $("circuitHome")?.setAttribute("hidden","");
   document.querySelector("main")?.classList.remove("hidden");
