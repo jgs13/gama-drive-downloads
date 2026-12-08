@@ -1,4 +1,4 @@
-const CACHE="shopee-route-v190",RUNTIME="shopee-route-runtime-v1";
+const CACHE="shopee-route-v191",RUNTIME="shopee-route-runtime-v1";
 const CORE=["./","./index.html","./styles.css?v=189","./app.js?v=189","./sync.js?v=189","./circuit.js?v=189","./circuit.css?v=189","./spoke.js?v=189","./extras.js?v=189","./settings.js?v=189","./manifest.webmanifest","./icons/icon.svg"];
 const LIBS=["https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js","https://unpkg.com/leaflet@1.9.4/dist/leaflet.css","https://unpkg.com/leaflet@1.9.4/dist/leaflet.js","https://unpkg.com/leaflet-rotate@0.6.2/dist/leaflet-rotate.js"];
 const CACHEABLE=["cdn.jsdelivr.net","unpkg.com","tile.openstreetmap.org","server.arcgisonline.com","api.mapbox.com"];
