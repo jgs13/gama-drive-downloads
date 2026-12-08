@@ -1634,7 +1634,7 @@ async function routeInitMap(){
     L.DomEvent.on(button,"click",()=>{onClick();update();});
     return button;
    };
-   control.addTo(routeMap);return control;
+   control.addTo(routeMap);control.getContainer()?.classList.add("route-map-option-legacy");return control;
   };
   routeAddressLabelsControl=addRouteMapToggle(()=>routeAddressLabelsVisible?"Endereços: ligados":"Endereços: desligados",()=>{routeAddressLabelsVisible=!routeAddressLabelsVisible;localStorage.setItem("shopeeRouteAddressLabels",String(routeAddressLabelsVisible));routeDraw();});
   routeAddressBoldControl=addRouteMapToggle(()=>routeAddressBold?"Texto: negrito":"Texto: normal",()=>{routeAddressBold=!routeAddressBold;localStorage.setItem("shopeeRouteAddressBold",String(routeAddressBold));routeDraw();});
