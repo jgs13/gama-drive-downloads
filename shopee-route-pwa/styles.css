@@ -433,3 +433,9 @@ button{min-height:48px;border:0;border-radius:13px;padding:0 16px;font:inherit;f
 .navigation-fullscreen .route-map-option-legacy{display:none!important}
 .navigation-fullscreen .route-map-options-control{position:absolute;right:0;top:-42px;margin:0 10px 0 0}
 .navigation-fullscreen .leaflet-control-zoom{margin-top:78px!important}
+
+/* v208: cartão de parada com animação mais leve no Android/WebView */
+.navigation-fullscreen .route-current{contain:layout paint;will-change:transform;transform:translate3d(0,0,0);transition:transform .16s cubic-bezier(.2,.75,.25,1),padding .16s ease}
+.navigation-fullscreen .route-current.is-collapsed{transition:transform .16s cubic-bezier(.2,.75,.25,1),padding .16s ease;max-height:190px}
+.navigation-fullscreen .route-sheet-handle{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.navigation-fullscreen .route-current .route-actions button{transition:transform .08s ease,background-color .12s ease}
