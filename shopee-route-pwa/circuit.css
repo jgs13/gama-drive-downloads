@@ -253,6 +253,7 @@ div.route-sheet-row{cursor:default}
 .load-check-row input{width:20px;height:20px;min-height:0;margin-top:2px;accent-color:#1874ff;flex-shrink:0}
 .load-check-row span{display:flex;flex-direction:column;gap:2px;min-width:0}
 .load-check-row strong{font-size:13px;line-height:1.35}
+.load-check-row .load-stop-number{display:inline-flex;align-self:flex-start;padding:4px 9px;border-radius:7px;background:#dbeafe;color:#1454a5;font-size:13px;font-weight:900;letter-spacing:.35px;line-height:1.2}
 .load-check-row small{font-size:12px;color:#5b6d82}
 
 /* Tela de Configurações. */
