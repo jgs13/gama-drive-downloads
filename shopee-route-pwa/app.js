@@ -1432,7 +1432,7 @@ window.gamaRouteRecenterOnGps=routeRecenterOnGps;
 async function routeGeocode(address,neighborhood){
  const query=[address,neighborhood,"Anápolis","Goiás","Brasil"].filter(Boolean).join(", ");
  if(mapboxToken()){
-  const params=new URLSearchParams({country:"BR",language:"pt",limit:"1",types:"address,poi,place,locality,neighborhood",proximity:"-48.9530,-16.3281",access_token:mapboxToken()});
+  const params=new URLSearchParams({country:"BR",language:"pt",limit:"1",types:"address,poi,place,locality,neighborhood",proximity:(routeCurrentPosition?Number(routeCurrentPosition.lng)+","+Number(routeCurrentPosition.lat):"-48.9530,-16.3281"),access_token:mapboxToken()});
   const response=await fetch("https://api.mapbox.com/geocoding/v5/mapbox.places/"+encodeURIComponent(query)+".json?"+params.toString());
   const data=await response.json().catch(()=>({})),feature=data.features?.[0],center=feature?.center;
   if(!response.ok||!Array.isArray(center)||center.length<2||!Number.isFinite(Number(center[0]))||!Number.isFinite(Number(center[1])))throw new Error("Mapbox não encontrou coordenadas confiáveis para: "+address);
@@ -2101,7 +2101,10 @@ async function routeStartNavigation(){
    const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,maximumAge:10000,timeout:15000}));
    routeCurrentPosition={lat:position.coords.latitude,lng:position.coords.longitude};
   }
+  const canvas=$("routeMapCanvas");
+  if(canvas&&!canvas.classList.contains("map-visible")){canvas.classList.add("map-visible");if($("routeToggleMap"))$("routeToggleMap").textContent="Ocultar mapa";}
   if(!routeMap)await routeInitMap();
+  if(routeMap&&typeof routeMap.invalidateSize==="function")routeMap.invalidateSize({pan:false});
   routeNavigating=true;routeFollowMap=true;routeLastInstruction=-1;routeLastSpokenText="";
   await routeFetchNavigationLeg(stop);
   routeStartGPS();
