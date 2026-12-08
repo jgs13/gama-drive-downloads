@@ -1388,3 +1388,5 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   // Primeira cópia dos dados que já estão salvos neste aparelho.
   makeBackup();
 })();
+
+/* v192: garantir build com CSS de altura do mapa e diagnóstico visual. */
