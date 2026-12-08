@@ -19,11 +19,11 @@ let editingItems = null;
 let MAPBOX_PUBLIC_TOKEN="";
 const mapboxTokenReady=(async()=>{
  try{
-  /* Resolve a API a partir da pasta real do PWA. O caminho absoluto
-     /api/mapbox-token quebrava quando o Gama Route era servido em subpasta. */
-  const appBaseUrl=new URL("./",document.baseURI);
-  const tokenEndpoint=new URL("api/mapbox-token",appBaseUrl);
-  const response=await fetch(tokenEndpoint.href,{cache:"no-store",credentials:"same-origin"});
+  /* Sempre consulta o endpoint oficial do Gama Route.
+     Isso evita que uma WebView aberta pelo domínio legado procure a API
+     no host antigo, onde /api/mapbox-token não existe. */
+  const tokenEndpoint="https://shopee-route-pin-resolver.vercel.app/api/mapbox-token";
+  const response=await fetch(tokenEndpoint,{cache:"no-store",credentials:"omit"});
   if(!response.ok){
    if(response.status===404)throw new Error("A hospedagem não encontrou /api/mapbox-token. Publique o PWA na Vercel com a pasta shopee-route-pwa como Root Directory; GitHub Pages não executa funções de API.");
    throw new Error("A API Mapbox respondeu HTTP "+response.status+". Confira MAPBOX_PUBLIC_TOKEN no ambiente Preview da Vercel.");
