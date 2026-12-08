@@ -1463,12 +1463,14 @@ function routeOptimizeShorter(stops,start){
  return candidate;
 }
 async function routeOptimizeMapbox(stops,start,fixedEnd){
+ // Optimization v1 só aceita rota aberta com início E fim fixos; sem fim definido, usa o otimizador local.
+ if(!fixedEnd)return null;
  const vehicle=gamaSettings().vehicle||"scooter";
- const profile=vehicle==="walk"?"walking":vehicle==="bicycle"?"cycling":"driving";
- const points=[start,...stops.map(s=>({lat:Number(s.lat),lng:Number(s.lng)})),...(fixedEnd?[{lat:Number(fixedEnd.lat),lng:Number(fixedEnd.lng)}]:[])];
+ const profile=vehicle==="walk"?"walking":vehicle==="bicycle"?"cycling":"driving-traffic";
+ const points=[start,...stops.map(s=>({lat:Number(s.lat),lng:Number(s.lng)})),{lat:Number(fixedEnd.lat),lng:Number(fixedEnd.lng)}];
  if(points.length>12)return null;
  const coordinates=points.map(p=>Number(p.lng)+","+Number(p.lat)).join(";");
- const params=new URLSearchParams({source:"first",destination:fixedEnd?"last":"any",roundtrip:"false",overview:"false",access_token:mapboxToken()});
+ const params=new URLSearchParams({source:"first",destination:"last",roundtrip:"false",overview:"false",access_token:mapboxToken()});
  const response=await fetch("https://api.mapbox.com/optimized-trips/v1/mapbox/"+profile+"/"+coordinates+"?"+params.toString());
  const data=await response.json().catch(()=>({}));
  if(!response.ok||data.code!=="Ok"||!Array.isArray(data.waypoints)||data.waypoints.length!==points.length)throw new Error(data.message||data.code||("Mapbox Optimization respondeu HTTP "+response.status));
@@ -2414,7 +2416,11 @@ async function routeComputeOptimizedOrder(){
   try{ordered=await routeOptimizeMapbox(candidates,origin,fixedEnd);if(ordered)source="Mapbox Optimization";}
   catch(error){console.warn("Mapbox Optimization indisponível; usando otimização local:",error);}
  }
- if(!ordered){ordered=routeOptimizeShorter(candidates,origin);if(fixedEnd)ordered.push(fixedEnd);if(mapboxToken()&&candidates.length+(fixedEnd?2:1)>12)source="otimização local (limite de 12 pontos do Mapbox)";}
+ if(!ordered){
+  ordered=routeOptimizeShorter(candidates,origin);if(fixedEnd)ordered.push(fixedEnd);
+  if(mapboxToken()&&!fixedEnd)source="otimização local (defina um ponto final para usar o Mapbox Optimization)";
+  else if(mapboxToken()&&candidates.length+2>12)source="otimização local (limite de 12 pontos do Mapbox)";
+ }
  return {ordered,done,pending,origin,source};
 }
 function routeApplyOptimizedOrder(ordered){
