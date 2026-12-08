@@ -1200,7 +1200,7 @@ const ACTIVE_ROUTE_KEY="shopeeRouteActivePlan";const ROUTE_HISTORY_KEY="shopeeRo
 let activeRoute=null,routeMap=null,routeLine=null,routePastLine=null,routeStopsLayer=null,routeUserMarker=null,routeWatchId=null,routeCurrentPosition=null,routeSelectedId=null,routeNavigating=false,routeLastInstruction=-1,routeNavLeg=null,routeFollowMap=true,routeBackState=null,routeLastSpokenText='',routeLastRerouteAt=0,routeInstructionRerouting=false,routeHeading=0,routeLastGpsPoint=null,routeLastGpsAt=0;
 let routeStopMarkers=[],routeClusterLayer=null,routeClusterBound=false;
 
-let routeAddressLabelsVisible=localStorage.getItem('shopeeRouteAddressLabels')!=='false',routeAddressLabelsControl=null,routeAddressBold=localStorage.getItem('shopeeRouteAddressBold')!=='false',routeMapDark=localStorage.getItem('shopeeRouteMapDark')==='true',routeMapTileLayer=null;
+let routeAddressLabelsVisible=localStorage.getItem('shopeeRouteAddressLabels')!=='false',routeAddressLabelsControl=null,routeAddressBold=localStorage.getItem('shopeeRouteAddressBold')!=='false',routeAddressBoldControl=null,routeMapDark=localStorage.getItem('shopeeRouteMapDark')==='true',routeMapDarkControl=null,routeMapTileLayer=null;
 try{activeRoute=JSON.parse(localStorage.getItem(ACTIVE_ROUTE_KEY)||"null");if(activeRoute?.finishedAt)activeRoute=null;routeSelectedId=activeRoute?.stops?.some(s=>s.id===activeRoute.selectedStopId&&s.status==="pending")?activeRoute.selectedStopId:(activeRoute?.stops?.find(s=>s.status==="pending")?.id||null);}catch(error){activeRoute=null;}
 function routeSave(){
  if(!activeRoute)return;
@@ -1637,8 +1637,22 @@ async function routeInitMap(){
    control.addTo(routeMap);return control;
   };
   routeAddressLabelsControl=addRouteMapToggle(()=>routeAddressLabelsVisible?"Endereços: ligados":"Endereços: desligados",()=>{routeAddressLabelsVisible=!routeAddressLabelsVisible;localStorage.setItem("shopeeRouteAddressLabels",String(routeAddressLabelsVisible));routeDraw();});
-  addRouteMapToggle(()=>routeAddressBold?"Texto: negrito":"Texto: normal",()=>{routeAddressBold=!routeAddressBold;localStorage.setItem("shopeeRouteAddressBold",String(routeAddressBold));routeDraw();});
-  addRouteMapToggle(()=>routeMapDark?"Mapa: escuro":"Mapa: claro",()=>routeToggleMapDark());
+  routeAddressBoldControl=addRouteMapToggle(()=>routeAddressBold?"Texto: negrito":"Texto: normal",()=>{routeAddressBold=!routeAddressBold;localStorage.setItem("shopeeRouteAddressBold",String(routeAddressBold));routeDraw();});
+  routeMapDarkControl=addRouteMapToggle(()=>routeMapDark?"Mapa: escuro":"Mapa: claro",()=>routeToggleMapDark());
+  /* Menu compacto de camadas: reúne os três controles num único botão +. */
+  const optionsControl=L.control({position:"topright"});
+  optionsControl.onAdd=function(){
+   const wrap=L.DomUtil.create("div","route-map-options-control");
+   const trigger=L.DomUtil.create("button","route-map-options-trigger",wrap);trigger.type="button";trigger.textContent="+";trigger.setAttribute("aria-label","Opções do mapa");
+   const panel=L.DomUtil.create("div","route-map-options-panel",wrap);panel.hidden=true;
+   const addOption=(label,control)=>{const button=L.DomUtil.create("button","",panel);button.type="button";button.textContent=label;button.onclick=()=>{const target=control?.getContainer?.()?.querySelector("button");target?.click();label=target?.textContent||label;button.textContent=label;};};
+   addOption("Endereços: "+(routeAddressLabelsVisible?"ligados":"desligados"),routeAddressLabelsControl);
+   addOption("Texto: "+(routeAddressBold?"negrito":"normal"),routeAddressBoldControl);
+   addOption("Mapa: "+(routeMapDark?"escuro":"claro"),routeMapDarkControl);
+   trigger.onclick=()=>{panel.hidden=!panel.hidden;trigger.textContent=panel.hidden?"+":"×";};
+   L.DomEvent.disableClickPropagation(wrap);L.DomEvent.disableScrollPropagation(wrap);return wrap;
+  };
+  optionsControl.addTo(routeMap);
  }
  routeDraw();setTimeout(()=>{try{if(typeof window.gamaRouteInvalidateMap==="function")window.gamaRouteInvalidateMap();}catch(_){}},150);
  }finally{
