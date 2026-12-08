@@ -429,3 +429,7 @@ button{min-height:48px;border:0;border-radius:13px;padding:0 16px;font:inherit;f
 .navigation-fullscreen .route-map-options-panel{position:absolute;right:0;top:44px;display:grid;gap:5px;padding:7px;border-radius:12px;background:#fff;box-shadow:0 4px 16px #0004;min-width:150px}
 .navigation-fullscreen .route-map-options-panel[hidden]{display:none}
 .navigation-fullscreen .route-map-options-panel button{min-height:34px;padding:0 9px;border:0;border-radius:8px;background:#f2f5f8;color:#17212b;text-align:left;font-size:11px;font-weight:800;white-space:nowrap}
+
+.navigation-fullscreen .route-map-option-legacy{display:none!important}
+.navigation-fullscreen .route-map-options-control{position:absolute;right:0;top:-42px;margin:0 10px 0 0}
+.navigation-fullscreen .leaflet-control-zoom{margin-top:78px!important}
