@@ -16,7 +16,6 @@ let pendingCandidate = null;
 let selectedAddressCandidate = null;
 let editingRouteStopOnMap = null;
 let editingItems = null;
-const MAPBOX_TOKEN_STORAGE="gamaRouteMapboxPublicToken";
 let MAPBOX_PUBLIC_TOKEN="";
 const mapboxTokenReady=(async()=>{
  try{
@@ -39,7 +38,7 @@ const mapboxTokenReady=(async()=>{
   return "";
  }
 })();
-function mapboxToken(){return MAPBOX_PUBLIC_TOKEN||window.__GAMA_ROUTE_MAPBOX_TOKEN||localStorage.getItem(MAPBOX_TOKEN_STORAGE)||"";}
+function mapboxToken(){return MAPBOX_PUBLIC_TOKEN||window.__GAMA_ROUTE_MAPBOX_TOKEN||"";}
 let autocompleteRequestId=0,autocompleteTimer=null,autocompleteController=null;
 const autocompleteCache=new Map();
 function mapboxProfile(){
