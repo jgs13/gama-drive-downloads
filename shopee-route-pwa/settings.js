@@ -50,6 +50,9 @@ function refreshSettingsUI(){
  const title=$("setAvoidTollsTitle");if(title)title.style.opacity=tollsOk?"1":".45";
  const balloon=$("setNavBalloon");
  if(balloon){balloon.setAttribute("aria-checked",String(s.navBalloon!==false));balloon.classList.toggle("on",s.navBalloon!==false);}
+ const mapboxStatus=$("mapboxTokenStatus");
+ const token=!!window.__GAMA_ROUTE_MAPBOX_TOKEN;
+ if(mapboxStatus)mapboxStatus.textContent=token?"Mapbox conectado automaticamente: mapas e endereços prontos.":(window.__GAMA_ROUTE_MAPBOX_ERROR||"Conectando ao serviço Mapbox...");
  applyTheme();
 }
 function optionSheet(title,options,current,onPick,note){
@@ -70,11 +73,13 @@ function infoSheet(title,lines){
   const b=document.createElement("button");b.type="button";b.className="route-edit-save";b.textContent="Fechar";b.onclick=close;sh.append(b);
  });
 }
-let settingsReturnTo="main";
+let settingsReturnTo="home";
 window.gamaRouteOpenSettings=function(){
  const screen=$("settingsScreen");if(!screen)return;
- settingsReturnTo=($("routeScreen")&&!$("routeScreen").classList.contains("hidden"))?"route":"main";
+ const home=$("circuitHome"),route=$("routeScreen");
+ settingsReturnTo=home&&!home.hidden?"home":(route&&!route.classList.contains("hidden"))?"route":"main";
  document.querySelector("main")?.classList.add("hidden");
+ $("circuitHome")?.setAttribute("hidden","");
  $("routeScreen")?.classList.add("hidden");
  refreshSettingsUI();
  screen.classList.remove("hidden");
@@ -85,12 +90,20 @@ window.gamaRouteCloseSettings=function(useHistory=true){
  const screen=$("settingsScreen");if(!screen||screen.classList.contains("hidden"))return;
  screen.classList.add("hidden");
  if(settingsReturnTo==="route"){
+  $("circuitHome")?.setAttribute("hidden","");
   $("routeScreen")?.classList.remove("hidden");
   document.querySelector("main")?.classList.add("hidden");
   document.body.classList.add("route-home");
   if(typeof window.refreshRouteHomeState==="function")window.refreshRouteHomeState();
   if(typeof window.gamaRouteEnsureRouteMap==="function")window.gamaRouteEnsureRouteMap();
+ }else if(settingsReturnTo==="home"){
+  $("routeScreen")?.classList.add("hidden");
+  document.querySelector("main")?.classList.add("hidden");
+  const home=$("circuitHome");if(home)home.hidden=false;
+  document.body.classList.remove("route-home");
+  if(typeof window.gamaRouteRefreshHomeMap==="function")window.gamaRouteRefreshHomeMap();
  }else{
+  $("circuitHome")?.setAttribute("hidden","");
   document.querySelector("main")?.classList.remove("hidden");
   document.body.classList.remove("route-home");
  }
@@ -138,7 +151,8 @@ $("setPlan")?.addEventListener("click",()=>{
  infoSheet("Comparar planos",["O Gama Route está incluído na licença do Gama Drive. Não há planos pagos, cobrança ou renovação dentro do aplicativo."]);
 });
 $("setLicenses")?.addEventListener("click",()=>{
- infoSheet("Licenças",["Leaflet 1.9.4 (BSD-2-Clause) — mapa interativo.","ExcelJS 4.4.0 (MIT) — exportação da planilha.","OpenStreetMap — dados do mapa, © contribuidores do OpenStreetMap.","Esri — mapa escuro (Esri, HERE, Garmin, © OpenStreetMap contributors).","Geoapify — rotas e geocodificação, via licença do Gama Drive."]);
+ infoSheet("Licenças",["Leaflet 1.9.4 (BSD-2-Clause) — controles e marcadores do mapa.","Mapbox — mapas, geocodificação e rotas, conforme limites do plano da conta.","ExcelJS 4.4.0 (MIT) — exportação da planilha.","OpenStreetMap — dados cartográficos, © contribuidores do OpenStreetMap.","Mapbox — mapas, geocodificação e rotas."]);
 });
+window.addEventListener("gama-route-map-token-updated",refreshSettingsUI);
 refreshSettingsUI();
 })();

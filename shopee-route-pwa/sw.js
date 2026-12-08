@@ -1,7 +1,7 @@
-const CACHE="shopee-route-v184",RUNTIME="shopee-route-runtime-v1";
-const CORE=["./","./index.html","./styles.css?v=184","./app.js?v=184","./sync.js?v=184","./circuit.js?v=184","./circuit.css?v=184","./spoke.js?v=184","./extras.js?v=184","./settings.js?v=184","./manifest.webmanifest","./icons/icon.svg"];
+const CACHE="shopee-route-v193",RUNTIME="shopee-route-runtime-v1";
+const CORE=["./","./index.html","./styles.css?v=193","./app.js?v=193","./sync.js?v=193","./circuit.js?v=193","./circuit.css?v=193","./spoke.js?v=193","./extras.js?v=193","./settings.js?v=193","./manifest.webmanifest","./icons/icon.svg"];
 const LIBS=["https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js","https://unpkg.com/leaflet@1.9.4/dist/leaflet.css","https://unpkg.com/leaflet@1.9.4/dist/leaflet.js","https://unpkg.com/leaflet-rotate@0.6.2/dist/leaflet-rotate.js"];
-const CACHEABLE=["cdn.jsdelivr.net","unpkg.com","tile.openstreetmap.org","server.arcgisonline.com"];
+const CACHEABLE=["cdn.jsdelivr.net","unpkg.com","tile.openstreetmap.org","server.arcgisonline.com","api.mapbox.com"];
 self.addEventListener("install",e=>e.waitUntil((async()=>{
  const c=await caches.open(CACHE);await c.addAll(CORE);
  const r=await caches.open(RUNTIME);await Promise.all(LIBS.map(u=>r.add(u).catch(()=>{})));
@@ -26,7 +26,8 @@ self.addEventListener("fetch",e=>{
   e.respondWith(caches.match(req).then(c=>c||fetch(req).then(r=>{if(r.ok){const cp=r.clone();caches.open(CACHE).then(x=>x.put(req,cp));}return r;})));
   return;
  }
- if(CACHEABLE.some(h=>url.hostname===h||url.hostname.endsWith("."+h))){
+ const isMapboxTile=url.hostname==="api.mapbox.com"&&url.pathname.includes("/tiles/");
+ if(isMapboxTile||CACHEABLE.some(h=>url.hostname===h||url.hostname.endsWith("."+h))){
   e.respondWith(caches.open(RUNTIME).then(async cache=>{
    const hit=await cache.match(req);
    const net=fetch(req).then(r=>{if(r.ok||r.type==="opaque"){cache.put(req,r.clone());trim(cache,800);}return r;}).catch(()=>hit);

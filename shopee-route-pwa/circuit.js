@@ -8,7 +8,7 @@ css.textContent=`.route-nav-controls.route-app-choices{display:grid;grid-templat
 .route-stop-number{cursor:grab;touch-action:none}.route-filter{margin:0 0 10px}.route-wide{grid-column:1/-1}
 .route-edit-sheet .route-edit-option{margin-top:6px;font-weight:700}#toggleManualForm{width:auto;margin:0;min-height:38px}`;
 document.head.append(css);
-// Google Maps permanece como provedor opcional e independente; Geoapify não é alterada.
+// Mapbox é o provedor integrado de endereços, mapas e rotas; Google Maps permanece como opção externa.
 // Botão do Google Maps permanece disponível como alternativa independente.
 (()=>{
  const form=$("stopForm");if(!form)return;
@@ -66,10 +66,10 @@ const rebind=(id,fn)=>{const o=$(id);if(!o)return null;const n=o.cloneNode(true)
 rebind("routeStartNavigation",()=>routeStartNavigation());
 /* Pausar (ou sair da tela cheia pelo Voltar) também fecha a faixa de navegação. */
 const basePauseNavigation=window.routePauseNavigation;
-window.routePauseNavigation=function(){basePauseNavigation();gamaRouteNavHide();routeSyncSheetNavButtons();};
+window.routePauseNavigation=function(){if(typeof basePauseNavigation==="function")basePauseNavigation();gamaRouteNavHide();if(typeof routeSyncSheetNavButtons==="function")routeSyncSheetNavButtons();};
 rebind("routeStopNavigation",()=>routePauseNavigation());
 const baseExitFullscreen=window.routeExitFullscreen;
-window.routeExitFullscreen=function(){baseExitFullscreen();if(typeof routeNavigating!=="undefined"&&routeNavigating)routePauseNavigation();};
+window.routeExitFullscreen=function(){if(typeof baseExitFullscreen==="function")baseExitFullscreen();if(typeof routeNavigating!=="undefined"&&routeNavigating)routePauseNavigation();};
 const nav=document.querySelector(".route-nav-controls");
 if(nav){
  nav.classList.add("route-app-choices");
@@ -108,7 +108,7 @@ function addStopSheet(){
   const imp=document.createElement("button");imp.type="button";imp.className="route-edit-option";imp.textContent="Importar arquivo — selecionar planilha";
   imp.onclick=()=>{close();if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("import");};
   const mapBtn=document.createElement("button");mapBtn.type="button";mapBtn.className="route-edit-option";mapBtn.textContent="Escolher no mapa";
-  mapBtn.onclick=()=>{close();if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("manual");setTimeout(()=>$("openMapGeoapify")?.click(),200);};
+  mapBtn.onclick=()=>{close();if(typeof window.gamaRouteShowAddScreen==="function")window.gamaRouteShowAddScreen("manual");setTimeout(()=>$("openMapMapbox")?.click(),200);};
   const searchRow=document.createElement("div");searchRow.className="route-add-search-row";
   const inp=document.createElement("input");inp.type="search";inp.id="routeAddStopSearch";inp.className="route-edit-input";inp.placeholder="Rua, número, bairro ou CEP";
   const mic=document.createElement("button");mic.type="button";mic.id="routeAddStopVoice";mic.className="mic";mic.textContent="🎙";mic.setAttribute("aria-label","Falar endereço para pesquisar");
@@ -149,9 +149,9 @@ function addStopSheet(){
   addBtn.onclick=()=>{if(!chosen)return;insertStop(chosen,num.value.trim(),{kind,packageLocator:loc.value.trim(),packages:pkgCount,order});close();};
   inp.oninput=()=>{clearTimeout(t);res.replaceChildren();const q=inp.value.trim();if(q.length<3)return;
    t=setTimeout(async()=>{try{
-    const items=await fetchGeoapifySuggestions(q,geoapifyKey(),new AbortController().signal);
+    const items=await mapboxGeocode(q,{limit:6});
     res.replaceChildren();
-    items.forEach(it=>{const b=document.createElement("button");b.type="button";b.className="route-edit-option";b.textContent=it.formatted||it.address_line1;
+    items.forEach(it=>{const b=document.createElement("button");b.type="button";b.className="route-edit-option";b.textContent=mapboxFeatureData(it).formatted;
      b.onclick=()=>{chosen=it;addr.textContent=it.formatted||it.address_line1;res.replaceChildren();form.hidden=false;};res.append(b);});
     if(!items.length)res.textContent="Nenhum endereço encontrado.";
    }catch(e){res.textContent="Sem conexão para pesquisar.";}},250);};
@@ -161,7 +161,7 @@ function addStopSheet(){
 function insertStop(it,number,opts){
  if(!activeRoute)return;
  const o=opts||{};
- const d=geoapifyAddressData(it),lat=Number(it.lat),lng=Number(it.lon),addr=it.formatted||it.address_line1;
+ const d=mapboxFeatureData(it),lat=d.lat,lng=d.lng,addr=d.formatted;
  const num=number||nextNumber();
  const packages=Math.max(1,Math.min(99,Number(o.packages)||1));
  const stop={id:"m"+Date.now(),stopNumber:num,address:addr,neighborhood:d.neighborhood||"",city:d.city||"Anápolis",zipcode:d.postal||"",observation:"",kind:o.kind==="pickup"?"pickup":"delivery",packageLocator:String(o.packageLocator||"").trim(),packages,lat,lng,status:"pending",sourceIndexes:[],originalIndex:null,priority:o.order==="first"?"first":o.order==="last"?"last":"normal"};
@@ -188,45 +188,46 @@ rebind("rebuildRoute",openOptimizeModal);
 /* Otimizar rota com progresso e economia (estilo Circuit): mostra as etapas,
    calcula a economia e só então aplica a nova ordem; Refinar abre a
    configuração da rota, Confirmar mantém o resultado. */
-function openOptimizeModal(){
+async function openOptimizeModal(){
  if(!activeRoute||!routePending().length){alert("Não há paradas pendentes para otimizar.");return;}
- const before=eta();
- const computed=typeof routeComputeOptimizedOrder==="function"?routeComputeOptimizedOrder():null;
- if(!computed||!computed.ordered.length){alert("Não foi possível otimizar agora.");return;}
- const after=etaForOrder(computed.ordered);
- const kmSaved=before.km-after.km;
- const minSaved=Math.round((before.end-after.end)/60000);
- const improved=kmSaved>0.05||minSaved>0;
- const fmtKm=v=>v.toFixed(1).replace(".",",");
- sheet("Otimizando a rota",(sh,close)=>{
-  const prog=document.createElement("div");prog.className="route-opt-progress";const bar=document.createElement("span");prog.append(bar);
-  const step=document.createElement("p");step.className="hint route-opt-step";step.textContent="Analisando suas paradas...";
-  sh.append(prog,step);
-  const steps=["Analisando suas paradas...","Encontrando a melhor ordem...","Calculando distâncias...","Criando sua rota..."];
-  let i=0;bar.style.width="8%";
-  const timer=setInterval(()=>{
-   /* Se a folha foi fechada no meio do progresso, não aplica nada. */
-   if(!document.querySelector(".route-edit-overlay")){clearInterval(timer);return;}
-   i++;
-   if(i<steps.length){step.textContent=steps[i];bar.style.width=Math.round((i+1)/steps.length*100)+"%";return;}
-   clearInterval(timer);bar.style.width="100%";
-   if(improved){
-    if(typeof routeApplyOptimizedOrder==="function")routeApplyOptimizedOrder(computed.ordered);
-    showRouteToast("Economizou "+fmtKm(kmSaved)+" km, "+Math.max(0,minSaved)+" min");
-   }else{
-    showRouteToast("A ordem já estava otimizada");
-   }
-   sh.replaceChildren();
-   const summary=document.createElement("p");summary.className="route-opt-summary";
-   summary.textContent=dur(Math.max(0,after.end-Date.now()))+" • "+computed.ordered.length+(computed.ordered.length===1?" parada":" paradas")+" • "+fmtKm(after.km)+" km";
-   const foot=document.createElement("div");foot.className="route-edit-footer";
-   const refine=document.createElement("button");refine.type="button";refine.className="route-edit-cancel";refine.textContent="Refinar";
-   const confirm=document.createElement("button");confirm.type="button";confirm.className="route-edit-save";confirm.textContent="Confirmar";
-   refine.onclick=()=>{close();openRouteConfigSheet();};
-   confirm.onclick=close;
-   foot.append(refine,confirm);sh.append(summary,foot);
-  },450);
+ const before=eta(),fmtKm=v=>v.toFixed(1).replace(".",",");
+ let panel=null,closePanel=null,bar=null,stepLabel=null;
+ const close=sheet("Otimizando a rota",(sh,closeFn)=>{
+  panel=sh;closePanel=closeFn;
+  const prog=document.createElement("div");prog.className="route-opt-progress";bar=document.createElement("span");prog.append(bar);
+  stepLabel=document.createElement("p");stepLabel.className="hint route-opt-step";stepLabel.textContent="Analisando suas paradas...";
+  sh.append(prog,stepLabel);bar.style.width="8%";
  });
+ let i=0;
+ const steps=["Analisando suas paradas...","Consultando a melhor sequência...","Calculando distâncias e tempos...","Preparando sua rota..."];
+ const timer=setInterval(()=>{
+  if(!panel||!document.body.contains(panel)){clearInterval(timer);return;}
+  i=Math.min(i+1,steps.length-1);stepLabel.textContent=mapboxToken()?"Mapbox: "+steps[i]:steps[i];bar.style.width=Math.min(90,8+(i+1)*20)+"%";
+ },500);
+ try{
+  const computed=typeof routeComputeOptimizedOrder==="function"?await routeComputeOptimizedOrder():null;
+  clearInterval(timer);
+  if(!panel||!document.body.contains(panel))return;
+  if(!computed||!computed.ordered.length){closePanel?.();alert("Não foi possível otimizar agora.");return;}
+  const after=etaForOrder(computed.ordered),kmSaved=before.km-after.km,minSaved=Math.round((before.end-after.end)/60000);
+  const improved=computed.source==="Mapbox Optimization"||kmSaved>0.05||minSaved>0;
+  bar.style.width="100%";
+  if(improved){
+   if(typeof routeApplyOptimizedOrder==="function")routeApplyOptimizedOrder(computed.ordered);
+   showRouteToast(computed.source==="Mapbox Optimization"?"Sequência otimizada pelo Mapbox":"Economizou "+fmtKm(kmSaved)+" km, "+Math.max(0,minSaved)+" min");
+  }else showRouteToast("A ordem já estava otimizada");
+  panel.replaceChildren();
+  const summary=document.createElement("p");summary.className="route-opt-summary";
+  summary.textContent=dur(Math.max(0,after.end-Date.now()))+" • "+computed.ordered.length+(computed.ordered.length===1?" parada":" paradas")+" • "+fmtKm(after.km)+" km • "+computed.source;
+  const foot=document.createElement("div");foot.className="route-edit-footer";
+  const refine=document.createElement("button");refine.type="button";refine.className="route-edit-cancel";refine.textContent="Refinar";
+  const confirm=document.createElement("button");confirm.type="button";confirm.className="route-edit-save";confirm.textContent="Confirmar";
+  refine.onclick=()=>{closePanel();openRouteConfigSheet();};confirm.onclick=closePanel;
+  foot.append(refine,confirm);panel.append(summary,foot);
+ }catch(error){
+  clearInterval(timer);
+  if(panel&&document.body.contains(panel)){panel.replaceChildren();const message=document.createElement("p");message.className="hint";message.textContent=error.message||"Não foi possível otimizar a rota.";const done=document.createElement("button");done.type="button";done.className="route-edit-save";done.textContent="Fechar";done.onclick=closePanel;panel.append(message,done);}
+ }
 }
 /* Compartilhar rota (texto com a lista de endereços; o compartilhamento em
    tempo real precisaria de um servidor e não existe nesta versão). */

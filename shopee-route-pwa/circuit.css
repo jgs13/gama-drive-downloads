@@ -347,3 +347,13 @@ html[data-theme="dark"] .route-add-search-row .mic{background:#172438;color:#eaf
 html[data-theme="dark"] .route-opt-progress{background:#1c2a3d}
 html[data-theme="dark"] #routeSheet{background:#0b1220;box-shadow:0 -8px 30px #000a}
 html[data-theme="dark"] .route-current-close{background:#203149;color:#9eacc0}
+
+
+/* Mapa principal da tela inicial Gama Route. Sem altura explícita, o Leaflet calcula 0px e o mapa não aparece. */
+#circuitHome{position:fixed;inset:0;z-index:8000;display:block;width:100%;height:100dvh;min-height:100%;overflow:hidden;background:#e9edf1}
+#circuitHome[hidden]{display:none!important}
+#circuitHome .ch-map-wrap{position:absolute;inset:0;width:100%;height:100%;min-height:100dvh;overflow:hidden;background:#e9edf1}
+#circuitHomeMap{position:absolute!important;inset:0;width:100%!important;height:100%!important;min-height:100dvh!important;background:#e9edf1;z-index:0}
+#circuitHome .ch-top,#circuitHome .ch-location,#circuitHome .ch-bottom{position:absolute;z-index:500}
+#circuitHome .ch-map-status{position:absolute;z-index:1200;top:72px;left:12px;right:12px;padding:12px 14px;border-radius:12px;background:#fff;color:#9b2424;box-shadow:0 3px 16px #10243a30;font:600 13px/1.45 system-ui,sans-serif}
+#circuitHome .ch-map-status[hidden]{display:none!important}
