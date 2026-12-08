@@ -931,8 +931,11 @@ function showRouteHome(push){
 /* Adicionar: a antiga tela inicial (importar planilha, adicionar pacote e resumo),
    agora uma tela à parte, aberta pela barra de busca, pelo ＋ ou por Criar rota. */
 function showAddScreen(section){
- const main=document.querySelector("main"),screen=$("routeScreen");
+ const main=document.querySelector("main"),screen=$("routeScreen"),home=$("circuitHome");
  if(!main)return;
+ /* Esconde o mapa principal enquanto o usuário cadastra endereços.
+    showRouteHome() o reabre depois que o cadastro termina. */
+ if(home)home.hidden=true;
  screen?.classList.add("hidden");
  document.body.classList.remove("route-home");
  main.classList.remove("hidden");
