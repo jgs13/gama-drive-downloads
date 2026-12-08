@@ -1743,7 +1743,7 @@ function routeStartInlineStopMove(stop,marker,displayStop){
  routeFollowMap=false;
  if(routeMap&&typeof routeMap.setBearing==="function")routeMap.setBearing(0);
  if(routeMap)routeMap.setView([stop.lat,stop.lng],18,{animate:true});
- const original={lat:stop.lat,lng:stop.lng};marker.dragging.enable();marker.closePopup();
+ const original={lat:stop.lat,lng:stop.lng};routeSetStopMarkerDraggable(marker,true);marker.closePopup();
  const panel=document.createElement("div");panel.className="route-marker-popup";
  const message=document.createElement("p");message.textContent="Arraste o marcador até o local correto. Solte para consultar o endereço.";
  const preview=document.createElement("p");preview.textContent="Aguardando nova posição...";
@@ -1767,10 +1767,30 @@ function routeStartInlineStopMove(stop,marker,displayStop){
   if(pendingAddress.address)stop.address=pendingAddress.address;
   if(pendingAddress.neighborhood)stop.neighborhood=pendingAddress.neighborhood;
   activeRoute.geometry=[];activeRoute.currentLeg=null;activeRoute.currentLegFor=null;activeRoute.currentLegGeometry=null;activeRoute.instructions=[];
-  marker.dragging.disable();routeSave();routeMap.closePopup();routeRender();routeDraw();
+  routeSetStopMarkerDraggable(marker,false);routeSave();routeMap.closePopup();routeRender();routeDraw();
   alert("Localização da parada atualizada e salva. A ordem das paradas foi mantida. Toque em Iniciar rota para calcular o novo caminho.");
  };
- cancel.onclick=()=>{request++;marker.dragging.disable();marker.setLatLng([original.lat,original.lng]);routeMap.closePopup();routeDraw();};
+ cancel.onclick=()=>{request++;routeSetStopMarkerDraggable(marker,false);marker.setLatLng([original.lat,original.lng]);routeMap.closePopup();routeDraw();};
+}
+/* Paradas fixas por padrão (v195): o pino da parada nasce com draggable:false
+   e só fica arrastável durante a movimentação explícita, aberta pelo botão
+   "Mover pino no mapa" dentro de "Editar parada". Ao salvar, cancelar ou
+   fechar a edição, o pino volta a ficar fixo. Motivo: o pino era criado com
+   draggable:true e só tinha o arrastar desligado na hora; o Leaflet 1.9.4
+   recria o handler de arrastar e o religa quando o marcador é removido e
+   recolocado no mapa — é o que routeDraw + routeClusterStops fazem a cada
+   redesenho — então um arrastar normal no mapa movia a parada. Com
+   draggable:false na criação, remover/recolocar nunca religa o arrastar, e
+   arrastar o mapa continua funcionando normalmente. */
+function routeSetStopMarkerDraggable(marker,enabled){
+ if(!marker)return;
+ if(enabled){marker.options.draggable=true;if(marker.dragging)marker.dragging.enable();}
+ else{if(marker.dragging)marker.dragging.disable();marker.options.draggable=false;}
+}
+function routeStopMarkerFor(stop){
+ if(!stop)return null;
+ const entry=(routeStopMarkers||[]).find(e=>e&&e.stop&&e.stop.id===stop.id);
+ return entry?entry.marker:null;
 }
 let routeDrawSignature="";
 /* Agrupar pinos que se sobrepõem no mapa (v171): paradas muito próximas
@@ -1829,7 +1849,7 @@ function routeDraw(){
  const createdMarkers=[];
  activeRoute.stops.forEach((s,i)=>{
   const displayStop=s.stopNumber||String(i+1);const markerStateClass=(s.status==="delivered"?" delivered":s.status==="failed"?" failed":"")+(s.id===routeSelectedId?" selected":"");const markerContent=s.status==="failed"?'<span class="route-failed-x" aria-label="Não entregue">×</span>':displayStop;const numberIcon=window.L.divIcon({className:"route-number-marker-wrap",html:'<span class="route-number-marker'+markerStateClass+'">'+markerContent+'</span>',iconSize:[34,34],iconAnchor:[17,17]});
-  const popup=document.createElement("div");popup.className="route-marker-popup";const title=document.createElement("strong");title.textContent="Parada "+displayStop+" • Ordem "+(i+1)+" — "+s.address;const meta=document.createElement("p");meta.textContent=s.packages+" pacote(s) • "+(s.status==="pending"?"Pendente":s.status==="delivered"?"Entregue":"Não entregue");const actions=document.createElement("div");actions.className="route-marker-actions";const go=document.createElement("button");go.type="button";go.textContent="Selecionar";go.onclick=()=>{routeSelectStop(s);routeMap.closePopup();};const nav=document.createElement("button");nav.type="button";nav.textContent="Navegar";nav.onclick=()=>{routeMap.closePopup();routeOpenGoogleMaps(s);};const googlePin=document.createElement("button");googlePin.type="button";googlePin.textContent="Abrir pino no Google Maps";googlePin.onclick=()=>{window.open("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(s.lat+","+s.lng),"_blank","noopener,noreferrer");};const edit=document.createElement("button");edit.type="button";edit.textContent="Editar parada";edit.onclick=()=>{routeMap.closePopup();routeEditStop(s);};const move=document.createElement("button");move.type="button";move.textContent="Mover localização";move.onclick=()=>routeStartInlineStopMove(s,marker,displayStop);actions.append(go,nav,googlePin,edit,move);if(s.status==="delivered"||s.status==="failed"){const undo=document.createElement("button");undo.type="button";undo.textContent=s.status==="delivered"?"Desfazer entrega":"Desfazer não entrega";undo.onclick=()=>{routeMap.closePopup();if(s.status==="delivered")routeUndoDelivered(s);else routeUndoFailed(s);};actions.append(undo);}popup.append(title,meta,actions);const marker=window.L.marker([s.lat,s.lng],{icon:numberIcon,draggable:true}).addTo(routeStopsLayer||routeMap).bindPopup(popup);marker.dragging.disable();marker.__routeStopId=s.id;createdMarkers.push({marker,stop:s});
+  const popup=document.createElement("div");popup.className="route-marker-popup";const title=document.createElement("strong");title.textContent="Parada "+displayStop+" • Ordem "+(i+1)+" — "+s.address;const meta=document.createElement("p");meta.textContent=s.packages+" pacote(s) • "+(s.status==="pending"?"Pendente":s.status==="delivered"?"Entregue":"Não entregue");const actions=document.createElement("div");actions.className="route-marker-actions";const go=document.createElement("button");go.type="button";go.textContent="Selecionar";go.onclick=()=>{routeSelectStop(s);routeMap.closePopup();};const nav=document.createElement("button");nav.type="button";nav.textContent="Navegar";nav.onclick=()=>{routeMap.closePopup();routeOpenGoogleMaps(s);};const googlePin=document.createElement("button");googlePin.type="button";googlePin.textContent="Abrir pino no Google Maps";googlePin.onclick=()=>{window.open("https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(s.lat+","+s.lng),"_blank","noopener,noreferrer");};const edit=document.createElement("button");edit.type="button";edit.textContent="Editar parada";edit.onclick=()=>{routeMap.closePopup();routeEditStop(s);};actions.append(go,nav,googlePin,edit);if(s.status==="delivered"||s.status==="failed"){const undo=document.createElement("button");undo.type="button";undo.textContent=s.status==="delivered"?"Desfazer entrega":"Desfazer não entrega";undo.onclick=()=>{routeMap.closePopup();if(s.status==="delivered")routeUndoDelivered(s);else routeUndoFailed(s);};actions.append(undo);}popup.append(title,meta,actions);const marker=window.L.marker([s.lat,s.lng],{icon:numberIcon,draggable:false}).addTo(routeStopsLayer||routeMap).bindPopup(popup);routeSetStopMarkerDraggable(marker,false);marker.__routeStopId=s.id;createdMarkers.push({marker,stop:s});
   if(routeAddressLabelsVisible){
    const addressLabel=document.createElement("span");addressLabel.className="route-address-label";addressLabel.textContent=routeMarkerAddressLabel(s);
    if(addressLabel.textContent)marker.bindTooltip(addressLabel,{permanent:true,direction:"right",offset:[18,0],opacity:1,className:"route-address-tooltip"+(routeAddressBold?" route-address-bold":"")+(routeMapDark?" route-address-dark":""),pane:"tooltipPane"});
@@ -2233,15 +2253,19 @@ function routeEditStop(stop){
  pkgPlus.onclick=()=>{pkgCount=Math.min(99,pkgCount+1);pkgValue.textContent=String(pkgCount);packageInfo.textContent=pkgCount+" pacote(s) nesta parada";};
  stepper.append(pkgMinus,pkgValue,pkgPlus);
  const mapButton=document.createElement("button");mapButton.type="button";mapButton.className="route-edit-map";mapButton.textContent="⌖ Pesquisar e ajustar no Google Maps";
+ /* Mover o pino no mapa (v195): única forma de arrastar a parada no mapa —
+    abre a movimentação no mapa e deixa o pino arrastável só durante ela. */
+ const moveOnMapButton=document.createElement("button");moveOnMapButton.type="button";moveOnMapButton.className="route-edit-map";moveOnMapButton.textContent="⌖ Mover pino no mapa";
+ moveOnMapButton.onclick=()=>{const marker=routeStopMarkerFor(stop);dismiss();if(marker)routeStartInlineStopMove(stop,marker,stop.stopNumber||"");else alert("Não foi possível localizar o pino desta parada no mapa. Feche e abra a rota novamente.");};
  const googleLink=document.createElement("input");googleLink.type="url";googleLink.className="route-edit-input";googleLink.placeholder="Cole aqui o link compartilhado do pino do Google Maps";
  const applyGoogleLink=document.createElement("button");applyGoogleLink.type="button";applyGoogleLink.className="route-edit-map";applyGoogleLink.textContent="Usar pino do Google Maps";
  const pinStatus=document.createElement("p");pinStatus.className="hint";pinStatus.textContent="Pesquise o endereço no Maps, ajuste o pino, copie o link e cole aqui.";
  const footer=document.createElement("div");footer.className="route-edit-footer";
  const cancel=document.createElement("button");cancel.type="button";cancel.className="route-edit-cancel";cancel.textContent="Cancelar";
  const save=document.createElement("button");save.type="button";save.className="route-edit-save";save.textContent="Salvar alterações";
- footer.append(cancel,save);sheet.append(head,packageInfo,addressLabel,search,results,neighborhoodLabel,neighborhood,noteLabel,note,kindLabel,kindRow,locatorLabel,locator,packagesLabel,stepper,mapButton,googleLink,applyGoogleLink,pinStatus,footer);overlay.append(sheet);document.body.append(overlay);
+ footer.append(cancel,save);sheet.append(head,packageInfo,addressLabel,search,results,neighborhoodLabel,neighborhood,noteLabel,note,kindLabel,kindRow,locatorLabel,locator,packagesLabel,stepper,mapButton,moveOnMapButton,googleLink,applyGoogleLink,pinStatus,footer);overlay.append(sheet);document.body.append(overlay);
  let chosen=null,timer=null,requestId=0,controller=null;
- const dismiss=()=>{if(timer)clearTimeout(timer);if(controller)controller.abort();overlay.remove();};
+ const dismiss=()=>{if(timer)clearTimeout(timer);if(controller)controller.abort();routeSetStopMarkerDraggable(routeStopMarkerFor(stop),false);overlay.remove();};
  close.onclick=cancel.onclick=dismiss;
  overlay.addEventListener("click",e=>{if(e.target===overlay)dismiss();});
  search.addEventListener("input",()=>{

@@ -769,13 +769,13 @@ const css=document.createElement("style");
 css.textContent=[
 "#circuitHome{position:fixed;inset:0;z-index:8800;background:#eef1f4;color:#17212b;display:flex;flex-direction:column}",
 "#circuitHome[hidden],#circuitDrawer[hidden]{display:none!important}",
-".ch-map-wrap{position:relative;flex:1;min-height:0}#circuitHomeMap{position:absolute;inset:0;background:#e8edf0}#circuitHomeMap .leaflet-container{width:100%;height:100%}",
+".ch-map-wrap{position:relative;flex:1;min-height:0}#circuitHomeMap{position:absolute;inset:0;background:#e9edf1}#circuitHomeMap .leaflet-container{width:100%;height:100%}",
 ".ch-top{position:absolute;z-index:500;top:calc(10px + env(safe-area-inset-top,0px));left:12px;right:12px;display:flex;align-items:center;gap:12px;pointer-events:none}",
-".ch-menu{pointer-events:auto;width:48px;height:48px;border:0;border-radius:14px;background:#fff;color:#17212b;box-shadow:0 3px 14px #14202e30;font-size:25px}",
-".ch-brand{pointer-events:auto;background:#fff;border-radius:14px;padding:9px 13px;box-shadow:0 3px 14px #14202e22;font-weight:800}.ch-brand small{display:block;font-size:10px;color:#687586;font-weight:600;margin-top:2px}",
-".ch-location{position:absolute;z-index:450;right:14px;top:76px;width:46px;height:46px;border:0;border-radius:50%;background:#fff;box-shadow:0 3px 14px #14202e30;font-size:20px;color:#1874ff}",
-".ch-bottom{position:absolute;z-index:450;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center}.ch-add{width:min(100%,440px);min-height:54px;border:0;border-radius:15px;background:#1874ff;color:#fff;font-size:16px;font-weight:800;box-shadow:0 5px 18px #145acb55}",
-".ch-continue-wrap{position:absolute;z-index:450;left:12px;right:12px;bottom:calc(82px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center}.ch-continue{width:min(100%,440px);min-height:50px;border:0;border-radius:15px;background:#fff;color:#1874ff;font-size:15px;font-weight:800;box-shadow:0 5px 18px #145acb33}.ch-continue[hidden]{display:none!important}",
+".ch-menu{pointer-events:auto;width:48px;height:48px;border:0;border-radius:50%;background:#fff;color:#17212b;box-shadow:0 2px 10px #0004;font-size:25px;transition:transform .15s ease,box-shadow .15s ease}.ch-menu:active{transform:scale(.94)}",
+".ch-brand{pointer-events:auto;background:#fff;border-radius:999px;padding:9px 13px;box-shadow:0 2px 10px #0002;font-weight:800}.ch-brand small{display:block;font-size:10px;color:#687586;font-weight:600;margin-top:2px}",
+".ch-location{position:absolute;z-index:450;right:14px;top:76px;width:46px;height:46px;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 10px #0004;font-size:20px;color:#1874ff;transition:transform .15s ease,box-shadow .15s ease}.ch-location:active{transform:scale(.94)}",
+".ch-bottom{position:absolute;z-index:450;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center}.ch-add{width:min(100%,440px);min-height:54px;border:0;border-radius:16px;background:#1874ff;color:#fff;font-size:16px;font-weight:800;box-shadow:0 6px 18px rgba(24,116,255,.28);transition:transform .15s ease,box-shadow .15s ease}.ch-add:active{transform:scale(.97)}",
+".ch-continue-wrap{position:absolute;z-index:450;left:12px;right:12px;bottom:calc(82px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center}.ch-continue{width:min(100%,440px);min-height:50px;border:0;border-radius:16px;background:#fff;color:#1874ff;font-size:15px;font-weight:800;box-shadow:0 2px 10px #0002;transition:transform .15s ease,box-shadow .15s ease}.ch-continue:active{transform:scale(.97)}.ch-continue[hidden]{display:none!important}",
 "#circuitDrawer{position:fixed;inset:0;z-index:10000;background:#0b142455;display:flex}.ch-drawer{width:min(86vw,370px);height:100%;background:#fff;box-shadow:8px 0 30px #0003;display:flex;flex-direction:column;padding:calc(18px + env(safe-area-inset-top,0px)) 16px calc(14px + env(safe-area-inset-bottom,0px));overflow:auto}",
 ".ch-drawer-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}.ch-drawer-head strong{font-size:20px}.ch-close{width:40px;height:40px;border:0;border-radius:10px;background:#f1f3f6;font-size:22px}",
 ".ch-new{width:100%;min-height:50px;border:0;border-radius:12px;background:#1874ff;color:white;font-size:15px;font-weight:800;text-align:left;padding:0 16px}.ch-history-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:24px 0 10px}.ch-history-title{font-size:12px;letter-spacing:.08em;color:#748092;font-weight:800;margin:0 4px}.ch-clear-history{border:0;background:#fff0f0;color:#b42318;border-radius:8px;padding:7px 9px;font-size:11px;font-weight:800}.ch-history-list{display:flex;flex-direction:column;gap:8px}",
@@ -1063,7 +1063,11 @@ async function initHomeMap(){
    const token=mapboxToken();if(!token)throw new Error(window.__GAMA_ROUTE_MAPBOX_ERROR||"Mapbox não está disponível.");
    const L=await loadLeaflet();
    if(!homeMap){
-    homeMap=L.map("circuitHomeMap",{zoomControl:false,scrollWheelZoom:true}).setView([-16.3281,-48.9530],13);
+    /* Zoom em meios-passos (estilo Circuit): o zoom fica mais suave, sem saltos. */
+    homeMap=L.map("circuitHomeMap",{zoomControl:false,scrollWheelZoom:true,zoomSnap:.5,zoomDelta:.5}).setView([-16.3281,-48.9530],13);
+    /* Atribuição no canto superior esquerdo, abaixo da barra superior — igual
+       à tela da rota no circuit.css — para não cobrir o botão de baixo. */
+    if(homeMap.attributionControl)homeMap.attributionControl.setPosition("topleft");
     const tiles=L.tileLayer("https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}?access_token="+encodeURIComponent(token),{attribution:"© Mapbox © OpenStreetMap contributors",maxZoom:20,tileSize:256});
     tiles.on("tileerror",()=>report("O Mapbox não conseguiu carregar as imagens do mapa. Confira a conexão e a autorização do token."));
     tiles.addTo(homeMap);
