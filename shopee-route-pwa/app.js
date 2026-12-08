@@ -1409,6 +1409,7 @@ function routeOptimizeShorter(stops,start){
  return candidate;
 }
 async function routeOptimizeMapbox(stops,start,fixedEnd){
+ await mapboxTokenReady;
  // Optimization v1 só aceita rota aberta com início E fim fixos; sem fim definido, usa o otimizador local.
  if(!fixedEnd)return null;
  const vehicle=gamaSettings().vehicle||"scooter";
@@ -1734,6 +1735,7 @@ function routeAdjustStopOnMap(stop){
 /* Otimização separada em calcular e aplicar, para o modal com progresso
    (estilo Circuit) poder mostrar a economia antes de confirmar. */
 async function routeComputeOptimizedOrder(){
+ await mapboxTokenReady;
  if(!activeRoute)return null;
  const done=activeRoute.stops.filter(x=>x.status!=="pending"),pending=routePending(),lastDone=[...done].reverse().find(x=>Number.isFinite(Number(x.lat))&&Number.isFinite(Number(x.lng))),origin=lastDone?{lat:Number(lastDone.lat),lng:Number(lastDone.lng)}:activeRoute.start,fixedEnd=pending.find(x=>x.id===activeRoute.endStopId),candidates=pending.filter(x=>x.id!==activeRoute.endStopId);
  let ordered=null,source="otimização local";
