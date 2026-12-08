@@ -66,10 +66,10 @@ const rebind=(id,fn)=>{const o=$(id);if(!o)return null;const n=o.cloneNode(true)
 rebind("routeStartNavigation",()=>routeStartNavigation());
 /* Pausar (ou sair da tela cheia pelo Voltar) também fecha a faixa de navegação. */
 const basePauseNavigation=window.routePauseNavigation;
-window.routePauseNavigation=function(){basePauseNavigation();gamaRouteNavHide();routeSyncSheetNavButtons();};
+window.routePauseNavigation=function(){if(typeof basePauseNavigation==="function")basePauseNavigation();gamaRouteNavHide();if(typeof routeSyncSheetNavButtons==="function")routeSyncSheetNavButtons();};
 rebind("routeStopNavigation",()=>routePauseNavigation());
 const baseExitFullscreen=window.routeExitFullscreen;
-window.routeExitFullscreen=function(){baseExitFullscreen();if(typeof routeNavigating!=="undefined"&&routeNavigating)routePauseNavigation();};
+window.routeExitFullscreen=function(){if(typeof baseExitFullscreen==="function")baseExitFullscreen();if(typeof routeNavigating!=="undefined"&&routeNavigating)routePauseNavigation();};
 const nav=document.querySelector(".route-nav-controls");
 if(nav){
  nav.classList.add("route-app-choices");
