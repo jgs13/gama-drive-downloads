@@ -1198,7 +1198,7 @@ window.addEventListener("offline",()=>$("connectionStatus").textContent="Sem int
 /* Roteirizador interno: execução, status e progresso persistidos neste aparelho. */
 const ACTIVE_ROUTE_KEY="shopeeRouteActivePlan";const ROUTE_HISTORY_KEY="shopeeRouteHistory";
 let activeRoute=null,routeMap=null,routeLine=null,routeCurrentLine=null,routePastLine=null,routeStopsLayer=null,routeUserMarker=null,routeWatchId=null,routeCurrentPosition=null,routeSelectedId=null,routeNavigating=false,routeLastInstruction=-1,routeNavLeg=null,routeFollowMap=true,routeBackState=null,routeLastSpokenText='',routeLastRerouteAt=0,routeInstructionRerouting=false,routeHeading=0,routeLastGpsPoint=null,routeLastGpsAt=0;
-let routeStopMarkers=[],routeClusterLayer=null,routeClusterBound=false;
+let routeStopMarkers=[],routeClusterLayer=null,routeClusterBound=false,routeBaseGeometryRef=null,routeCurrentGeometryRef=null;
 
 let routeAddressLabelsVisible=localStorage.getItem('shopeeRouteAddressLabels')!=='false',routeAddressLabelsControl=null,routeAddressBold=localStorage.getItem('shopeeRouteAddressBold')!=='false',routeAddressBoldControl=null,routeMapDark=localStorage.getItem('shopeeRouteMapDark')==='true',routeMapDarkControl=null,routeMapTileLayer=null;
 try{activeRoute=JSON.parse(localStorage.getItem(ACTIVE_ROUTE_KEY)||"null");if(activeRoute?.finishedAt)activeRoute=null;routeSelectedId=activeRoute?.stops?.some(s=>s.id===activeRoute.selectedStopId&&s.status==="pending")?activeRoute.selectedStopId:(activeRoute?.stops?.find(s=>s.status==="pending")?.id||null);}catch(error){activeRoute=null;}
@@ -1620,7 +1620,7 @@ async function routeInitMap(){
   }
   routePastLine=L.polyline([],{color:"#8b98a8",weight:6,opacity:.38,lineCap:"round",lineJoin:"round"}).addTo(routeMap);
   routeLine=L.geoJSON(null,{style:{color:"#9dccf5",weight:6,opacity:.82,lineCap:"round",lineJoin:"round"}}).addTo(routeMap);
-  routeCurrentLine=L.geoJSON(null,{style:{color:"#087cf0",weight:7,opacity:.98,lineCap:"round",lineJoin:"round"}}).addTo(routeMap);
+  routeCurrentLine=L.geoJSON(null,{style:{color:"#087cf0",weight:7,opacity:.98,lineCap:"round",lineJoin:"round"}}).addTo(routeMap);routeBaseGeometryRef=null;routeCurrentGeometryRef=null;
   routeStopsLayer=L.layerGroup().addTo(routeMap);
   routeClusterLayer=L.layerGroup().addTo(routeMap);
   if(!routeClusterBound){routeClusterBound=true;routeMap.on("moveend zoomend",()=>{try{routeClusterStops();}catch(_){}});}
@@ -1723,19 +1723,24 @@ function routeFitRoute(){
 window.gamaRouteFitRoute=routeFitRoute;
 function routeDrawProgress(){
  if(!routeMap||!activeRoute||!routeLine)return;
- routeLine.clearLayers();if(routeCurrentLine)routeCurrentLine.clearLayers();if(routePastLine)routePastLine.setLatLngs([]);
- // A rota completa fica em azul claro, apenas como referência visual.
- if(activeRoute.geometry?.length)activeRoute.geometry.forEach(feature=>routeLine.addData(feature));
- // Somente o trecho atual, da posição GPS até a próxima parada, fica em azul forte.
- if(activeRoute.currentLegGeometry){
-  const geometry=activeRoute.currentLegGeometry.geometry;
-  if(geometry?.coordinates?.length)(routeCurrentLine||routeLine).addData(activeRoute.currentLegGeometry);
-  else (routeCurrentLine||routeLine).addData(routeNavLeg||activeRoute.currentLegGeometry);
+ // A linha de referência é estática: redesenha somente quando a geometria muda.
+ if(routeBaseGeometryRef!==activeRoute.geometry){
+  routeLine.clearLayers();
+  if(activeRoute.geometry?.length)activeRoute.geometry.forEach(feature=>routeLine.addData(feature));
+  routeBaseGeometryRef=activeRoute.geometry;
  }
- if(!activeRoute.geometry?.length&&!activeRoute.currentLegGeometry){
-  const next=routeCurrentStop(),from=routeCurrentPosition||activeRoute.start;
-  if(next&&from)(routeCurrentLine||routeLine).addData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[[from.lng,from.lat],[next.lng,next.lat]]}});
+ // O trecho ativo só muda quando uma nova perna é calculada, não a cada GPS.
+ const currentGeometry=activeRoute.currentLegGeometry||routeNavLeg||null;
+ if(routeCurrentGeometryRef!==currentGeometry){
+  if(routeCurrentLine)routeCurrentLine.clearLayers();
+  if(currentGeometry?.geometry?.coordinates?.length)(routeCurrentLine||routeLine).addData(currentGeometry);
+  else if(!activeRoute.geometry?.length){
+   const next=routeCurrentStop(),from=routeCurrentPosition||activeRoute.start;
+   if(next&&from)(routeCurrentLine||routeLine).addData({type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[[from.lng,from.lat],[next.lng,next.lat]]}});
+  }
+  routeCurrentGeometryRef=currentGeometry;
  }
+ if(routePastLine)routePastLine.setLatLngs([]);
 }
 function routeMarkerAddressLabel(stop){
   const raw=String(stop.address||"").trim();
@@ -1933,7 +1938,7 @@ function routeBeginStopMapAdjustment(stop){
 function routeStartGPS(){
   if(routeMap&&!routeMap.__manualPanBound){routeMap.on("dragstart",()=>{routeFollowMap=false;});routeMap.__manualPanBound=true;}
   if(!navigator.geolocation||routeWatchId!==null)return;
-  let routeLastUiRenderAt=0,routeLastGuidanceAt=0,routeLastProgressAt=0,routeLastBearingAt=0,routeLastPanAt=0,routeLastUserIconHeading=null,routeLastMapBearing=null,hasUsableHeading=false;
+  let routeLastUiRenderAt=0,routeLastGuidanceAt=0,routeLastBearingAt=0,routeLastPanAt=0,routeLastUserIconHeading=null,routeLastMapBearing=null,hasUsableHeading=false;
   routeWatchId=navigator.geolocation.watchPosition(p=>{
    if(!Number.isFinite(p.coords.latitude)||!Number.isFinite(p.coords.longitude)||Date.now()-p.timestamp>8000)return;
    const nextPosition={lat:p.coords.latitude,lng:p.coords.longitude},gpsNow=Date.now();
@@ -1954,7 +1959,7 @@ function routeStartGPS(){
    }
    routeLastGpsPoint=nextPosition;routeLastGpsAt=gpsNow;routeCurrentPosition=nextPosition;
    const now=Date.now(),rotating=routeMap&&typeof routeMap.setBearing==="function"&&routeNavigating&&routeFollowMap;
-   if(rotating&&hasUsableHeading&&now-routeLastBearingAt>180){
+   if(rotating&&hasUsableHeading&&now-routeLastBearingAt>400){
     const targetBearing=-routeHeading,bearingDelta=routeLastMapBearing===null?Infinity:Math.abs(((targetBearing-routeLastMapBearing+540)%360)-180);
     if(bearingDelta>1){routeMap.setBearing(targetBearing);routeLastMapBearing=targetBearing;routeLastBearingAt=now;}
    }
@@ -1968,17 +1973,16 @@ function routeStartGPS(){
    }
    /* (v178) Acompanhar o GPS com menos atraso: o mapa se move a cada correção
       do GPS em vez de esperar 350ms, para o movimento ficar mais fluido. */
-   if(routeNavigating&&routeFollowMap&&routeMap&&now-routeLastPanAt>250){
+   if(routeNavigating&&routeFollowMap&&routeMap&&now-routeLastPanAt>450){
     const center=routeMap.getCenter(),target=[routeCurrentPosition.lat,routeCurrentPosition.lng];
-    if(routeMap.distance(center,target)>1.5)routeMap.panTo(target,{animate:true,duration:.3,easeLinearity:.18,noMoveStart:true});
+    if(routeMap.distance(center,target)>3.5)routeMap.panTo(target,{animate:true,duration:.25,easeLinearity:.22,noMoveStart:true});
     routeLastPanAt=now;
    }
    if(routeNavigating){
-    if(now-routeLastGuidanceAt>=900){routeUpdateGuidance();routeLastGuidanceAt=now;}
-    if(now-routeLastProgressAt>=1300){routeDrawProgress();routeLastProgressAt=now;}
+    if(now-routeLastGuidanceAt>=1200){routeUpdateGuidance();routeLastGuidanceAt=now;}
    }
-   if(now-routeLastUiRenderAt>=700){routeRender();routeLastUiRenderAt=now;}
-  },e=>{$("routeDistance").textContent="GPS indisponível; confira a permissão de localização.";},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+   if(now-routeLastUiRenderAt>=1100){routeRender();routeLastUiRenderAt=now;}
+  },e=>{$("routeDistance").textContent="GPS indisponível; confira a permissão de localização.";},{enableHighAccuracy:true,maximumAge:1000,timeout:15000});
  }
  function routeStopGPS(){if(routeWatchId!==null){navigator.geolocation.clearWatch(routeWatchId);routeWatchId=null;}}
  function routeExitFullscreen(){const screen=$("routeScreen");if(!screen)return;screen.classList.remove("navigation-fullscreen","show-stop-list");if(routeMap)[180,420].forEach(delay=>setTimeout(()=>routeMap?.invalidateSize({pan:false}),delay));}
