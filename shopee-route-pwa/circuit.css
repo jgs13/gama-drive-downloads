@@ -399,3 +399,7 @@ html[data-theme="dark"] .route-current-close{background:#203149;color:#9eacc0}
 .navigation-fullscreen .route-current h2{margin:2px 0;font-size:13px;line-height:1.15}
 .navigation-fullscreen .route-current p,.navigation-fullscreen .route-distance{margin:1px 0;font-size:10px;line-height:1.15}
 .navigation-fullscreen .route-current .route-actions{margin-top:4px}
+
+/* v208: reduzir trabalho de pintura durante o gesto de arrastar a folha */
+.navigation-fullscreen .route-current{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.navigation-fullscreen .route-current .route-sheet-handle{touch-action:pan-y}
