@@ -2058,14 +2058,16 @@ function routeOpenListNavigation(stop){
  const address=document.createElement("p");address.textContent=stop.address||"Destino";
  const hasPin=stop.lat!==null&&stop.lat!==undefined&&stop.lng!==null&&stop.lng!==undefined&&Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lng));
  const dest=hasPin?Number(stop.lat)+","+Number(stop.lng):(stop.address||"");
+ const internal=document.createElement("button");internal.type="button";internal.className="route-edit-save";internal.textContent="Navegar no Gama Route (Mapbox)";
  const google=document.createElement("button");google.type="button";google.className="route-edit-save";google.textContent="Abrir no Google Maps";
  const waze=document.createElement("button");waze.type="button";waze.className="route-edit-save";waze.textContent="Abrir no Waze";
  const cancel=document.createElement("button");cancel.type="button";cancel.className="route-edit-cancel";cancel.textContent="Cancelar";
  const close=()=>overlay.remove();
+ internal.onclick=()=>{close();if(stop!==routeCurrentStop())routeSelectStop(stop);routeStartNavigation();};
  google.onclick=()=>{const url="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(dest)+"&travelmode=driving&dir_action=navigate";close();routeOpenExternalNavigationUrl(url);};
  waze.onclick=()=>{const url=hasPin?"https://waze.com/ul?ll="+encodeURIComponent(dest)+"&navigate=yes":"https://waze.com/ul?q="+encodeURIComponent(dest)+"&navigate=yes";close();routeOpenExternalNavigationUrl(url);};
  cancel.onclick=close;overlay.onclick=e=>{if(e.target===overlay)close();};
- sheet.append(title,address,google,waze,cancel);overlay.append(sheet);document.body.append(overlay);
+ sheet.append(title,address,internal,google,waze,cancel);overlay.append(sheet);document.body.append(overlay);
 }
 function routeOpenGoogleMaps(stop){
  if(!stop)return;
@@ -2078,16 +2080,43 @@ function routeOpenGoogleMaps(stop){
  const address=document.createElement("p");address.textContent=(stop.address||"Destino")+" • "+(stop.packages||1)+" pacote(s)";
  const hasPin=stop.lat!==null&&stop.lat!==undefined&&stop.lng!==null&&stop.lng!==undefined&&Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lng));
  const dest=hasPin?Number(stop.lat)+","+Number(stop.lng):(stop.address||"");
+ const internal=document.createElement("button");internal.type="button";internal.className="route-edit-save";internal.textContent="Navegar no Gama Route (Mapbox)";
  const google=document.createElement("button");google.type="button";google.className="route-edit-save";google.textContent="Abrir no Google Maps";
  const waze=document.createElement("button");waze.type="button";waze.className="route-edit-save";waze.textContent="Abrir no Waze";
  const cancel=document.createElement("button");cancel.type="button";cancel.className="route-edit-cancel";cancel.textContent="Cancelar";
  const close=()=>overlay.remove();
+ internal.onclick=()=>{close();if(stop!==routeCurrentStop())routeSelectStop(stop);routeStartNavigation();};
  google.onclick=()=>{const url="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(dest)+"&travelmode=driving&dir_action=navigate";close();routeOpenExternalNavigationUrl(url);};
  waze.onclick=()=>{const url=hasPin?"https://waze.com/ul?ll="+encodeURIComponent(dest)+"&navigate=yes":"https://waze.com/ul?q="+encodeURIComponent(dest)+"&navigate=yes";close();routeOpenExternalNavigationUrl(url);};
  cancel.onclick=close;overlay.onclick=e=>{if(e.target===overlay)close();};
- sheet.append(title,address,google,waze,cancel);overlay.append(sheet);document.body.append(overlay);
+ sheet.append(title,address,internal,google,waze,cancel);overlay.append(sheet);document.body.append(overlay);
 }
-async function routeStartNavigation(){const stop=routeCurrentStop();if(!stop){alert("Não há paradas pendentes.");return;}routeOpenGoogleMaps(stop);}
+async function routeStartNavigation(){
+ const stop=routeCurrentStop();if(!stop){alert("Não há paradas pendentes.");return;}
+ if(!navigator.geolocation){alert("Este aparelho não disponibiliza GPS para a navegação interna.");return;}
+ const startButton=$("routeStartNavigation"),stopButton=$("routeStopNavigation");
+ if(startButton)startButton.disabled=true;
+ try{
+  if(!routeCurrentPosition){
+   const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,maximumAge:10000,timeout:15000}));
+   routeCurrentPosition={lat:position.coords.latitude,lng:position.coords.longitude};
+  }
+  if(!routeMap)await routeInitMap();
+  routeNavigating=true;routeFollowMap=true;routeLastInstruction=-1;routeLastSpokenText="";
+  await routeFetchNavigationLeg(stop);
+  routeStartGPS();
+  if(stopButton)stopButton.disabled=false;
+  if(routeMap)routeMap.setView([routeCurrentPosition.lat,routeCurrentPosition.lng],17,{animate:true});
+  routeUpdateGuidance();
+  const firstInstruction=activeRoute.instructions?.[0]?.instructionText;
+  if(firstInstruction)routeSpeakInstruction(firstInstruction);
+ }catch(error){
+  routeNavigating=false;
+  if(startButton)startButton.disabled=false;
+  if(stopButton)stopButton.disabled=true;
+  alert("Não foi possível iniciar a navegação do Gama Route: "+(error.message||error));
+ }
+}
 function routePauseNavigation(){
  routeNavigating=false;$("routeStartNavigation").disabled=false;$("routeStopNavigation").disabled=true;
  setGuidanceText("routeInstruction","Navegação pausada");setGuidanceText("routeInstructionDistance","Toque em Iniciar rota para continuar");routeFollowMap=true;
