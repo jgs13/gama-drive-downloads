@@ -1,7 +1,7 @@
-const CACHE="shopee-route-v185",RUNTIME="shopee-route-runtime-v1";
-const CORE=["./","./index.html","./styles.css?v=185","./app.js?v=185","./sync.js?v=185","./circuit.js?v=185","./circuit.css?v=185","./spoke.js?v=185","./extras.js?v=185","./settings.js?v=185","./manifest.webmanifest","./icons/icon.svg"];
+const CACHE="shopee-route-v186",RUNTIME="shopee-route-runtime-v1";
+const CORE=["./","./index.html","./styles.css?v=186","./app.js?v=186","./sync.js?v=186","./circuit.js?v=186","./circuit.css?v=186","./spoke.js?v=186","./extras.js?v=186","./settings.js?v=186","./manifest.webmanifest","./icons/icon.svg"];
 const LIBS=["https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js","https://unpkg.com/leaflet@1.9.4/dist/leaflet.css","https://unpkg.com/leaflet@1.9.4/dist/leaflet.js","https://unpkg.com/leaflet-rotate@0.6.2/dist/leaflet-rotate.js"];
-const CACHEABLE=["cdn.jsdelivr.net","unpkg.com","tile.openstreetmap.org","server.arcgisonline.com"];
+const CACHEABLE=["cdn.jsdelivr.net","unpkg.com","tile.openstreetmap.org","server.arcgisonline.com","api.mapbox.com"];
 self.addEventListener("install",e=>e.waitUntil((async()=>{
  const c=await caches.open(CACHE);await c.addAll(CORE);
  const r=await caches.open(RUNTIME);await Promise.all(LIBS.map(u=>r.add(u).catch(()=>{})));
