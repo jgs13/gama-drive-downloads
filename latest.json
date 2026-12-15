@@ -1,9 +1,9 @@
 {
   "enabled": true,
-  "latestVersionCode": 549,
-  "latestVersionName": "1.0.549",
+  "latestVersionCode": 550,
+  "latestVersionName": "1.0.550",
   "minimumVersionCode": 0,
   "mandatory": false,
-  "apkUrl": "https://github.com/jgs13/gama-drive-downloads/releases/download/v1.0.549/Gama-Drive.apk",
+  "apkUrl": "https://github.com/jgs13/gama-drive-downloads/releases/download/v1.0.550/Gama-Drive.apk",
   "message": "Uma nova versão do Gama Drive está disponível."
 }
