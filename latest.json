@@ -1,11 +1,11 @@
 {
   "enabled": true,
-  "latestVersionCode": 612,
-  "latestVersionName": "1.0.612",
+  "latestVersionCode": 613,
+  "latestVersionName": "1.0.613",
   "minimumVersionCode": 0,
   "mandatory": false,
-  "apkUrl": "https://github.com/jgs13/gama-drive-downloads/releases/download/v1.0.612/Gama-Drive.apk",
-  "apkUrlUniversal": "https://github.com/jgs13/gama-drive-downloads/releases/download/v1.0.612/Gama-Drive.apk",
-  "apkUrlArm64": "https://github.com/jgs13/gama-drive-downloads/releases/download/v1.0.612/Gama-Drive-arm64.apk",
+  "apkUrl": "https://github.com/jgs13/gama-drive-downloads/releases/download/v1.0.613/Gama-Drive.apk",
+  "apkUrlUniversal": "https://github.com/jgs13/gama-drive-downloads/releases/download/v1.0.613/Gama-Drive.apk",
+  "apkUrlArm64": "https://github.com/jgs13/gama-drive-downloads/releases/download/v1.0.613/Gama-Drive-arm64.apk",
   "message": "Uma nova versão do Gama Drive está disponível."
 }
